@@ -2052,6 +2052,10 @@
       canvas: $('#graphCanvas'),
       graphEl: $('#calcGraph'),
       onChange: scheduleSave,
+      onTypesetChange: async (on) => {
+        state.settings = await Store.setSettings({ typesetMath: on });
+        calc.setTypeset(state.settings.typesetMath !== false);
+      },
     });
     calc.setTypeset(state.settings.typesetMath !== false);
     applyTheme();
@@ -2399,7 +2403,6 @@
 
   function renderAppearance() {
     for (const b of $$('#themeSeg button')) b.classList.toggle('on', b.dataset.theme === (state.settings.theme || 'system'));
-    $('#typesetMath').checked = state.settings.typesetMath !== false;
     const grid = $('#paletteGrid');
     grid.textContent = '';
     const current = state.settings.palette || InkPalettes.DEFAULT;
@@ -2433,10 +2436,6 @@
     });
   }
 
-  $('#typesetMath').addEventListener('change', async (e) => {
-    state.settings = await Store.setSettings({ typesetMath: e.target.checked });
-    if (calc) calc.setTypeset(state.settings.typesetMath !== false);
-  });
 
   // ---------- cross-view sync ----------
 

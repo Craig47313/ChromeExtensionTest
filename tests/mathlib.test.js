@@ -191,6 +191,66 @@ test('element rows are typeset with upright symbols and subscripted formulas', (
   const f = M.typeset('molar(Ca(OH)2)');
   assert.match(f, /<msub>.*OH.*<\/msub>|<msub><mrow><mo>\(<\/mo>/);
   assert.match(f, /<mi mathvariant="normal">Ca<\/mi>/);
-  // still readable while typing, with the caret inside
-  assert.ok(M.typeset('mass(F)', ['mass(F)'], 6));
+});
+
+// ---------- LaTeX <-> row text (the typeset editor) ----------
+
+test('fromLatex: what the editor holds becomes the row text', () => {
+  const f = (l) => M.fromLatex(l);
+  assert.equal(f('\\frac{t}{2+x}'), 't/(2+x)');
+  assert.equal(f('\\frac{1}{2}x'), '(1/2)x', 'a fraction next to a factor keeps its brackets');
+  assert.equal(f('x+\\frac{1}{2}'), 'x+1/2');
+  assert.equal(f('\\frac{1}{2}'), '1/2');
+  assert.equal(f('\\frac{a+b}{c}'), '(a+b)/c');
+  assert.equal(f('x^{2}+y^{12}'), 'x^2+y^12');
+  assert.equal(f('x^{-1}'), 'x^(-1)');
+  assert.equal(f('x_{1}+x_{12}'), 'x_1+x_12', 'subscripts are the variable names x_1, x_12');
+  assert.equal(f('\\sqrt{x+1}'), 'sqrt(x+1)');
+  assert.equal(f('\\sqrt[3]{x}'), 'cbrt(x)');
+  assert.equal(f('2\\cdot3'), '2*3');
+  assert.equal(f('\\left(1+2\\right)x'), '(1+2)x');
+  assert.equal(f('\\left|x-1\\right|'), '|x-1|');
+  assert.equal(f('\\sin\\left(2x\\right)'), 'sin(2x)');
+  assert.equal(f('\\pi r^{2}'), 'pi r^2');
+  assert.equal(f('\\operatorname{mass}\\left(Fe\\right)'), 'mass(Fe)');
+  assert.equal(f("f'\\left(x\\right)"), "f'(x)");
+  assert.equal(f('\\frac{d}{dx}\\sin\\left(2x\\right)'), 'd/dx sin(2x)');
+  assert.equal(f('\\int_{0}^{1}x^{2}dx'), 'int(x^2, x, 0, 1)');
+  assert.equal(f('\\int_{-\\infty}^{\\infty}e^{-x^{2}}dx'), 'int(e^(-x^2), x, -inf, inf)');
+  assert.equal(f('y=\\frac{x^{2}}{4}'), 'y=x^2/4');
+});
+
+test('fromLatex text evaluates like the plain text it came from', () => {
+  const same = (latex, text) => {
+    const a = M.evaluate([{ text: M.fromLatex(latex) }])[0];
+    const b = M.evaluate([{ text }])[0];
+    assert.equal(a.kind, b.kind, `${latex}: ${a.message || ''}`);
+    if (a.kind === 'value') near(a.value, b.value);
+  };
+  same('\\frac{1}{2}\\cdot4', '(1/2)*4');
+  same('\\frac{1}{2+2}', '1/(2+2)');
+  same('\\frac{1}{2}\\left(3+1\\right)', '0.5*4');
+  same('\\int_{0}^{1}x^{2}dx', 'int_0^1 x^2 dx');
+  same('\\sqrt{16}+\\sqrt[3]{27}', '4+3');
+  same('2^{3^{2}}', '2^9');
+  same('\\operatorname{molar}\\left(H_{2}O\\right)', 'molar(H2O)');
+  same('\\operatorname{mass}\\left(Fe\\textrm{-}56\\right)'.replace('\\textrm{-}', '-'), 'mass(Fe, 56)');
+});
+
+test('toLatex: row text goes into the editor as LaTeX and comes back the same', () => {
+  const rows = ['2+3*4', 'y = x^2/4', 'f(x) = sqrt(x+1)/(x-1)', 'a = 3', 'a x + 1', "f'(x)", 'd/dx sin(2x)', 'int_0^1 x^2 dx', 'x_1 + x_2', 'mass(Fe-56)', 'molar(Ca(OH)2)', 'abs(x-2)', 'sin(x)^2', 'pi r^2', '(1, 2)', '2^(3+1)', 'e^(-x^2)', 'x/2 + 1/3', '1/(2x)', '(1/2)x', '-x^2', 'cbrt(8)'];
+  for (const text of rows) {
+    const back = M.fromLatex(M.toLatex(text, rows));
+    const a = M.evaluate(rows.map((t) => ({ text: t })));
+    const b = M.evaluate(rows.map((t) => ({ text: t === text ? back : t })));
+    const i = rows.indexOf(text);
+    assert.equal(b[i].kind, a[i].kind, `${text} → ${M.toLatex(text, rows)} → ${back}: ${b[i].message || ''}`);
+    if (a[i].kind === 'value') near(b[i].value, a[i].value);
+    if (a[i].kind === 'graph') near(b[i].fn(1.7), a[i].fn(1.7));
+  }
+  assert.equal(M.toLatex('y = x^2/4'), 'y=\\frac{x^{2}}{4}');
+  assert.equal(M.toLatex('x_1 + 2'), 'x_{1}+2');
+  assert.equal(M.toLatex('1/(2x)'), '\\frac{1}{2x}');
+  assert.equal(M.toLatex('sqrt(x)'), '\\sqrt{x}');
+  assert.equal(M.toLatex('half typed ((('), 'half typed (((', 'unreadable text goes in as it is');
 });

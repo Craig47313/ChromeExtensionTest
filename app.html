@@ -6,6 +6,7 @@
   <title>Inkwell</title>
   <link rel="icon" href="icons/icon-32.png">
   <link rel="stylesheet" href="lib/controls.css">
+  <link rel="stylesheet" href="lib/vendor/mathquill.css">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -200,8 +201,6 @@
         <button type="button" data-theme="light">Light</button>
         <button type="button" data-theme="dark">Dark</button>
       </div>
-      <div class="ap-label">Calculator</div>
-      <label class="ap-check"><input type="checkbox" id="typesetMath"> Show math typeset, like LaTeX (fractions, roots, ∫ and d/dx). Turn off for plain text.</label>
       <div class="ap-label">Color palette</div>
       <div class="palette-grid" id="paletteGrid"></div>
       <div class="dialog-actions">
@@ -253,6 +252,8 @@
   <script src="lib/menu.js"></script>
   <script src="lib/crop.js"></script>
   <script src="lib/ink-canvas.js"></script>
+  <script src="lib/vendor/jquery.min.js"></script>
+  <script src="lib/vendor/mathquill.min.js"></script>
   <script src="lib/mathlib.js"></script>
   <script src="lib/elements.js"></script>
   <script src="lib/ptable.js"></script>

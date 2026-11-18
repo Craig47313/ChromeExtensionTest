@@ -32,14 +32,17 @@
   }
 
   class CalcEditor {
-    constructor({ rowsEl, canvas, graphEl, onChange }) {
+    constructor({ rowsEl, canvas, graphEl, onChange, onTypesetChange }) {
       this.rowsEl = rowsEl;
       this.graphEl = graphEl;
       this.onChange = onChange || (() => {});
+      this.onTypesetChange = onTypesetChange || (() => {});
       this.rows = [];
       this.settings = { ...DEFAULT_SETTINGS };
       this.dark = false;
-      this.typeset = true; // show rows as typeset math (fractions, roots, ∫, d/dx) instead of plain text
+      // The math editor (MathQuill + jQuery, lib/vendor). Without it rows are plain text.
+      this.MQ = globalThis.MathQuill ? globalThis.MathQuill.getInterface(2) : null;
+      this.typeset = !!this.MQ; // rows are edited as typeset math (fractions, roots, ∫) instead of plain text
       this.results = [];
       this.els = new Map(); // row id → elements
       this.graph = new GraphView(canvas, {
@@ -62,9 +65,15 @@
 
     // Typeset rows on or off (a setting). Rows keep their plain text either way.
     setTypeset(on) {
-      this.typeset = !!on;
-      this.rowsEl.classList.toggle('calc-typeset', this.typeset);
-      this._renderAllMath();
+      const next = !!on && !!this.MQ;
+      if (this.typesetBox) this.typesetBox.checked = !!on;
+      if (next === this.typeset && this.rowsEl.classList.contains('calc-typeset') === next) return;
+      this.typeset = next;
+      this.rowsEl.classList.toggle('calc-typeset', next);
+      for (const row of this.rows) {
+        if (next) this._mountMq(row);
+        else this._unmountMq(row);
+      }
     }
 
     // ---------- data ----------
@@ -132,6 +141,7 @@
       this.rows.push(row);
       if (dom) {
         this.rowsEl.appendChild(this._rowEl(row));
+        this._mountMq(row);
         this._renumber();
       }
     }
@@ -162,6 +172,11 @@
     focusRow(id, atEnd = true) {
       const e = this.els.get(id);
       if (!e) return;
+      if (e.mq) {
+        e.mq.focus();
+        if (atEnd) e.mq.moveToRightEnd();
+        return;
+      }
       e.input.focus();
       if (atEnd) e.input.setSelectionRange(e.input.value.length, e.input.value.length);
     }
@@ -192,6 +207,7 @@
     renderRows() {
       this.els.clear();
       this.rowsEl.replaceChildren(...this.rows.map((r) => this._rowEl(r)));
+      for (const r of this.rows) this._mountMq(r);
       this._renumber();
     }
 
@@ -201,9 +217,13 @@
         if (!e) return;
         e.num.textContent = i + 1;
         e.input.setAttribute('aria-label', `Expression ${i + 1}`);
+        const area = e.mq && e.mq.el().querySelector('textarea');
+        if (area) area.setAttribute('aria-label', `Expression ${i + 1}`);
         const trailing = i === this.rows.length - 1 && !row.text.trim();
         e.el.classList.toggle('trailing', trailing);
-        e.input.placeholder = this.rows.length === 1 ? 'Type math: 2+2, y = x^2, a = 3, (1, 2)' : '';
+        const hint = this.rows.length === 1 ? 'Type math: 2+2, y = x^2, a = 3, (1, 2)' : '';
+        e.input.placeholder = hint;
+        e.mqHost.dataset.ph = hint;
       });
     }
 
@@ -223,97 +243,142 @@
         this.update();
         this.onChange();
       });
-      const math = el('div', { class: 'row-math', title: 'Click to edit' });
-      math.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        this.focusRow(row.id);
-      });
+      const mqHost = el('div', { class: 'row-mq is-empty' });
       const input = el('input', { class: 'row-input', value: row.text, spellcheck: false, autocomplete: 'off' });
       const extra = el('div', { class: 'row-extra' });
       const del = el('button', { class: 'row-del', title: 'Delete expression', html: InkIcons.svg('x', 18) });
       del.setAttribute('aria-label', 'Delete expression');
       del.addEventListener('click', () => this.deleteRow(row.id));
-      const node = el('div', { class: 'calc-row' }, [el('div', { class: 'row-gutter' }, [num, icon]), el('div', { class: 'row-main' }, [math, input, extra]), del]);
+      const node = el('div', { class: 'calc-row' }, [el('div', { class: 'row-gutter' }, [num, icon]), el('div', { class: 'row-main' }, [mqHost, input, extra]), del]);
       node.dataset.id = row.id;
 
-      input.addEventListener('input', (ev) => {
-        this._fractionKeys(input, ev);
-        row.text = input.value;
-        this._ensureTrailing();
-        this._renumber();
-        this.update();
-        this.onChange();
-      });
+      // Plain-text editing (typeset math off)
+      input.addEventListener('input', () => this._textChanged(row, input.value));
       input.addEventListener('keydown', (e) => this._onKey(e, row));
-      // The caret moves without the text changing (arrows, clicks, selection), so redraw the typeset caret too.
-      const moved = () => requestAnimationFrame(() => this._renderMath(row));
-      for (const ev of ['keyup', 'click', 'select']) input.addEventListener(ev, moved);
-      input.addEventListener('focus', () => {
-        node.classList.add('active');
-        moved();
-        this.select(GRAPHABLE.has((this.results[this.rows.indexOf(row)] || {}).kind) ? row.id : null);
+      input.addEventListener('focus', () => this._focused(row));
+      input.addEventListener('blur', () => this._blurred(row));
+      // Typeset editing: focus moves between the editor's inner textarea and the page, so listen on the host
+      mqHost.addEventListener('focusin', () => this._focused(row));
+      mqHost.addEventListener('focusout', (e) => {
+        if (!mqHost.contains(e.relatedTarget)) this._blurred(row);
       });
-      input.addEventListener('blur', () => {
-        node.classList.remove('active');
-        this._renderMath(row);
-        // Show any error message once the user leaves the row.
-        const i = this.rows.indexOf(row);
-        if (i >= 0 && this.results[i]) this._renderExtra(row, this.results[i], this.els.get(row.id));
-      });
-      this.els.set(row.id, { el: node, num, icon, input, extra, math });
-      this._renderMath(row);
+      this.els.set(row.id, { el: node, num, icon, input, extra, mqHost, mq: null, silent: false });
       return node;
     }
 
-    // Desmos-style fractions: typing "/" opens a denominator that keeps everything you type until you step out
-    // with →, ")" or Enter. The text stays plain: "t/" becomes "t/(" + caret + ")".
-    _fractionKeys(input, ev) {
-      if (!this.typeset || !ev || ev.inputType !== 'insertText') return;
-      if (ev.data === '(') {
-        // Brackets close themselves (typing ")" later steps over the closer).
-        const p = input.selectionStart;
-        if (p !== input.selectionEnd || (input.value[p] && !/[\s)]/.test(input.value[p]))) return;
-        input.value = `${input.value.slice(0, p)})${input.value.slice(p)}`;
-        input.setSelectionRange(p, p);
-        return;
-      }
-      if (ev.data !== '/') return;
-      const at = input.selectionStart;
-      if (at !== input.selectionEnd || input.value[at - 1] !== '/') return;
-      const before = input.value.slice(0, at - 1);
-      if (!before.trim() || /(^|[^a-zA-Z0-9_])d$/.test(before) || /\/\s*$/.test(before)) return; // nothing to divide, d/dx, or "//"
-      const after = input.value.slice(at);
-      input.value = `${input.value.slice(0, at)}()${after}`;
-      input.setSelectionRange(at + 1, at + 1);
+    _focused(row) {
+      const e = this.els.get(row.id);
+      if (!e) return;
+      e.el.classList.add('active');
+      this.select(GRAPHABLE.has((this.results[this.rows.indexOf(row)] || {}).kind) ? row.id : null);
     }
 
-    // Keys that step over a ")" added automatically, and take an empty "()" away together.
-    _bracketKeys(e, input) {
-      if (e.ctrlKey || e.metaKey || e.altKey || !this.typeset || input.selectionStart !== input.selectionEnd) return false;
-      const at = input.selectionStart;
-      const next = input.value[at];
-      if (e.key === ')' && next === ')') {
-        const open = (input.value.slice(0, at).match(/\(/g) || []).length - (input.value.slice(0, at).match(/\)/g) || []).length;
-        if (open > 0) {
-          e.preventDefault();
-          input.setSelectionRange(at + 1, at + 1);
-          return true;
-        }
+    _blurred(row) {
+      const e = this.els.get(row.id);
+      if (!e) return;
+      e.el.classList.remove('active');
+      // Show any error message once the user leaves the row.
+      const i = this.rows.indexOf(row);
+      if (i >= 0 && this.results[i]) this._renderExtra(row, this.results[i], e);
+    }
+
+    // The text of a row changed (typed in either editor): re-evaluate.
+    _textChanged(row, text) {
+      const e = this.els.get(row.id);
+      row.text = text;
+      if (e) {
+        if (e.input.value !== text) e.input.value = text;
+        e.mqHost.classList.toggle('is-empty', !text.trim());
       }
-      if (e.key === 'Backspace' && next === ')' && input.value[at - 1] === '(') {
-        e.preventDefault();
-        input.value = input.value.slice(0, at - 1) + input.value.slice(at + 1);
-        input.setSelectionRange(at - 1, at - 1);
-        input.dispatchEvent(new Event('input'));
-        return true;
+      this._ensureTrailing();
+      this._renumber();
+      this.update();
+      this.onChange();
+    }
+
+    // Set a row's text from outside the editor (a slider, undo …) and show it in whichever editor is on.
+    _pushText(row) {
+      const e = this.els.get(row.id);
+      if (!e) return;
+      e.input.value = row.text;
+      if (e.mq) this._setLatex(row, e);
+    }
+
+    _setLatex(row, e) {
+      e.silent = true;
+      try {
+        e.mq.latex(InkMath.toLatex(row.text, this.rows.map((r) => r.text)));
+      } finally {
+        e.silent = false;
       }
-      return false;
+      e.mqHost.classList.toggle('is-empty', !row.text.trim());
+    }
+
+    // Put the math editor in a row. Rows keep their plain text; the editor just edits it.
+    _mountMq(row) {
+      const e = this.els.get(row.id);
+      if (!e || e.mq || !this.typeset || !this.MQ) return;
+      const MQ = this.MQ;
+      const host = document.createElement('span');
+      e.mqHost.replaceChildren(host);
+      const at = () => this.rows.indexOf(row);
+      e.mq = MQ.MathField(host, {
+        spaceBehavesLikeTab: false,
+        autoSubscriptNumerals: true, // x1 becomes x₁ (the variable x_1), like Desmos
+        supSubsRequireOperand: true,
+        charsThatBreakOutOfSupSub: '+-=<>', // x^2+1: the + leaves the exponent
+        autoCommands: 'pi tau phi sqrt int infty', // typing int gives ∫ with boxes for its limits
+        autoOperatorNames: 'sin cos tan sec csc cot asin acos atan arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod gcd lcm nCr nPr gamma mass protons neutrons abundance halflife molar density radius',
+        handlers: {
+          edit: () => {
+            // Only what is typed in the focused row counts: loading and re-laying-out the editor must not rewrite stored text.
+            if (e.silent || !e.el.classList.contains('active')) return;
+            const text = InkMath.fromLatex(e.mq.latex());
+            if (text !== row.text) this._textChanged(row, text);
+          },
+          enter: () => {
+            const i = at();
+            const next = this.rows[i + 1];
+            if (next && !next.text.trim()) this.focusRow(next.id);
+            else this.insertRow(i + 1, '');
+          },
+          upOutOf: () => {
+            const i = at();
+            if (i > 0) this.focusRow(this.rows[i - 1].id);
+          },
+          downOutOf: () => {
+            const i = at();
+            if (i < this.rows.length - 1) this.focusRow(this.rows[i + 1].id);
+          },
+          deleteOutOf: (dir) => {
+            const i = at();
+            if (dir !== MQ.L || e.mq.latex() !== '' || this.rows.length < 2 || i < 1) return;
+            if (i === this.rows.length - 1) this.focusRow(this.rows[i - 1].id);
+            else this.deleteRow(row.id, { focusPrev: true });
+          },
+        },
+      });
+      this._setLatex(row, e);
+      e.silent = true;
+      try {
+        e.mq.reflow();
+      } finally {
+        e.silent = false;
+      }
+    }
+
+    _unmountMq(row) {
+      const e = this.els.get(row.id);
+      if (!e || !e.mq) return;
+      e.mq = null;
+      e.mqHost.textContent = '';
+      e.mqHost.classList.add('is-empty');
+      e.input.value = row.text;
     }
 
     _onKey(e, row) {
       const i = this.rows.indexOf(row);
       const e2 = this.els.get(row.id);
-      if (this._bracketKeys(e, e2.input)) return;
       if (e.key === 'Enter') {
         e.preventDefault();
         const next = this.rows[i + 1];
@@ -332,29 +397,9 @@
       }
     }
 
-    // The typeset view of one row (MathML from the plain text), or nothing if it can't be read yet.
-    _renderMath(row, texts = this.rows.map((r) => r.text)) {
-      const e = this.els.get(row.id);
-      if (!e) return;
-      // The row being edited shows its own typeset form with a caret where the cursor is, like Desmos.
-      const typing = e.el.classList.contains('active') && document.activeElement === e.input && e.input.selectionStart === e.input.selectionEnd;
-      const html = this.typeset ? InkMath.typeset(row.text, texts, typing ? e.input.selectionStart : null) : null;
-      if (e.math.dataset.src !== (html || '')) {
-        e.math.innerHTML = html || '';
-        e.math.dataset.src = html || '';
-      }
-      e.el.classList.toggle('has-math', !!html);
-    }
-
-    _renderAllMath() {
-      const texts = this.rows.map((r) => r.text);
-      for (const row of this.rows) this._renderMath(row, texts);
-    }
-
     // Re-evaluate everything and refresh results, icons and the graph.
     update({ skip } = {}) {
       this.results = InkMath.evaluate(this.rows, { angle: this.settings.angle });
-      this._renderAllMath();
       const items = [];
       this.rows.forEach((row, i) => {
         const res = this.results[i];
@@ -409,7 +454,7 @@
           for (const n of res.missing) wrap.appendChild(el('button', { class: 'chip', onclick: () => add([n]) }, n));
           if (res.missing.length > 1) wrap.appendChild(el('button', { class: 'chip primary', onclick: () => add(res.missing) }, 'all'));
           extra.appendChild(wrap);
-        } else if (document.activeElement !== input) {
+        } else if (!node.classList.contains('active')) {
           extra.appendChild(el('div', { class: 'row-msg' }, res.message));
         }
       }
@@ -425,7 +470,7 @@
         const step = Number(range.step);
         const v = Math.round(Number(range.value) / step) * step;
         row.text = `${res.name} = ${parseFloat(v.toPrecision(6))}`;
-        this.els.get(row.id).input.value = row.text;
+        this._pushText(row);
         this.update({ skip: row }); // don't rebuild this slider mid-drag
         this.onChange();
       });
@@ -441,7 +486,7 @@
         b.dataset.graph = name;
         return b;
       };
-      this.settingsBtn = btn('settings', 'Graph settings', 'wrench', () => this.toggleSettings());
+      this.settingsBtn = btn('settings', 'Calc settings', 'wrench', () => this.toggleSettings());
       ctl.append(
         this.settingsBtn,
         el('div', { class: 'ctl-gap' }),
@@ -487,8 +532,14 @@
         return i;
       };
 
+      // Not a per-note setting: it is stored with the app's settings, so it has no data-key.
+      this.typesetBox = el('input', { type: 'checkbox', onchange: (e) => this.onTypesetChange(e.target.checked) });
+      this.typesetBox.checked = this.typeset;
       this.panel = el('div', { class: 'graph-settings', hidden: true, role: 'dialog' }, [
-        el('div', { class: 'gs-title' }, 'Graph settings'),
+        el('div', { class: 'gs-title' }, 'Calc settings'),
+        el('div', { class: 'gs-sec' }, 'Math input'),
+        el('label', { class: 'gs-check gs-typeset' }, [this.typesetBox, ' Typeset math, like Desmos (fractions, roots, ∫). Off for plain text.']),
+        el('div', { class: 'gs-sec' }, 'Graph'),
         seg('angle', [['rad', 'Radians'], ['deg', 'Degrees']]),
         el('div', { class: 'gs-grid' }, [check('grid', 'Grid'), check('axisNumbers', 'Axis numbers'), check('minor', 'Minor gridlines'), check('xAxis', 'X-axis'), el('span'), check('yAxis', 'Y-axis')]),
         el('div', { class: 'gs-sec' }, 'View'),
@@ -530,7 +581,7 @@
 
     _syncSettings() {
       for (const b of this.panel.querySelectorAll('.gs-seg button')) b.classList.toggle('on', this.settings[b.dataset.key] === b.dataset.value);
-      for (const c of this.panel.querySelectorAll('.gs-check input')) c.checked = !!this.settings[c.dataset.key];
+      for (const c of this.panel.querySelectorAll('.gs-check input[data-key]')) c.checked = !!this.settings[c.dataset.key];
       for (const t of this.panel.querySelectorAll('.gs-text')) if (document.activeElement !== t) t.value = this.settings[t.dataset.key] || '';
       this._syncRangeInputs();
     }
