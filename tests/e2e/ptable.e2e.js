@@ -48,7 +48,7 @@ module.exports = {
     assert.equal((await page.$$('#ptable .pt-iso')).length, 0, 'compact mode has no isotope list');
 
     // full: every property and the isotopes
-    await page.click('#ptable .pt-btn >> nth=0');
+    await page.click('#ptable .pt-mode');
     await page.waitForSelector('#ptable .pt-iso');
     const rows = await page.$$eval('#ptable .pt-iso-row:not(.pt-iso-h)', (r) => r.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
     assert.equal(rows.length, 4, 'Fe-54, 56, 57 and 58 are the key isotopes');
@@ -74,7 +74,7 @@ module.exports = {
     // corners, and it stays after a reload
     const corner = () => page.getAttribute('#ptable', 'data-corner');
     assert.equal(await corner(), 'br');
-    await page.click('#ptable .pt-btn >> nth=1');
+    await page.click('#ptable .pt-corner');
     assert.equal(await corner(), 'bl');
     await page.waitForTimeout(500);
     await page.reload();

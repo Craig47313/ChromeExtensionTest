@@ -380,7 +380,7 @@ dialog input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 /* ---------- calculator ---------- */
 
 .calc-pane { flex-direction: row; border-top: 1px solid var(--border); }
-.calc-side { display: flex; flex-direction: column; width: 360px; flex: none; min-height: 0; border-right: 1px solid var(--border); background: var(--surface); }
+.calc-side { display: flex; flex-direction: column; width: var(--calc-side, 360px); flex: none; min-height: 0; border-right: 1px solid var(--border); background: var(--surface); }
 .chip {
   height: 26px; padding: 0 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface);
   font-size: 12px; font-weight: 650; cursor: pointer; color: var(--text);
@@ -440,10 +440,20 @@ dialog input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 }
 .graph-ctl button:hover { border-color: var(--accent); color: var(--accent); }
 
+/* the divider between the list and the graph: drag it to make the graph bigger or smaller */
+.calc-split { position: relative; flex: none; z-index: 6; width: 10px; margin: 0 -5px; cursor: col-resize; touch-action: none; outline: none; }
+.calc-split::after { content: ''; position: absolute; left: 4px; top: 50%; width: 3px; height: 44px; margin-top: -22px; border-radius: 3px; background: var(--border); transition: background 0.12s; }
+.calc-split:hover::after, .calc-split:focus-visible::after, .calc-split.dragging::after { background: var(--accent); }
+body.calc-resizing { cursor: col-resize; user-select: none; }
+body.calc-resizing .calc-graph canvas { pointer-events: none; }
+
 @media (max-width: 720px) {
   .calc-pane { flex-direction: column-reverse; }
   .calc-side { width: auto; flex: 1; border-right: 0; border-top: 1px solid var(--border); }
-  .calc-graph { flex: none; height: 42%; min-height: 200px; }
+  .calc-graph { flex: none; height: var(--calc-graph-h, 42%); min-height: 120px; }
+  .calc-split { width: auto; height: 12px; margin: -6px 0; cursor: row-resize; }
+  .calc-split::after { left: 50%; top: 4px; width: 44px; height: 3px; margin: 0 0 0 -22px; }
+  body.calc-resizing { cursor: row-resize; }
 }
 
 
@@ -599,16 +609,17 @@ dialog input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 
 /* ---------- periodic table (floating in a corner) ---------- */
 .ptable {
-  position: fixed; z-index: 35; width: min(470px, calc(100vw - 16px)); max-height: calc(100vh - 16px); display: flex; flex-direction: column;
+  --s: 1; transform: scale(var(--s)); transform-origin: bottom right;
+  position: fixed; z-index: 35; width: min(470px, calc((100vw - 16px) / var(--s))); max-height: calc((100vh - 16px) / var(--s)); display: flex; flex-direction: column;
   padding: 8px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.22); font-size: 12px;
 }
 .ptable[hidden] { display: none; }
-.ptable[data-corner="br"] { right: 8px; bottom: 8px; }
-.ptable[data-corner="bl"] { left: 8px; bottom: 8px; }
-.ptable[data-corner="tr"] { right: 8px; top: 8px; }
-.ptable[data-corner="tl"] { left: 8px; top: 8px; }
-.ptable[data-mode="full"] { width: min(520px, calc(100vw - 16px)); }
+.ptable[data-corner="br"] { right: 8px; bottom: 8px; transform-origin: bottom right; }
+.ptable[data-corner="bl"] { left: 8px; bottom: 8px; transform-origin: bottom left; }
+.ptable[data-corner="tr"] { right: 8px; top: 8px; transform-origin: top right; }
+.ptable[data-corner="tl"] { left: 8px; top: 8px; transform-origin: top left; }
+.ptable[data-mode="full"] { width: min(520px, calc((100vw - 16px) / var(--s))); }
 .pt-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .pt-title { font-weight: 650; font-size: 13px; margin-right: auto; white-space: nowrap; }
 .pt-search { width: 96px; height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-2); color: var(--text); font: inherit; }
@@ -671,3 +682,17 @@ dialog input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 
 .pt-calc { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border); }
 .pt-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+
+.pt-size { font-size: 16px; font-weight: 600; }
+.pt-size:disabled { opacity: 0.35; cursor: default; }
+.pt-grip { position: absolute; width: 16px; height: 16px; opacity: 0.55; cursor: nwse-resize; touch-action: none; }
+.pt-grip:hover { opacity: 1; }
+.pt-grip::after { content: ''; position: absolute; inset: 3px; border: 0 solid var(--muted); }
+.ptable[data-corner="br"] .pt-grip { top: 2px; left: 2px; cursor: nwse-resize; }
+.ptable[data-corner="br"] .pt-grip::after { border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 4px; }
+.ptable[data-corner="bl"] .pt-grip { top: 2px; right: 2px; cursor: nesw-resize; }
+.ptable[data-corner="bl"] .pt-grip::after { border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 4px; }
+.ptable[data-corner="tr"] .pt-grip { bottom: 2px; left: 2px; cursor: nesw-resize; }
+.ptable[data-corner="tr"] .pt-grip::after { border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 4px; }
+.ptable[data-corner="tl"] .pt-grip { bottom: 2px; right: 2px; cursor: nwse-resize; }
+.ptable[data-corner="tl"] .pt-grip::after { border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 4px; }

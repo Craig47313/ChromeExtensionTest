@@ -2104,6 +2104,67 @@
     saveNow();
   }
 
+  // The divider between the expression list and the graph: drag it (or use the arrow keys) to resize the graph.
+  // Wide layout: it sets the list's width. Narrow layout (graph on top): it sets the graph's height.
+  const calcPane = $('#calcPane');
+  const calcSplit = $('#calcSplit');
+  const stackedCalc = () => matchMedia('(max-width: 720px)').matches;
+  function applyCalcSplit() {
+    const sp = state.settings.calcSplit || {};
+    if (sp.side) calcPane.style.setProperty('--calc-side', `${sp.side}px`);
+    else calcPane.style.removeProperty('--calc-side');
+    if (sp.graph) calcPane.style.setProperty('--calc-graph-h', `${sp.graph}px`);
+    else calcPane.style.removeProperty('--calc-graph-h');
+  }
+  function setCalcSplit(value, { persist = true } = {}) {
+    const box = calcPane.getBoundingClientRect();
+    const stacked = stackedCalc();
+    const key = stacked ? 'graph' : 'side';
+    // keep both parts usable: the list at least 240px wide (or 140px tall), the graph at least 140px
+    const v = Math.round(stacked ? Math.min(box.height - 140, Math.max(120, value)) : Math.min(box.width - 160, Math.max(240, value)));
+    calcPane.style.setProperty(stacked ? '--calc-graph-h' : '--calc-side', `${v}px`);
+    const sp = { ...(state.settings.calcSplit || {}), [key]: v };
+    state.settings = { ...state.settings, calcSplit: sp };
+    if (persist) Store.setSettings({ calcSplit: sp }).then((next) => (state.settings = next));
+    return v;
+  }
+  calcSplit.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    calcSplit.setPointerCapture(e.pointerId);
+    const stacked = stackedCalc();
+    const start = stacked ? $('#calcGraph').getBoundingClientRect().height : $('.calc-side').getBoundingClientRect().width;
+    const from = stacked ? e.clientY : e.clientX;
+    calcSplit.classList.add('dragging');
+    document.body.classList.add('calc-resizing');
+    const move = (ev) => setCalcSplit(start + (stacked ? ev.clientY - from : ev.clientX - from), { persist: false });
+    const up = () => {
+      calcSplit.removeEventListener('pointermove', move);
+      calcSplit.removeEventListener('pointerup', up);
+      calcSplit.removeEventListener('pointercancel', up);
+      calcSplit.classList.remove('dragging');
+      document.body.classList.remove('calc-resizing');
+      Store.setSettings({ calcSplit: state.settings.calcSplit }).then((next) => (state.settings = next));
+    };
+    calcSplit.addEventListener('pointermove', move);
+    calcSplit.addEventListener('pointerup', up);
+    calcSplit.addEventListener('pointercancel', up);
+  });
+  calcSplit.addEventListener('keydown', (e) => {
+    const stacked = stackedCalc();
+    const keys = stacked ? { ArrowDown: 24, ArrowUp: -24 } : { ArrowRight: 24, ArrowLeft: -24 };
+    if (!(e.key in keys)) return;
+    e.preventDefault();
+    const now = stacked ? $('#calcGraph').getBoundingClientRect().height : $('.calc-side').getBoundingClientRect().width;
+    setCalcSplit(now + keys[e.key]);
+  });
+  calcSplit.addEventListener('dblclick', () => {
+    const sp = { ...(state.settings.calcSplit || {}) };
+    delete sp[stackedCalc() ? 'graph' : 'side'];
+    state.settings = { ...state.settings, calcSplit: sp };
+    applyCalcSplit();
+    Store.setSettings({ calcSplit: sp }).then((next) => (state.settings = next));
+  });
+
   $('#quickCalcBtn').addEventListener('click', () => openQuickCalc());
 
   // The periodic table: a panel in a corner that stays while you move between notes.
@@ -2736,6 +2797,7 @@
     document.documentElement.classList.toggle('is-tab', IS_TAB);
     state.settings = await Store.getSettings();
     applyTheme();
+    applyCalcSplit();
     if (state.settings.ptable && state.settings.ptable.open) ensurePTable();
     refreshPageContext();
     const notes = await Store.all();
