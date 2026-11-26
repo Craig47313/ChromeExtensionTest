@@ -1,0 +1,88 @@
+# Progress log (newest first)
+
+Rule: see `CLAUDE.md`. Add an entry for every change. Don't edit old entries except to add a correction note beneath.
+Each entry: what, why, files, how verified, not verified, known issues, what's left.
+
+---
+
+## 2026-11-26: Timecheck reflections go into one Inkwell note (`870a58d`)
+
+- **What:** every reflection from Timecheck is appended to a single Inkwell note titled "Timecheck journal", under an `<h3>`
+  for the day. Before, each activity had its own note.
+- **Where:** `background.js` (`journalNote`, `appendToJournal`, `journalQueue`, messages `timecheck:journal`,
+  `timecheck:journal-append`, `timecheck:open`; the old `timecheck:page`/`timecheck:append` handlers were removed),
+  `timecheck/lib/inkwell.js` (`openJournal`, `journal`), `timecheck/today.js` (`sendToInkwell`, button "Open the journal in
+  Inkwell"), `app.js` (strip only for notes with `timecheck.activityId`), docs/READMEs.
+- **Verified:** unit 71 pass; e2e `link`, `activities`, `advance`, `allow` pass (the link test now covers two activities
+  sharing one note and one day heading, recreation after deletion, and no strip on the journal).
+- **Not verified:** nothing with real user data. Old per-activity notes are left as they are (no migration written).
+- **Versions:** Timecheck 0.8.0, Inkwell 1.10.0.
+
+## 2026-11-19: scalable periodic table, resizable calc graph (`82da8d3`)
+
+- Periodic table scales (−/+, Ctrl+scroll, corner grip), persisted in `settings.ptable.scale`. Divider `#calcSplit` between
+  the expression list and the graph, persisted in `settings.calcSplit`. Files: `lib/ptable.js`, `app.js`, `app.css`,
+  `app.html`, `tests/e2e/resize.e2e.js`. Verified: e2e `resize` 3/3, `ptable`, `calc`, `draw`, `notes`.
+- Mistake worth remembering: a test clicked a button that had become disabled and hung for 30 s; check `isDisabled` first.
+
+## 2026-11-18: real math editor in calculator rows (`ff1f2b5`)
+
+- **Why:** the earlier overlay (plain input plus a MathML preview with a fake caret) could not place the caret inside a
+  numerator/denominator, hid brackets until closed, and hid `*` and `.`. Replaced by MathQuill, per row.
+- **What:** `lib/vendor/` (jQuery, MathQuill, license notes); `InkMath.fromLatex` / `toLatex` in `lib/mathlib.js`;
+  `CalcEditor._mountMq` etc. in `calc.js`; typeset switch moved into "Calc settings" (renamed from "Graph settings"); `x1`
+  becomes the subscript variable `x_1` (`autoSubscriptNumerals`).
+- **Verified:** unit 71 pass (new LaTeX round-trip tests); e2e `calc` 8/8.
+- **Bugs found on the way:** opening a note rewrote stored text through the edit handler (fixed with the `active`/`silent`
+  guards); `1/2x` parsed as `(1/2)x`, so denominators are bracketed (`isAtom`).
+- **Not verified:** MathQuill behaviour with IME/composition input; very long rows on narrow panels.
+
+## 2026-11-06: element and isotope functions in calc (`1c41172`)
+
+`mass(Fe)`, `mass(Fe-56)`, `abundance`, `halflife`, `molar(H2O)` etc. (see ARCHITECTURE). Verified: unit tests
+(`tests/mathlib.test.js`), e2e `calc`. Limitation: a variable named like an element symbol is shadowed inside these calls.
+
+## 2026-11-04: floating periodic table (`11057b3`)
+
+`lib/ptable.js`, `lib/elements.js` (generated from the `mendeleev` DB by `scripts/build-elements.py`), `tests/ptable.test.js`,
+`tests/e2e/ptable.e2e.js`. Compact and full modes, search, quick-copy chips, isotope list, corners, persisted state.
+
+## 2026-11-02 to 11-04: first typeset attempt, replaced on 11-18
+
+`3e33f5d`, `06f5f97`, `f8835cd`: MathML preview with a caret marker, `/` auto-bracketing. Superseded by MathQuill. Kept in
+history only; the code is gone.
+
+## 2026-10-31: refinement phase
+
+- `0dbc971`: first committed e2e suite (`tests/e2e/`), plus fixes it exposed (skip queued breaks over budget; break length
+  keeps a hand-set value).
+- `88cae3b`: "Time ran out on X. Did you finish it?" prompt (`meta.advancedFrom/advancedFocus`), time taken and on-task
+  % on Done rows (`P.taskEffort`).
+- `ef828e1`: visual pass (off-switch rows on phones, `f′(x)` typesetting, scrollbar on derivative results).
+- `19b92eb`: code review fixes: allowed tabs no longer sent to the gate (`lastSites`/`lastAllow`), break budget caps
+  length and `+5`, 5-try code lockout (`tryCode`), UI layout skips spent breaks, Clear keeps locked shapes.
+- `0893b51`: docs sync. Timecheck 0.7.0, Inkwell 1.6.0.
+
+## 2026-10-23 to 10-31: the plan "Timecheck + Inkwell redesign", phases 0-6
+
+- **Phase 0** (`944cb22`): rename Onitry Plan to Timecheck, fixed extension ID via manifest `key`, backup/restore.
+- **Phase 1** (`6537521`, `b52b902`): queue replaces the calendar; add row; stepper and menu shared components.
+- **Phase 2** (`9cf3099`): breaks, break budget, off-switch code.
+- **Phase 3** (`70d60de`): activities, suggestions, reflections, the Log.
+- **Phase 4** (`a19cce9`, `417dfd3`, `541d4bf`): `shared/` + sync script + drift test; allowed pages (YouTube videos/sites
+  let through the gate); Inkwell ↔ Timecheck link.
+- **Calc** (`0cc905e`): derivatives, integrals, LaTeX-style typeset rows.
+- **Phase 5** (`0f9871e`): crop images in notes (dialog; originals kept in `note.originals`) and in drawings.
+- **Phase 6** (`70ac1fa`): right-click menus, layer steps, align/distribute, lock, flip, opacity, copy/paste in drawings.
+
+## Before that (2026-10-07 to 10-22)
+
+Inkwell notes/drawing/calc existed first; the planner started inside Inkwell ("Today", `42864bb`), was split into its own
+extension "Onitry Plan" (`82117a9`), then got class blocks, a real alarm, an honest badge and unique gate-rule ids.
+
+## Open items / ideas not done
+
+- Migrate old per-activity Inkwell notes into the journal (not requested; they are untouched).
+- Timecheck is not published anywhere; Inkwell has no store listing. Neither has been tested in a real long-lived browser
+  profile with real data, only in Playwright Chromium.
+- Show a full-width layout option for the calc graph (maximize) if users ask.

@@ -1,0 +1,59 @@
+# Decisions (why things are the way they are)
+
+Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
+
+## Calculator rows stay plain text; the editor is a view
+
+- **Decision:** `row.text` is the stored, evaluated, graphed value. MathQuill edits it through `fromLatex` / `toLatex`.
+- **Why:** old notes keep working; graphing/evaluation didn't change; turning the editor off is trivial; copy/paste of text works.
+- **Rejected:** storing LaTeX per row (migration, two sources of truth); building our own structured editor (months of work).
+
+## MathQuill (vendored) over MathLive or a custom overlay
+
+- **Why:** MathQuill is what Desmos-style editing is based on; click-into-fraction, selection, auto-subscripts and `/`
+  behaviour come free. 0.10.1 is MPL-2.0 (file-level copyleft: keep its header, note it in `lib/vendor/LICENSES.md`).
+- **Rejected:** the earlier MathML preview with a caret marker (could not place the caret in the typeset view); MathLive (larger,
+  different semantics).
+
+## One journal note for all reflections
+
+- **Why:** the user asked for "just 1 Inkwell notebook". Per-activity notes scattered reflections.
+- **Consequence:** old per-activity notes are not migrated or deleted. Messages `timecheck:page`/`timecheck:append` were removed (both
+  extensions ship together from this repo).
+
+## Timecheck extension ID is pinned
+
+`timecheck/manifest.json` has a `key`, fixing the ID. Inkwell, the Onitry native host and `externally_connectable` rely on
+it. Never change it.
+
+## Storage keys are never renamed
+
+User data lives under `pl:*`, `note:<id>`, `settings`. New keys only.
+
+## Timecheck never holds an API key
+
+Weekly review and AI features go through the Onitry desktop app's bridge (`/v1/review`) with the user's own key there.
+
+## Element data is generated, not hand-typed
+
+`scripts/build-elements.py` builds `lib/elements.js` from the `mendeleev` DB (MIT). 118 elements and ~3.5k isotopes with
+half-lives; hand-typing would be error-prone. A few missing electronegativities are filled in the script (`EN_FILL`).
+
+## Periodic table scales with `transform: scale`
+
+Simple, crisp (vector), anchored to its corner; width and max-height are divided by the scale so it stays inside the window.
+
+## Graph divider instead of a "bigger graph" mode
+
+"Increase the view size" was read as making the graph area bigger. Dragging on the graph already pans and the wheel zooms.
+If the user meant a maximize/fullscreen graph, add it as a separate feature.
+
+## Shared code is copied, not imported
+
+Chrome extensions cannot load files outside their folder. `shared/` is the source; `scripts/sync-shared.sh` copies; a test
+fails on drift.
+
+## Break budget and off-switch are enforced in the service worker
+
+UI checks are convenience only. `focusStart` / `focusExtend` / `offSwitch` in `planner-bg.js` are the authority (budget cap,
+code check, lockout).
