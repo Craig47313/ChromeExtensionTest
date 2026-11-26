@@ -64,38 +64,57 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
   return true;
 });
 
-// The note that belongs to a Timecheck activity: the one linked to it, else an unlinked note with the
-// same title (it becomes linked), else a new one.
-async function pageForActivity(activityId, name) {
-  const title = String(name || '').trim().slice(0, 200) || 'Untitled';
+// Every reflection from Timecheck goes into one note, the "Timecheck journal", grouped by day. It's the note linked as
+// { timecheck: { journal: true } }; failing that, an unlinked note with that title (it becomes linked); else a new one.
+const JOURNAL_TITLE = 'Timecheck journal';
+
+async function journalNote() {
   const notes = await Store.all();
-  let note = notes.find((n) => n.timecheck && n.timecheck.activityId === activityId);
+  let note = notes.find((n) => n.timecheck && n.timecheck.journal);
   if (!note) {
-    note = notes.find((n) => n.type === 'text' && !n.timecheck && (n.title || '').trim().toLowerCase() === title.toLowerCase());
-    if (note) note.timecheck = { activityId };
+    note = notes.find((n) => n.type === 'text' && !n.timecheck && (n.title || '').trim().toLowerCase() === JOURNAL_TITLE.toLowerCase());
+    if (note) note.timecheck = { journal: true };
   }
-  if (!note) note = Store.createNote({ type: 'text', title, html: '<p><br></p>', timecheck: { activityId }, lastEditor: 'timecheck' });
+  if (!note) note = Store.createNote({ type: 'text', title: JOURNAL_TITLE, html: '<p><br></p>', timecheck: { journal: true }, lastEditor: 'timecheck' });
   else note.lastEditor = 'timecheck';
-  await Store.put(note);
   return note;
 }
 
-async function handleTimecheck(msg) {
-  if (msg.type === 'timecheck:page') {
-    const note = await pageForActivity(msg.activityId, msg.name);
-    return { ok: true, noteId: note.id };
-  }
-  if (msg.type === 'timecheck:append') {
-    const note = await pageForActivity(msg.activityId, msg.name);
-    const heading = String(msg.heading || '').slice(0, 200);
-    const text = String(msg.text || '').slice(0, 5000);
-    const html = (note.html || '').replace(/<p><br><\/p>\s*$/, '');
-    note.html = `${html}<p><strong>${escapeHtml(heading)}</strong></p><p>${escapeHtml(text).replace(/\n/g, '<br>')}</p><p><br></p>`;
-    note.text = `${note.text || ''} ${heading} ${text}`.trim();
+// Entries are added one at a time, so two reflections arriving together can't overwrite each other.
+let journalQueue = Promise.resolve();
+function appendToJournal({ day, dayLabel, heading, text }) {
+  const job = journalQueue.then(async () => {
+    const note = await journalNote();
+    const head = String(heading || '').slice(0, 200);
+    const body = String(text || '').slice(0, 5000);
+    let html = (note.html || '').replace(/<p><br><\/p>\s*$/, '');
+    let plain = note.text || '';
+    // a new day gets its own heading
+    if (day && note.timecheck.lastDay !== day) {
+      const label = String(dayLabel || day).slice(0, 80);
+      html += `<h3>${escapeHtml(label)}</h3>`;
+      plain += ` ${label}`;
+      note.timecheck = { ...note.timecheck, lastDay: day };
+    }
+    html += `<p><strong>${escapeHtml(head)}</strong></p><p>${escapeHtml(body).replace(/\n/g, '<br>')}</p><p><br></p>`;
+    note.html = html;
+    note.text = `${plain} ${head} ${body}`.trim();
     note.updated = Date.now();
     await Store.put(note);
     return { ok: true, noteId: note.id };
+  });
+  journalQueue = job.catch(() => {});
+  return job;
+}
+
+async function handleTimecheck(msg) {
+  if (msg.type === 'timecheck:journal') {
+    // the journal's note (created if need be), to open it
+    const note = await journalNote();
+    await Store.put(note);
+    return { ok: true, noteId: note.id };
   }
+  if (msg.type === 'timecheck:journal-append') return appendToJournal(msg);
   if (msg.type === 'timecheck:open') {
     if (!(await Store.get(msg.noteId))) return { ok: false, error: 'no such note' };
     await Store.requestOpen(msg.noteId);

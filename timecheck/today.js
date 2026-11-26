@@ -1975,7 +1975,7 @@
     const btns = $('#inkBtns');
     btns.textContent = '';
     if (inkwellId()) {
-      help.textContent = 'Connected to Inkwell. Activity pages get Open in Inkwell, reflections are added to the activity’s note, and Inkwell can add blocks to your queue. Only that extension is answered.';
+      help.textContent = 'Connected to Inkwell. Reflections are added to one “Timecheck journal” note in Inkwell (open it from any activity page), and Inkwell can add blocks to your queue. Only that extension is answered.';
       const b = el('button', 'btn', 'Disconnect');
       b.type = 'button';
       b.addEventListener('click', disconnectInkwell);
@@ -1993,19 +1993,20 @@
     $('#actInk').hidden = !inkwellId();
   }
 
-  // A reflection also goes to the bottom of the activity's Inkwell note.
+  // A reflection also goes into the one Inkwell journal note, under that day.
   async function sendToInkwell(activityId, { text, minutes, onPct, at = Date.now() }) {
     const a = actById(activityId);
     if (!a || !inkwellId()) return;
-    const day = P.fromKey(P.dateKey(new Date(at))).toLocaleDateString([], { month: 'short', day: 'numeric' });
-    const heading = [day, minutes ? `${minutes} min` : null, onPct != null ? `${onPct}% on task` : null].filter(Boolean).join(' · ');
-    await InkwellLink.append(inkwellId(), a, { heading, text });
+    const dayKey = P.dateKey(new Date(at));
+    const dayLabel = P.fromKey(dayKey).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+    const heading = [a.name, minutes ? `${minutes} min` : null, onPct != null ? `${onPct}% on task` : null].filter(Boolean).join(' · ');
+    await InkwellLink.journal(inkwellId(), { day: dayKey, dayLabel, heading, text });
   }
 
   $('#actInkBtn').addEventListener('click', async () => {
     const a = actById(openActId);
     if (!a) return;
-    const res = await InkwellLink.open(inkwellId(), a);
+    const res = await InkwellLink.openJournal(inkwellId());
     if (!res || !res.ok) toast('Inkwell isn’t answering. Is it installed and enabled?');
   });
 

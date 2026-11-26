@@ -15,16 +15,16 @@
 
   g.InkwellLink = {
     call,
-    // Find or create the activity's note in Inkwell and open it.
-    async open(id, activity) {
-      const res = await call(id, { type: 'timecheck:page', activityId: activity.id, name: activity.name });
+    // Find or create the one journal note in Inkwell and open it.
+    async openJournal(id) {
+      const res = await call(id, { type: 'timecheck:journal' });
       if (!res || !res.ok) return res;
       await call(id, { type: 'timecheck:open', noteId: res.noteId });
       return res;
     },
-    // Add a dated entry to the bottom of the activity's note.
-    append(id, activity, { heading, text }) {
-      return call(id, { type: 'timecheck:append', activityId: activity.id, name: activity.name, heading, text });
+    // Add an entry to the bottom of the journal: under that day's heading, with a bold line and then your sentence.
+    journal(id, { day, dayLabel, heading, text }) {
+      return call(id, { type: 'timecheck:journal-append', day, dayLabel, heading, text });
     },
   };
 })(globalThis);

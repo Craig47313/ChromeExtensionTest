@@ -68,7 +68,8 @@ Inkwell is a Manifest V3 Chrome extension for notes, drawings, stickies and a De
 
 **Timecheck (optional)**
 - If the Timecheck planner extension is also installed, Inkwell introduces itself and Timecheck asks you to approve it. After that:
-  - an activity's reflections are added to the bottom of its note as dated entries, and a linked note shows a thin Timecheck strip (total time, last session, **▶ Start a block**)
+  - every reflection goes into one note, **Timecheck journal**, under that day's heading (it is created the first time, and recreated if you delete it)
+  - a note linked to an activity (through Add to Timecheck queue) shows a thin Timecheck strip (total time, last session, **▶ Start a block**)
   - a note's ⋮ menu has **Add to Timecheck queue**
 - Inkwell only talks to Timecheck's fixed extension ID, and Timecheck only answers the extension you approve. Without Timecheck nothing changes.
 

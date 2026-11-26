@@ -2,7 +2,7 @@ const assert = require('node:assert');
 const { launchMany, until, TC, INK, TC_ID } = require('./lib');
 
 module.exports = {
-  async 'Timecheck and Inkwell: connect, open, reflect, start a block, add to queue, disconnect'() {
+  async 'Timecheck and Inkwell: connect, one journal for every reflection, add to queue, start a block, disconnect'() {
     const { ctx, ids } = await launchMany([TC, INK], { width: 420, height: 900 });
     assert.equal(ids.timecheck, TC_ID, 'Timecheck keeps its fixed extension ID');
     const errors = [];
@@ -21,51 +21,65 @@ module.exports = {
     await tc.waitForSelector('#connectBar', { state: 'hidden' });
     assert.equal(await tc.evaluate(async () => (await InkPlan.getSettings()).inkwell.id), ids.inkwell);
 
-    // a reflection written on an activity page lands at the bottom of its Inkwell note
+    // reflections from different activities all land in ONE Inkwell note, the journal, under the day's heading
     await tc.fill('#arName', 'CAD the claw');
     await tc.click('#arAdd');
-    await tc.waitForSelector('#queue .q-task');
+    await tc.fill('#arName', 'Strandbeest legs');
+    await tc.click('#arAdd');
+    await tc.waitForFunction(() => document.querySelectorAll('#queue .q-task').length === 2);
     await tc.waitForTimeout(1200);
-    await tc.click('#queue .q-title');
-    await tc.waitForSelector('#activityDialog[open]');
-    assert.equal(await tc.$eval('#actInk', (e) => !e.hidden), true, 'Open in Inkwell shows once connected');
-    await tc.fill('#actNote', 'Hinge needs a stronger pin');
-    await tc.keyboard.press('Enter');
-    await tc.waitForSelector('#actNotes .act-note');
-    const note = async () =>
+    const reflect = async (rowIndex, sentence) => {
+      await tc.click(`#queue .q-task:nth-child(${rowIndex}) .q-title`);
+      await tc.waitForSelector('#activityDialog[open]');
+      assert.equal(await tc.$eval('#actInk', (e) => !e.hidden), true, 'the journal button shows once connected');
+      assert.equal(await tc.textContent('#actInkBtn'), 'Open the journal in Inkwell');
+      const before = await tc.$$eval('#actNotes .act-note', (n) => n.length);
+      await tc.fill('#actNote', sentence);
+      await tc.keyboard.press('Enter');
+      await until(async () => (await tc.$$eval('#actNotes .act-note', (n) => n.length)) === before + 1, { what: 'the reflection to save' });
+    };
+    await reflect(1, 'Hinge needs a stronger pin');
+    const journal = async () =>
       ink.evaluate(async () => {
-        const n = (await Store.all()).find((x) => x.title === 'CAD the claw');
-        return n ? { html: n.html, link: n.timecheck && n.timecheck.activityId } : null;
+        const all = (await Store.all()).filter((x) => x.timecheck && x.timecheck.journal);
+        return { count: all.length, html: all[0] ? all[0].html : '', title: all[0] ? all[0].title : null };
       });
     const found = await until(async () => {
-      const n = await note();
-      return n && /Hinge needs a stronger pin/.test(n.html) ? n : null;
-    }, { what: 'the reflection in Inkwell' });
-    assert.match(found.html, /<p><strong>[A-Z][a-z]{2} \d+<\/strong><\/p><p>Hinge needs a stronger pin/, 'a dated entry, then the sentence');
-    assert.ok(found.link, 'the note is linked to the activity');
-
-    // Open in Inkwell reuses the open Inkwell tab
-    const before = ctx.pages().filter((p) => p.url().includes('app.html')).length;
+      const n = await journal();
+      return /Hinge needs a stronger pin/.test(n.html) ? n : null;
+    }, { what: 'the reflection in the journal' });
+    assert.equal(found.title, 'Timecheck journal');
+    assert.match(found.html, /<h3>[A-Za-z]+, [A-Za-z]+ \d+<\/h3><p><strong>CAD the claw<\/strong><\/p><p>Hinge needs a stronger pin/, 'a day heading, then the activity and the sentence');
+    // the journal is the note that opens, and it reuses the open Inkwell tab
+    const tabs = () => ctx.pages().filter((p) => p.url().includes('app.html')).length;
+    const before = tabs();
     await tc.click('#actInkBtn');
     await tc.waitForTimeout(1500);
-    assert.equal(ctx.pages().filter((p) => p.url().includes('app.html')).length, before, 'no second Inkwell tab');
+    assert.equal(tabs(), before, 'no second Inkwell tab');
+    await tc.click('#actClose');
+    // a second activity, same day: the same note, no second heading
+    await reflect(2, 'Leg ratio is off');
+    await until(async () => /Leg ratio is off/.test((await journal()).html), { what: 'the second reflection in the same journal' });
+    const both = await journal();
+    assert.equal(both.count, 1, 'still one journal note');
+    assert.equal((both.html.match(/<h3>/g) || []).length, 1, 'one heading for the day');
+    assert.match(both.html, /<strong>Strandbeest legs<\/strong><\/p><p>Leg ratio is off/);
+    assert.equal(await ink.evaluate(async () => (await Store.all()).filter((x) => x.title === 'CAD the claw' || x.title === 'Strandbeest legs').length), 0, 'no per-activity notes any more');
+    await tc.click('#actClose');
+    // deleting the journal: the next reflection starts a fresh one
+    await ink.evaluate(async () => {
+      const n = (await Store.all()).find((x) => x.timecheck && x.timecheck.journal);
+      await Store.remove(n.id);
+    });
+    await reflect(1, 'Second try with a steel pin');
+    await until(async () => /steel pin/.test((await journal()).html), { what: 'a new journal' });
+    assert.doesNotMatch((await journal()).html, /Leg ratio/);
     await tc.click('#actClose');
 
-    // the Timecheck strip on the linked note, and ▶ Start a block
+    // Add to Timecheck queue from another note (Inkwell learns it is connected when it loads)
     await ink.setViewportSize({ width: 1100, height: 800 });
     await ink.reload();
     await ink.waitForTimeout(1500);
-    await ink.evaluate(async () => {
-      const n = (await Store.all()).find((x) => x.title === 'CAD the claw');
-      await Store.requestOpen(n.id);
-    });
-    await ink.waitForSelector('#tcStrip:not([hidden])', { timeout: 8000 });
-    assert.match(await ink.textContent('#tcStrip'), /Timecheck/);
-    await ink.click('#tcStrip .btn');
-    await until(async () => tc.evaluate(async () => (await chrome.storage.local.get('pl:focus'))['pl:focus']?.title === 'CAD the claw'), { what: 'the block to start in Timecheck' });
-    await tc.evaluate(() => chrome.runtime.sendMessage({ type: 'plan:focus', action: 'stop' }));
-
-    // Add to Timecheck queue from another note
     await ink.evaluate(async () => {
       const n = Store.createNote({ type: 'text', title: 'Read the Strandbeest paper', html: '<p>x</p>', text: 'x' });
       await Store.put(n);
@@ -75,6 +89,24 @@ module.exports = {
     await ink.click('#noteMenuBtn');
     await ink.click('.menu >> text=Add to Timecheck queue');
     await until(async () => (await tc.$$eval('#queue .q-title', (r) => r.map((x) => x.textContent))).includes('Read the Strandbeest paper'), { what: 'the block in the queue' });
+
+    // the note is now linked: the Timecheck strip, and ▶ Start a block
+    await ink.evaluate(async () => {
+      const n = (await Store.all()).find((x) => x.title === 'Read the Strandbeest paper');
+      await Store.requestOpen(n.id);
+    });
+    await ink.waitForSelector('#tcStrip:not([hidden])', { timeout: 8000 });
+    assert.match(await ink.textContent('#tcStrip'), /Timecheck/);
+    await ink.click('#tcStrip .btn');
+    await until(async () => tc.evaluate(async () => (await chrome.storage.local.get('pl:focus'))['pl:focus']?.title === 'Read the Strandbeest paper'), { what: 'the block to start in Timecheck' });
+    await tc.evaluate(() => chrome.runtime.sendMessage({ type: 'plan:focus', action: 'stop' }));
+    // the journal note itself has no strip
+    await ink.evaluate(async () => {
+      const n = (await Store.all()).find((x) => x.timecheck && x.timecheck.journal);
+      await Store.requestOpen(n.id);
+    });
+    await ink.waitForTimeout(1200);
+    assert.equal(await ink.$eval('#tcStrip', (e) => e.hidden), true, 'no per-activity strip on the journal');
 
     // disconnect: Inkwell's messages are refused
     await tc.click('#settingsBtn');

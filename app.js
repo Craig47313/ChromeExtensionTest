@@ -2557,7 +2557,7 @@
     const strip = $('#tcStrip');
     strip.hidden = true;
     strip.textContent = '';
-    if (!note || note.type !== 'text' || !note.timecheck || !tc.ok) return;
+    if (!note || note.type !== 'text' || !note.timecheck || !note.timecheck.activityId || !tc.ok) return;
     const res = await tcCall({ type: 'inkwell:stats', activityId: note.timecheck.activityId });
     if (!res || !res.ok || state.currentId !== note.id) return;
     const info = document.createElement('span');
