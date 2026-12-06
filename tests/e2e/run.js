@@ -3,8 +3,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 (async () => {
-  const filter = process.argv[2] || '';
-  const files = fs.readdirSync(__dirname).filter((f) => f.endsWith('.e2e.js') && f.includes(filter)).sort();
+  // Any number of name filters: `run.js calc draw` runs the files whose name contains "calc" or "draw". No filter runs everything.
+  const filters = process.argv.slice(2);
+  const files = fs.readdirSync(__dirname).filter((f) => f.endsWith('.e2e.js') && (!filters.length || filters.some((x) => f.includes(x)))).sort();
+  if (!files.length) {
+    console.log(`No test file matches: ${filters.join(', ')}`);
+    process.exit(1);
+  }
   let failed = 0;
   for (const f of files) {
     const t0 = Date.now();
@@ -19,6 +24,6 @@ const path = require('node:path');
       }
     }
   }
-  console.log(failed ? `\n${failed} failed` : '\nall passed');
+  console.log(failed ? `\n${failed} failed` : `\nall passed (${files.length} files: ${files.map((f) => f.replace('.e2e.js', '')).join(', ')})`);
   process.exit(failed ? 1 : 0);
 })();

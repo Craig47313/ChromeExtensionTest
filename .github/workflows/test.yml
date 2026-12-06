@@ -1,0 +1,33 @@
+name: Tests
+
+# Unit tests (fast) and the browser tests (both extensions loaded in real Chromium) on every push and pull request.
+on:
+  push:
+    branches: ["claude/**", main]
+  pull_request:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Unit tests
+        run: node --test tests/*.test.js timecheck/tests/planner.test.js
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: node tests/e2e/run.js

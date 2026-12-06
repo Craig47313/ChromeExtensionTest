@@ -5,6 +5,16 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-06: test automation on GitHub, and a flaw in the e2e runner
+
+- **Flaw found:** `tests/e2e/run.js` only read its first filter argument, so `run.js queue breaks activities` ran only `queue`. Several "all passed"
+  claims from earlier sessions that used several names covered only the first file. Fixed (any number of filters; the summary lists the files run;
+  an unmatched filter is an error). Then ran every file for real in this session: queue, breaks, activities, advance, allow, link, notes, ptable,
+  resize, calc, draw all pass.
+- **What:** `.github/workflows/test.yml`: unit tests, and the full e2e suite on `ubuntu-latest` with `npx playwright install --with-deps chromium`
+  (pushes to `claude/**` and `main`, and pull requests); `.gitignore` (`node_modules/`).
+- **Verified:** see the next note once the first run finishes.
+
 ## 2026-12-06: equations and inequalities in the calculator (Inkwell 1.11.0)
 
 - **Why:** the engine answered `x^2+y^2=1` with "Equations like this aren't supported yet". Circles, ellipses, `x = y^2` and shaded regions are basic
