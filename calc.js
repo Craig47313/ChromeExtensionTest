@@ -3,7 +3,7 @@
   'use strict';
 
   const COLORS = ['#c74440', '#2d70b3', '#388c46', '#6042a6', '#fa7e19', '#1e1e2e'];
-  const GRAPHABLE = new Set(['graph', 'vline', 'point']);
+  const GRAPHABLE = new Set(['graph', 'vline', 'point', 'implicit']);
   const INK = '#1e1e2e'; // the black curve color, flipped to light ink in dark mode
   const DEFAULT_SETTINGS = { angle: 'rad', ...GraphView.DEFAULT_OPTIONS };
   const newId = () => Math.random().toString(36).slice(2, 10);

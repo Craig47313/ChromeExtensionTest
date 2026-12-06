@@ -244,6 +244,81 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'equations and inequalities are drawn: circles, shaded regions, x = y^2, and they can be picked'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['x^2+y^2=1', 'y>x^2', 'x=y^2', 'x^2+y^2=r^2', 'sin(x)=cos(y)']);
+    // The canvas pixel at a point in the graph's own coordinates (the default view is 40 px per unit, origin in the middle).
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        const x = Math.round((r.width / 2 + wx * 40) * k);
+        const y = Math.round((r.height / 2 - wy * 40) * k);
+        return Array.from(c.getContext('2d').getImageData(x, y, 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const bg = await pixel(-7.1, -4.3);
+    const differs = (a, b = bg, tol = 30) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > tol;
+    // each curve is drawn in its row's colour, so look for exactly that colour (gridlines and axes are grey)
+    const rowColor = (i) => page.$eval(`#calcRows .calc-row:nth-child(${i}) .row-icon`, (e) => (getComputedStyle(e).color.match(/\d+/g) || []).slice(0, 3).map(Number));
+    const onCurve = async (row, wx, wy) => {
+      const want = await rowColor(row);
+      // the line is 2.5 px wide: look at the exact point and a pixel either side
+      for (const [dx, dy] of [[0, 0], [0.025, 0], [-0.025, 0], [0, 0.025], [0, -0.025]]) if (!differs(await pixel(wx + dx, wy + dy), want, 90)) return true;
+      return false;
+    };
+    const errorsShown = await page.$$eval('#calcRows .calc-row.error', (r) => r.length);
+    assert.equal(errorsShown, 1, 'only the equation that needs a slider for r is an error');
+    // circle (row 1): on it at the compass points and at 45 degrees, not at the centre or outside
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [Math.SQRT1_2, Math.SQRT1_2]]) assert.ok(await onCurve(1, x, y), `the circle passes through (${x.toFixed(2)}, ${y.toFixed(2)})`);
+    assert.equal(await onCurve(1, 0.43, -0.31), false, 'inside the circle is empty');
+    assert.equal(await onCurve(1, 1.31, 0.43), false, 'outside the circle is empty');
+    // y > x^2 (row 2): tinted above the parabola, clear below; the boundary is drawn (dashed: look along it)
+    assert.ok(differs(await pixel(0.3, 3.1), bg, 12), 'above the parabola is tinted');
+    assert.equal(differs(await pixel(4.1, -3.1), bg, 12), false, 'below the parabola is not');
+    let boundary = 0;
+    for (let x = 1.5; x <= 2.5; x += 0.05) if (await onCurve(2, x, x * x)) boundary += 1;
+    assert.ok(boundary >= 8, `the dashed boundary is drawn along y = x^2 (${boundary} of 21 samples)`);
+    // x = y^2 (row 3) opens sideways
+    assert.ok((await onCurve(3, 4, 2)) && (await onCurve(3, 4, -2)) && (await onCurve(3, 1, 1)), 'x = y^2 passes through (4, 2), (4, -2) and (1, 1)');
+    assert.equal(await onCurve(3, -2, 0.5), false, 'and not on the left');
+    // sin(x) = cos(y) (row 5): x = pi/2, y = 0 is a solution
+    assert.ok(await onCurve(5, Math.PI / 2, 0), 'sin(x) = cos(y) passes through (pi/2, 0)');
+
+    // the equation that needs r offers a slider, and once it exists the curve appears
+    await page.waitForSelector('#calcRows .calc-row.error .row-sliders');
+    await page.click('#calcRows .calc-row.error .row-sliders .chip');
+    await page.waitForTimeout(300);
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no errors left once r exists');
+    assert.ok(await onCurve(4, 1, 0) || await onCurve(4, 0, 1), 'r = 1 gives the unit circle again, in its own colour');
+
+    // clicking the curve selects its row, and the row's colour dot is there
+    assert.equal(await page.$$eval('#calcRows .row-icon.graphable', (r) => r.length), 5, 'every equation has its colour dot');
+    const rect = await (await page.$('#graphCanvas')).boundingBox();
+    await page.mouse.click(rect.x + rect.width / 2 + 4 * 40, rect.y + rect.height / 2 - 2 * 40); // on x = y^2 at (4, 2)
+    await page.waitForTimeout(200);
+    const selected = await page.$$eval('#calcRows .calc-row', (rows) => rows.findIndex((r) => r.classList.contains('selected')));
+    assert.equal(selected, 2, 'the click picked x = y^2');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
+  async 'typing an equation or an inequality in the editor draws it'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['']);
+    await typeIn(page, 1, 'x^2+y^2=4');
+    assert.equal(await text(page, 1), 'x^2+y^2=4', 'the + and = leave the exponents');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('y<');
+    await page.keyboard.type('x');
+    assert.equal(await text(page, 2), 'y<x');
+    await page.waitForTimeout(300);
+    assert.equal(await page.$$eval('#calcRows .row-icon.graphable', (r) => r.length), 2, 'both rows are graphed');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'Calc settings has the typeset switch and it sticks'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['x^2/4']);

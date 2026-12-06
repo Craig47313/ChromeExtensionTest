@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.10.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.11.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -46,7 +46,7 @@ holds an API key.
   typeset editor is only a way to edit it. Don't store LaTeX.
 - Evaluation pipeline in `mathlib.js`: `rewrite()` (= `rewriteElements` then `rewriteIntegral`) → `tokenize` → `parseTokens`
   → `compile` (closures) → `evaluate(rows)` returns one result per row (`kind`: `value | graph | func | def | slider |
-  point | vline | error | empty`). Derivatives are symbolic (`derive/simp/expand`); integrals use adaptive Gauss-Kronrod 7/15.
+  point | vline | implicit | error | empty`). Derivatives are symbolic (`derive/simp/expand`); integrals use adaptive Gauss-Kronrod 7/15.
 - Parser quirk to remember: **implicit multiplication binds looser than `/`**, so `1/2x` is `(1/2)x`. Anything that turns
   a fraction into text must bracket a denominator like `2x` (`isAtom` / `bracketed` in `fromLatex`).
 - **Typeset editor** (setting `typesetMath`): each row hosts a MathQuill `MathField` (`CalcEditor._mountMq`). On edit,
@@ -66,6 +66,20 @@ holds an API key.
   range, labels. Per-note settings live in `note.calc.settings`.
 - **Graph/list divider**: `#calcSplit` between `.calc-side` and `.calc-graph`; drag, arrow keys, double-click resets.
   Wide layout sets the list width (`--calc-side`), narrow (≤720px) sets the graph height (`--calc-graph-h`).
+
+### Equations and inequalities (`kind: 'implicit'`)
+
+- A row with exactly one of `=`, `<`, `>`, `<=`, `>=` (also `≤ ≥`) outside brackets that is not `y = ...`, `x = <number>` or `name = ...`
+  becomes `{ kind: 'implicit', rel, fn(x, y) }` where `fn` is `lhs - rhs` (`splitRelation` / `relationRow` in `mathlib.js`). `x = <expr using y>` is
+  implicit too; `sin(x) = cos(y)` is an equation (a built-in name with arguments is not a function definition). Errors: nothing on one
+  side, no x or y, more than one operator (`1 < x < 3` is not supported).
+- `lib/contour.js` (`InkContour`, pure, unit tested): `segments` (marching squares with linear interpolation; skips cells with non-finite
+  corners; rejects a sign change whose mid-edge value is non-finite or more than twice either end, which is a pole like `1/x`, not a root),
+  `region` (cells where a test holds, merged into runs), `distance` (`|f| / |grad f|`, first order, for click hit-testing).
+- `GraphView` (`graph.js`): `_drawRegion` tints inequalities (alpha 0.16, 0.24 selected) under the lines; `_drawImplicit` strokes the curve, dashed for
+  `<` and `>`. Cell size `CELL` = 4 px (8 px while dragging or zooming, see `_contourGrid`). `_curveAt` uses `InkContour.distance` so clicking a curve
+  selects its row. No points of interest for implicit curves. `calc.js` `GRAPHABLE` includes `implicit` (colour dot, hide, select).
+- Round trip: `toLatex` writes relations (`\le`, `\ge`), `fromLatex` reads them. In the editor `+ - = < >` leave an exponent, so `x^2+y^2=4` types as written.
 
 ### Periodic table (`lib/ptable.js`, `lib/elements.js`)
 
@@ -154,8 +168,8 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
 
 ## Testing
 
-- Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js` (math engine, crop, drawing ops, shared drift, periodic
-  table data, planner logic). 71 tests at last run.
+- Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js` (math engine, contour, crop, drawing ops, shared drift, periodic
+  table data, planner logic). 87 tests at last run.
 - E2E: `node tests/e2e/run.js [filter]`. `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions
   loaded (`--headless=new`). Files: queue, breaks, activities, allow, advance, link, calc, draw, notes, ptable, resize.

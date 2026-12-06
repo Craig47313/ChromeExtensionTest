@@ -254,3 +254,79 @@ test('toLatex: row text goes into the editor as LaTeX and comes back the same', 
   assert.equal(M.toLatex('sqrt(x)'), '\\sqrt{x}');
   assert.equal(M.toLatex('half typed ((('), 'half typed (((', 'unreadable text goes in as it is');
 });
+
+// ---------- implicit equations and inequalities ----------
+
+const rowOf = (text, extra = []) => M.evaluate([...extra, { text }].map((r) => (typeof r === 'string' ? { text: r } : r))).slice(-1)[0];
+
+test('an equation in x and y is an implicit curve F(x, y) = lhs - rhs', () => {
+  const r = rowOf('x^2+y^2=1');
+  assert.equal(r.kind, 'implicit');
+  assert.equal(r.rel, '=');
+  near(r.fn(1, 0), 0);
+  near(r.fn(0, 0), -1);
+  near(r.fn(2, 0), 3);
+  near(rowOf('2y = x').fn(4, 1), -2);
+  near(rowOf('1 = x').fn(3, 0), -2);
+  near(rowOf('sin(x) = cos(y)').fn(0, 0), -1);
+});
+
+test('x = y^2 is a curve, but x = 3 is still a vertical line and y = x^2 a graph', () => {
+  const r = rowOf('x = y^2');
+  assert.equal(r.kind, 'implicit');
+  near(r.fn(4, 2), 0);
+  assert.equal(rowOf('x = 3').kind, 'vline');
+  assert.equal(rowOf('y = x^2').kind, 'graph');
+});
+
+test('inequalities keep their direction', () => {
+  for (const op of ['<', '<=', '>', '>=']) {
+    const r = rowOf(`y ${op} x^2`);
+    assert.equal(r.kind, 'implicit');
+    assert.equal(r.rel, op);
+    near(r.fn(2, 5), 1); // y - x^2
+  }
+  assert.equal(rowOf('x ≥ 3').rel, '>=');
+  assert.equal(rowOf('x ≤ 3').rel, '<=');
+  near(rowOf('x > 3').fn(5, 0), 2);
+});
+
+test('sliders and defined names work inside them', () => {
+  const r = rowOf('x^2+y^2=a^2', ['a = 3']);
+  assert.equal(r.kind, 'implicit');
+  near(r.fn(3, 0), 0);
+  const f = rowOf('y < f(x)', ['f(x) = x^2']);
+  near(f.fn(2, 1), -3);
+  const missing = rowOf('x^2+y^2=r^2');
+  assert.equal(missing.kind, 'error');
+  assert.deepEqual(missing.missing, ['r'], 'offers a slider for r');
+});
+
+test('a relation needs both sides, x or y, and only one operator', () => {
+  assert.match(rowOf('y <').message, /Nothing after “<”/);
+  assert.match(rowOf('> x').message, /Nothing before “>”/);
+  assert.match(rowOf('2 = 3').message, /Use x or y/);
+  assert.match(rowOf('x < y < 3').message, /Only one of/);
+  assert.match(rowOf('x = y = 2').message, /Only one of/);
+});
+
+test('relations inside brackets are left alone (they are not row operators)', () => {
+  // a function-call argument can't contain one, so this is an ordinary parse error, not a relation
+  assert.equal(rowOf('f(x<1)').kind, 'error');
+});
+
+test('equations and inequalities go to the editor as LaTeX and come back as the same text', () => {
+  const rows = ['x^2+y^2=1', 'y<=x^2', 'y>=x/2', 'x>3', 'x^2/4+y^2/9=1', 'x=y^2', 'y<x'];
+  for (const text of rows) {
+    const latex = M.toLatex(text);
+    const back = M.fromLatex(latex);
+    const a = rowOf(text);
+    const b = rowOf(back);
+    assert.equal(b.kind, a.kind, `${text} → ${latex} → ${back}`);
+    assert.equal(b.rel, a.rel);
+    for (const [x, y] of [[0.3, 0.7], [-1.2, 2.5], [2, -1]]) near(b.fn(x, y), a.fn(x, y));
+  }
+  assert.equal(M.toLatex('y<=x^2'), 'y\\le x^{2}');
+  assert.equal(M.toLatex('x>3'), 'x>3');
+  assert.equal(M.fromLatex('y\\ge\\frac{1}{2}x').replace(/\s/g, ''), 'y>=(1/2)x');
+});

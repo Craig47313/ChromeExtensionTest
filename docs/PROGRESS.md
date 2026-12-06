@@ -5,6 +5,22 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-06: equations and inequalities in the calculator (Inkwell 1.11.0)
+
+- **Why:** the engine answered `x^2+y^2=1` with "Equations like this aren't supported yet". Circles, ellipses, `x = y^2` and shaded regions are basic
+  Desmos behaviour.
+- **What:** `lib/contour.js` (new), `lib/mathlib.js` (`splitRelation`, `relationRow`, `usesName`, `case 'implicit'`, relations in `toLatex`), `lib/graph.js`
+  (`_drawImplicit`, `_drawRegion`, `_contourGrid`, hit-testing, coarser sampling while dragging/zooming), `calc.js` (`GRAPHABLE`), `app.html` (loads
+  `contour.js`), tests, README.
+- **Verified:** unit 87 pass (9 new contour tests incl. circle radius, poles, saddles, domain edges; 7 new relation tests). e2e `calc` 10/10: reads real canvas
+  pixels (circle through 5 points and empty inside/outside, tinted above `y > x^2` and clear below, dashed boundary along the parabola, `x = y^2` points,
+  `sin(x) = cos(y)` at (pi/2, 0)), the slider chip for `r`, clicking a curve selects its row, typing `x^2+y^2=4` in the editor. Looked at light and dark
+  screenshots. Timing in node on a 250 x 160 grid: 3-13 ms per curve per frame at full detail.
+- **Not verified:** a long pan with many equations on a slow machine; implicit curves in the PNG export and thumbnails beyond a visual check that
+  they use the same `render`.
+- **Limitations:** no points of interest (intersections) for implicit curves; no chained inequalities (`1 < x < 3`); no `>=`-style dashing difference
+  beyond solid vs dashed; first-order click distance is inaccurate far from a curve (it only needs to be right within 10 px).
+
 ## 2026-11-26: Timecheck reflections go into one Inkwell note (`870a58d`)
 
 - **What:** every reflection from Timecheck is appended to a single Inkwell note titled "Timecheck journal", under an `<h3>`
