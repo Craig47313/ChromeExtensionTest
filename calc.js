@@ -415,6 +415,7 @@
       icon.className = 'row-icon';
       icon.style.color = this.shown(row.color);
       icon.title = '';
+      icon.removeAttribute('aria-hidden');
       if (res.kind === 'error') {
         icon.classList.add('warn');
         icon.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 3 2 21h20z" fill="#e8743b"/><path d="M12 10v5M12 18h.01" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
@@ -429,6 +430,7 @@
             : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M3 16c3 0 3.5-8 6-8s3.5 8 6 8 3.5-8 6-8"/></svg>';
       } else {
         icon.innerHTML = '';
+        icon.setAttribute('aria-hidden', 'true'); // nothing to hide or show: not a control for this row
       }
 
       extra.textContent = '';

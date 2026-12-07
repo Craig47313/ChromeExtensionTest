@@ -54,6 +54,7 @@ svg { display: block; flex-shrink: 0; }
 }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); }
 .icon-btn.on { color: var(--accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .icon-btn.danger:hover { color: var(--danger); }
 .btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
 .btn.danger:hover { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); }

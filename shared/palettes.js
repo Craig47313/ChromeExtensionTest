@@ -7,23 +7,23 @@
   const NEUTRAL = {
     // Pure grays, from Monitry's website/app (#0c0c0c / #141414 / #1e1e1e / #2a2a2a).
     gray: {
-      light: { bg: '#f5f5f5', surface: '#ffffff', 'surface-2': '#f0f0f0', border: '#e2e2e2', text: '#161616', muted: '#6b6b6b', paper: '#ffffff', grid: 'rgba(0,0,0,.09)', danger: '#cf222e' },
+      light: { bg: '#f5f5f5', surface: '#ffffff', 'surface-2': '#f0f0f0', border: '#e2e2e2', text: '#161616', muted: '#6b6b6b', paper: '#ffffff', grid: 'rgba(0,0,0,.09)', danger: '#cb212d' },
       dark: { bg: '#0c0c0c', surface: '#141414', 'surface-2': '#1e1e1e', border: '#2a2a2a', text: '#e8e8e8', muted: '#888888', paper: '#141414', grid: 'rgba(255,255,255,.08)', danger: '#f85149' },
     },
     // Slightly cool grays (the original Inkwell look).
     cool: {
-      light: { bg: '#f5f5f8', surface: '#ffffff', 'surface-2': '#f0f0f4', border: '#e3e3ea', text: '#1d1d23', muted: '#6d6d7a', paper: '#ffffff', grid: 'rgba(20,20,40,.1)', danger: '#d9363e' },
+      light: { bg: '#f5f5f8', surface: '#ffffff', 'surface-2': '#f0f0f4', border: '#e3e3ea', text: '#1d1d23', muted: '#6d6d7a', paper: '#ffffff', grid: 'rgba(20,20,40,.1)', danger: '#c53138' },
       dark: { bg: '#121215', surface: '#1a1a1f', 'surface-2': '#24242b', border: '#2e2e37', text: '#ececf1', muted: '#9a9aa8', paper: '#1a1a1f', grid: 'rgba(255,255,255,.09)', danger: '#ff6b6b' },
     },
   };
 
   // accent: [light, dark]; contrast = text color on an accent background.
   const PALETTES = {
-    monitry: { name: 'Onitry', neutral: 'gray', accent: ['#1f883d', '#2ea043'], contrast: ['#ffffff', '#ffffff'] },
-    indigo: { name: 'Indigo', neutral: 'cool', accent: ['#5b5bd6', '#8d8cf7'], contrast: ['#ffffff', '#121215'] },
-    ocean: { name: 'Ocean', neutral: 'gray', accent: ['#0969da', '#4493f8'], contrast: ['#ffffff', '#ffffff'] },
-    rose: { name: 'Rose', neutral: 'gray', accent: ['#d6336c', '#f06595'], contrast: ['#ffffff', '#141414'] },
-    amber: { name: 'Amber', neutral: 'gray', accent: ['#b7791f', '#e3b341'], contrast: ['#ffffff', '#141414'] },
+    monitry: { name: 'Onitry', neutral: 'gray', accent: ['#1c7a37', '#36a44b'], contrast: ['#ffffff', '#121212'] },
+    indigo: { name: 'Indigo', neutral: 'cool', accent: ['#5b5bd6', '#8e8df7'], contrast: ['#ffffff', '#121215'] },
+    ocean: { name: 'Ocean', neutral: 'gray', accent: ['#0967d6', '#4493f8'], contrast: ['#ffffff', '#121212'] },
+    rose: { name: 'Rose', neutral: 'gray', accent: ['#c32e62', '#f06595'], contrast: ['#ffffff', '#141414'] },
+    amber: { name: 'Amber', neutral: 'gray', accent: ['#926119', '#e3b341'], contrast: ['#ffffff', '#141414'] },
     graphite: { name: 'Graphite', neutral: 'gray', accent: ['#2a2a2a', '#d4d4d4'], contrast: ['#ffffff', '#141414'] },
   };
 

@@ -63,3 +63,10 @@ code check, lockout).
 Polar `theta` and parametric `t` run 0..2pi unless the row has `{a<=t<=b}`. Desmos defaults `t` to 0..1; rejected here because `(cos(t), sin(t))` would show a 1-radian arc
 and look broken to someone who has not met that default, while a full turn is the least surprising result for the common cases (circles, roses, cardioids).
 The range uses the restriction syntax rather than new syntax, so there is one way to say "only here". Rejected: a range pair `t in [0,1]` (new syntax and parser).
+
+## Palette accents are tuned for contrast; Onitry dark uses dark text on its green
+
+axe-core showed white on the dark Onitry green `#2ea043` was 3.37:1. The brand green can't give white button text and also pass as text on the dark background, so the dark
+palette uses `#36a44b` with `#121212` text (and Ocean dark the same); light accents were darkened a few percent (`#1c7a37`, `#0967d6`, `#c32e62`, `#926119`) and the
+danger reds too. Rejected: only darkening the dark green (then the accent fails as text on the tinted background), and per-element colour overrides (a hundred special cases).
+`tests/palettes.test.js` now fails if any palette drifts below 4.5:1.

@@ -2109,6 +2109,18 @@
   const calcPane = $('#calcPane');
   const calcSplit = $('#calcSplit');
   const stackedCalc = () => matchMedia('(max-width: 720px)').matches;
+  // The divider is a separator you can move, so a screen reader needs its value and range (in px, of the part it resizes).
+  function ariaCalcSplit() {
+    const stacked = stackedCalc();
+    const box = calcPane.getBoundingClientRect();
+    const part = (stacked ? $('#calcGraph') : $('.calc-side')).getBoundingClientRect();
+    if (!box.width || !part.width) return;
+    calcSplit.setAttribute('aria-orientation', stacked ? 'horizontal' : 'vertical');
+    calcSplit.setAttribute('aria-valuemin', stacked ? '120' : '240');
+    calcSplit.setAttribute('aria-valuemax', String(Math.round(stacked ? box.height - 140 : box.width - 160)));
+    calcSplit.setAttribute('aria-valuenow', String(Math.round(stacked ? part.height : part.width)));
+  }
+  new ResizeObserver(ariaCalcSplit).observe(calcPane);
   function applyCalcSplit() {
     const sp = state.settings.calcSplit || {};
     if (sp.side) calcPane.style.setProperty('--calc-side', `${sp.side}px`);
@@ -2126,6 +2138,7 @@
     const sp = { ...(state.settings.calcSplit || {}), [key]: v };
     state.settings = { ...state.settings, calcSplit: sp };
     if (persist) Store.setSettings({ calcSplit: sp }).then((next) => (state.settings = next));
+    ariaCalcSplit();
     return v;
   }
   calcSplit.addEventListener('pointerdown', (e) => {

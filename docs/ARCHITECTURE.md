@@ -199,11 +199,19 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
 ## Testing
 
 - Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js` (math engine, contour, crop, drawing ops, shared drift, periodic
-  table data, planner logic). 87 tests at last run.
+  table data, planner logic, palette contrast). 106 tests at last run.
 - E2E: `node tests/e2e/run.js [filter ...]` (any number of name filters; the summary lists the files it ran. Until 2026-12-06 only the first
   filter was read, so a multi-filter run silently ran just one file). `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions
-  loaded (`--headless=new`). Files: queue, breaks, activities, allow, advance, link, calc, draw, notes, ptable, resize.
+  loaded (`--headless=new`). Files: a11y, queue, breaks, activities, allow, advance, link, calc, draw, notes, ptable, resize.
+- **Accessibility:** `tests/e2e/a11y.e2e.js` runs axe-core (WCAG 2.0/2.1 A+AA and best-practice) on the Timecheck planner, panel, settings, guide and gate
+  page and on Inkwell's list, a calculator note and a text note, light and dark; any violation fails. It needs axe-core (`npm i --no-save axe-core`, or
+  `AXE_PATH`; CI installs it). axe is injected with `page.evaluate(source)`, not `addScriptTag` (the extension CSP forbids inline scripts).
+  `tests/palettes.test.js` checks every palette's contrast numerically (button text on accent, accent as text on bg/surface/tint, danger, text, muted).
+  Rules that came out of it: palette accents are tuned so both white or dark button text and accent-as-text reach 4.5:1 (Onitry dark uses dark text
+  `#121212` on `#36a44b`); `.course` chips mix 50% text colour; dropdown buttons (`shared/menu.js dropdown`) are named `"<value>, <label>"` so the
+  accessible name contains the visible text; task checkboxes have an `aria-label`; each app page has one visually hidden `<h1 class="sr-only">`;
+  `#calcSplit` has `aria-valuenow/min/max/orientation` (kept in step by `ariaCalcSplit` in `app.js`); calc row icons that are not controls are `aria-hidden`.
 - Pitfalls: headless Chromium denies clipboard **read** (tests replace `navigator.clipboard.writeText` and record it);
   `page.click` on a disabled button waits 30 s (check `isDisabled` first); a layout that depends on weekday needs the day
   forced (see the queue test); the Inkwell page learns it is connected to Timecheck only when it loads, so reload it

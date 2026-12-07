@@ -488,6 +488,7 @@
     box.type = 'checkbox';
     box.checked = !!t.done;
     box.title = t.done ? 'Mark not done' : 'Mark done';
+    box.setAttribute('aria-label', `${t.done ? 'Mark not done' : 'Mark done'}: ${t.title || 'task'}`);
     box.addEventListener('change', () => toggleDone(t, box.checked));
     li.append(box);
 

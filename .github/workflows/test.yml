@@ -27,7 +27,7 @@ jobs:
           node-version: 22
       - name: Playwright and Chromium
         run: |
-          npm install --no-save playwright
+          npm install --no-save playwright axe-core
           npx playwright install --with-deps chromium
       - name: Browser tests
         run: node tests/e2e/run.js

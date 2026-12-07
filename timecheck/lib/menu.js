@@ -259,7 +259,10 @@
       const caret = document.createElement('span');
       caret.className = 'tc-caret';
       caret.textContent = '▾';
+      caret.setAttribute('aria-hidden', 'true');
       btn.append(t, caret);
+      // the accessible name must contain the visible text: "Focus, Type"
+      if (label) btn.setAttribute('aria-label', `${o ? o.label : ''}, ${label}`);
     };
     const show = () => {
       btn.setAttribute('aria-expanded', 'true');

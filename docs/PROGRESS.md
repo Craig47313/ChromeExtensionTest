@@ -5,6 +5,20 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-07: accessibility audit of both extensions (Timecheck 0.8.2, Inkwell 1.13.1)
+
+- **Found by axe-core (33 findings before, none after):** palette contrast (white on the dark Onitry green 3.37:1; Ocean dark 3.10; light Amber 3.64; accent text and danger red
+  slightly under 4.5 elsewhere); `.course` chips 3.1:1; dropdown buttons (Type/Subject/About) whose `aria-label` did not contain their visible text; task checkboxes with only a
+  `title`; no `<h1>` on app pages; the guide's heading skipped h2 and a table had an empty header cell; Inkwell's `#calcSplit` separator lacked `aria-valuenow`;
+  calc row colour dots with an empty name.
+- **Fixed:** `shared/palettes.js` (re-synced into `lib/` and `timecheck/lib/` with `sh scripts/sync-shared.sh`), `timecheck/today.css`, `shared/menu.js`, `timecheck/today.js`,
+  `timecheck/today.html`, `app.html`, `app.css`, `app.js` (`ariaCalcSplit`), `calc.js`, `timecheck/docs.html`/`docs.css`, `timecheck/base.css` (`.sr-only`).
+- **New tests:** `tests/e2e/a11y.e2e.js` (axe on 7 pages x light/dark; installed in CI: `npm install --no-save playwright axe-core`) and `tests/palettes.test.js` (12 tests).
+- **Verified:** `node tests/e2e/run.js` all 12 files pass (with `AXE_PATH` set); unit 106 pass.
+- **Not verified:** pages in states the audit doesn't reach (open dialogs other than settings, the drawing editor, the periodic table, the guide's interactive tutorial);
+  keyboard-only use and a real screen reader; the Indigo/Ocean/Rose/Amber/Graphite palettes in the browser (only checked numerically).
+
+
 ## 2026-12-07: Inkwell calc polar and parametric curves (Inkwell 1.13.0)
 
 - **What:** `r = 1 + cos(theta)` and `(cos(t), sin(t))` are drawn as curves, with the range set by a `{ }` restriction. `theta` (or `θ`) is now a reserved name.

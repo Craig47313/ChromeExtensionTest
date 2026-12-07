@@ -65,18 +65,18 @@
         <div class="tut-progress"><div class="tut-bar"><span id="tutBar"></span></div><span id="tutCount"></span></div>
         <ol class="tut" id="tutorialSteps">
           <li data-step="open">
-            <h3>Open the planner</h3>
+            <h2>Open the planner</h2>
             <p>Pin <b>Timecheck</b> from Chrome’s puzzle-piece menu, then click it or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>. It opens in the side panel by default. Want it to take a whole tab instead? See <a href="#placement">Where it lives</a>.</p>
             <a class="btn" href="today.html">Open planner</a>
           </li>
           <li data-step="blocks">
-            <h3>Put in your class blocks</h3>
+            <h2>Put in your class blocks</h2>
             <p>Open <b>⚙ → School schedule → Edit class blocks</b>, click <b>School schedule ›</b> under the queue, or click the letter next to the date. Pick a day (A, B, C, D, or <i>No letter</i> for Mondays) and press <b>Add block</b> for each class. Each new block starts right after the last one with the same length, so a whole day usually takes a minute. Use <b>Copy from</b> when two days share most of their classes.</p>
             <p>Call a block <b>Free</b> or <b>Study</b> and you’ll get a nudge with something to do when it starts.</p>
             <a class="btn" href="today.html#blocks">Edit class blocks</a>
           </li>
           <li data-step="anchor">
-            <h3>Check today’s letter</h3>
+            <h2>Check today’s letter</h2>
             <p>The rotation is counted from one date you know. If the letter next to the date is wrong, open <b>⚙ → School schedule</b> and set <i>Known date</i> to any school day you’re sure about. On break? Add it under <b>Breaks &amp; no-school days</b> in the class blocks menu and the rotation pauses until you’re back.</p>
             <div class="try" id="tryLetter">
               <label>Check a date <input type="date" id="letterDate"></label>
@@ -85,27 +85,27 @@
             </div>
           </li>
           <li data-step="tasks">
-            <h3>Build your queue</h3>
+            <h2>Build your queue</h2>
             <p>Under the list there’s an <b>Add a block…</b> row. Type a name, set its length with the <b>▲ ▼</b> stepper (or the arrow keys, or the scroll wheel), pick <b>Focus</b> or <b>Break</b> and a subject, and press <b>Add</b>. What you type is the name and nothing else: <code>40m</code> stays in the name, so use the stepper for the length. To add a lot at once, paste a list: each line becomes a block.</p>
           </li>
           <li data-step="focus">
-            <h3>Run your queue</h3>
+            <h2>Run your queue</h2>
             <p>Press <b>Start</b> at the top and the whole queue runs back to back: when one block ends, the next one starts. Drag the <b>⋮⋮</b> handle to reorder, or use a row’s <b>⋮</b> menu. <b>Pause</b> when you get interrupted; the timer (and Onitry) wait for you. The toolbar badge counts down, and while a block runs distracting sites are locked hard.</p>
           </li>
           <li data-step="gate">
-            <h3>Meet the gate</h3>
+            <h2>Meet the gate</h2>
             <p>Open YouTube during a focus block. You land on the gate instead. Getting through needs a written reason, a wait, and during focus a typed sentence. Every pass goes in your log, so you can see the pattern later.</p>
           </li>
           <li data-step="onitry">
-            <h3>Connect Onitry</h3>
+            <h2>Connect Onitry</h2>
             <p>Start Onitry, open its <b>⚙ Configure</b>, copy the <b>browser planner pairing code</b>, then paste it in <b>⚙ → Onitry</b> here and press <b>Test connection</b>. Now focus blocks start Onitry on the same task, and if it catches you off task the gate locks. To let the planner start Onitry for you, run <code>python native_host/install.py</code> once in the Monitry folder.</p>
           </li>
           <li data-step="eod">
-            <h3>Check in at the end of the day</h3>
+            <h2>Check in at the end of the day</h2>
             <p>At your check-in time you get a notification. Rate the day, tap what got in the way, and name the first thing for tomorrow. It becomes tomorrow’s first task.</p>
           </li>
           <li data-step="review">
-            <h3>Read your first weekly review</h3>
+            <h2>Read your first weekly review</h2>
             <p>On Sunday evening, open <b>Log → Weekly review</b>. The numbers are always there; press <b>Write my review with Onitry</b> for a short coaching note on the week.</p>
           </li>
         </ol>
@@ -244,7 +244,7 @@
         </table>
         <h3>Getting a pass</h3>
         <table class="tbl">
-          <thead><tr><th></th><th>Normal</th><th>During a focus block</th><th>After Onitry catches you</th></tr></thead>
+          <thead><tr><th><span class="sr-only">When</span></th><th>Normal</th><th>During a focus block</th><th>After Onitry catches you</th></tr></thead>
           <tbody>
             <tr><td>Reason</td><td>12+ characters, logged</td><td>12+ characters, logged</td><td rowspan="4" class="mid">No passes for 10 minutes</td></tr>
             <tr><td>Wait</td><td colspan="2">10 s, growing by 10 s for each pass to that site today (max 60 s)</td></tr>
