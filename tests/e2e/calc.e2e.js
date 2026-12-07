@@ -319,6 +319,51 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'a { } restriction cuts a graph, a function and a circle to where it applies, typed in the editor'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['y=x^2{0<x<2}', 'y=-1/x{x>0}', 'x^2+y^2=4{y>=0}', '']);
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const bg = await pixel(-7.1, -4.3);
+    const differs = (a, b = bg, tol = 30) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > tol;
+    const rowColor = (i) => page.$eval(`#calcRows .calc-row:nth-child(${i}) .row-icon`, (e) => (getComputedStyle(e).color.match(/\d+/g) || []).slice(0, 3).map(Number));
+    const onCurve = async (row, wx, wy) => {
+      const want = await rowColor(row);
+      for (const [dx, dy] of [[0, 0], [0.025, 0], [-0.025, 0], [0, 0.025], [0, -0.025]]) if (!differs(await pixel(wx + dx, wy + dy), want, 90)) return true;
+      return false;
+    };
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no row is an error');
+    // the parabola exists between 0 and 2 only
+    assert.ok(await onCurve(1, 1, 1), 'y = x^2 is drawn at x = 1');
+    assert.ok(await onCurve(1, 1.5, 2.25), 'and at x = 1.5');
+    assert.equal(await onCurve(1, 2.5, 6.25), false, 'not past x = 2');
+    assert.equal(await onCurve(1, -1, 1), false, 'not at x < 0');
+    // -1/x for x > 0 only: the branch in the lower right, none in the upper left
+    assert.ok(await onCurve(2, 2, -0.5), 'the right branch is drawn');
+    assert.equal(await onCurve(2, -2, 0.5), false, 'the left branch is cut off');
+    // the upper half of the circle of radius 2 only
+    assert.ok((await onCurve(3, 0, 2)) && (await onCurve(3, 2, 0)) && (await onCurve(3, -Math.SQRT2, Math.SQRT2)), 'the upper half is drawn');
+    assert.equal(await onCurve(3, 0, -2), false, 'the lower half is not');
+
+    // typed in the editor: leave the exponent with the right arrow, then { opens a restriction with its own closing brace
+    await typeIn(page, 4, 'y=x^2');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('{x>1');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 4), 'y=x^2{x>1}', 'the text is what you typed, braces and all');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
+    assert.ok(await onCurve(4, 2, 4), 'the typed row is drawn where x > 1');
+    assert.equal(await onCurve(4, 0.5, 0.25), false, 'and not where x < 1');
+    assert.match(await page.$eval(`${row(4)} .row-mq`, (e) => e.innerText), /x>1/, 'and the braces show in the editor');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'Calc settings has the typeset switch and it sticks'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['x^2/4']);

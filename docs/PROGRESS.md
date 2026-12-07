@@ -5,6 +5,17 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-07: Inkwell calc restrictions `{ 0 < x < 2 }` (Inkwell 1.12.0)
+
+- **What:** rows can end in `{conditions}` to limit a graph, function or equation (`y=x^2{0<x<2}`, `f(x)=1/x{x>0,x!=3}`, `x^2+y^2=4{y>=0}`).
+  Design in `docs/ARCHITECTURE.md` "Restrictions". Files: `lib/mathlib.js` (`splitRestriction`, `parseRow`, `restriction`, `getFunc`, evaluate cases, `toLatex`,
+  `fromLatex` brace mapping), `tests/mathlib.test.js` (+4 tests), `tests/e2e/calc.e2e.js` (new scenario with canvas pixel checks and typing in the editor), manifest 1.12.0.
+- **Verified:** `node --test tests/mathlib.test.js` 31 pass; `node tests/e2e/run.js calc` 12/12 (new scenario: parabola only on 0..2, -1/x only for x>0, upper half circle, a typed `{x>1}` row).
+- **Gotcha found:** typing `{` right after `x^2` puts it inside the exponent (cursor is in the superscript): `y=x^(2(0<x<2))`. Press the right arrow first, as in Desmos.
+- **Also:** whole suite after the change: unit 91 pass, e2e 11 files all pass.
+- **Not verified:** end-point markers (open and closed circles) do not exist.
+
+
 ## 2026-12-07: add earlier reflections to the journal (Timecheck 0.8.1, Inkwell 1.11.1)
 
 - **What:** the one-journal change (2026-11-26) left reflections made earlier in per-activity notes, or lost when the journal note was deleted. ⚙ → Inkwell

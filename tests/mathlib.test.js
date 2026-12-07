@@ -330,3 +330,64 @@ test('equations and inequalities go to the editor as LaTeX and come back as the 
   assert.equal(M.toLatex('x>3'), 'x>3');
   assert.equal(M.fromLatex('y\\ge\\frac{1}{2}x').replace(/\s/g, ''), 'y>=(1/2)x');
 });
+
+test('a { } restriction limits where a graph, function or equation exists', () => {
+  const g = rowOf('y = x^2 {0 < x < 2}');
+  assert.equal(g.kind, 'graph');
+  near(g.fn(1), 1);
+  assert.ok(Number.isNaN(g.fn(2.5)) && Number.isNaN(g.fn(-1)), 'outside the domain there is no value');
+  // y in a condition is the value of the row itself
+  const s = rowOf('y = sin(x) {y > 0.5}');
+  assert.ok(Number.isNaN(s.fn(0)));
+  near(s.fn(Math.PI / 2), 1);
+  // a comma means "and"; != works; the restriction also applies when another row calls the function
+  const rows = M.evaluate([{ text: 'f(x) = 1/x {x > 0, x != 3}' }, { text: 'f(2)' }, { text: 'f(-2)' }, { text: 'f(3)' }]);
+  near(rows[1].value, 0.5);
+  assert.ok(Number.isNaN(rows[2].value) && Number.isNaN(rows[3].value));
+  // equations and inequalities: no value (so no curve, no shading) outside
+  const c = rowOf('x^2 + y^2 = 4 {y >= 0}');
+  assert.equal(c.kind, 'implicit');
+  near(c.fn(0, 1), -3);
+  assert.ok(Number.isNaN(c.fn(0, -1)));
+  // ≤ ≥ as typed characters, and an expression in x on its own
+  assert.ok(Number.isNaN(rowOf('x^2 {x ≥ 1}').fn(0)));
+  near(rowOf('x^2 {x ≥ 1}').fn(2), 4);
+});
+
+test('a restriction can use a slider, and a missing one is offered as a slider', () => {
+  const rows = M.evaluate([{ text: 'a = 2' }, { text: 'y = x {x < a}' }]);
+  near(rows[1].fn(1), 1);
+  assert.ok(Number.isNaN(rows[1].fn(3)));
+  const missing = rowOf('y = x {x < k}');
+  assert.equal(missing.kind, 'error');
+  assert.deepEqual(missing.missing, ['k']);
+});
+
+test('restriction mistakes say what is wrong', () => {
+  assert.match(rowOf('y = x {x > 0').message, /closing }/);
+  assert.match(rowOf('y = x {}').message, /Nothing inside/);
+  assert.match(rowOf('y = x {x}').message, /needs <, >/);
+  assert.match(rowOf('y = x {0 < x < 2 < 3}').message, /at most two/);
+  assert.match(rowOf('y = x {x >}').message, /missing/);
+  assert.match(rowOf('{x > 0}').message, /Nothing before/);
+  assert.match(rowOf('a = 3 {a > 1}').message, /only works on a graph/);
+  assert.match(rowOf('(1, 2) {x > 0}').message, /only works on a graph/);
+});
+
+test('a restricted row goes to the editor as LaTeX braces and comes back as the same text', () => {
+  for (const text of ['y=x^2{0<x<2}', 'f(x)=1/x{x>0,x!=3}', 'x^2+y^2=4{y>=0}', 'y=sin(x){y>0.5}']) {
+    const latex = M.toLatex(text);
+    assert.match(latex, /\\left\\\{.*\\right\\\}$/, text);
+    const back = M.fromLatex(latex);
+    const a = rowOf(text);
+    const b = rowOf(back);
+    assert.equal(b.kind, a.kind, `${text} → ${latex} → ${back}`);
+    for (const [x, y] of [[0.3, 0.7], [1.5, 1.2], [-1, 2], [2.5, -1]]) {
+      const u = a.kind === 'implicit' ? a.fn(x, y) : a.fn(x);
+      const v = b.kind === 'implicit' ? b.fn(x, y) : b.fn(x);
+      if (Number.isNaN(u)) assert.ok(Number.isNaN(v), `${text} at ${x}`);
+      else near(v, u);
+    }
+  }
+  assert.equal(M.toLatex('y=x^2{0<x<=2}'), 'y=x^{2}\\left\\{0<x\\le 2\\right\\}');
+});

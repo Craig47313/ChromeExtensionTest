@@ -67,6 +67,20 @@ holds an API key.
 - **Graph/list divider**: `#calcSplit` between `.calc-side` and `.calc-graph`; drag, arrow keys, double-click resets.
   Wide layout sets the list width (`--calc-side`), narrow (≤720px) sets the graph height (`--calc-graph-h`).
 
+### Restrictions `{ ... }` (`splitRestriction` in `mathlib.js`)
+
+- A row may end in `{conditions}`: `y=x^2{0<x<2}`, `f(x)=1/x{x>0,x!=3}`, `x^2+y^2=4{y>=0}`. `parseRow` strips it first (`splitRestriction`), parses the
+  rest as usual and attaches `row.restrict = [{op, a, b}]` (ASTs; a chain `0<x<2` becomes two comparisons; a comma is "and"; ops `< > <= >= = !=`; `=`
+  and `!=` use a 1e-9 relative tolerance). Not an AST node: nothing else (derive, simp, toML) needs to know.
+- `evaluate` builds the test with `restriction(p, params)`; where it is false the row's function returns **NaN** (graph/implicit fns, and `getFunc` for
+  `f(x)=...{}` so other rows calling `f` see it too). `graph.js` and `contour.js` already skip non-finite values, so the curve/shading just stops.
+  In a `y = ...` or x-only expression row, `y` in a condition means the row's own value. In a function definition only its parameters exist.
+- Errors: unclosed `{`, empty `{}`, no comparison, more than two chained, nothing before `{`, and `a = 3 {..}` / points / `x = 3` ("only works on a
+  graph, an equation or a function"). Names that only the restriction uses get the usual slider chip (`missing`).
+- LaTeX: `toLatex` renders `\left\{...\right\}`; `fromLatex` maps `\left\{`/`\right\}`/`\{`/`\}` to `{`/`}` (they used to become parentheses). Typing `{` in the
+  editor shows a brace pair; you must leave an exponent first (right arrow), or the braces go into the exponent (same as Desmos).
+- Not done: open/closed end markers, restrictions on vertical lines (`x=3{y>0}`), points, or sliders, piecewise `{x<0: ..., x>=0: ...}`, and a restriction inside a derivative.
+
 ### Equations and inequalities (`kind: 'implicit'`)
 
 - A row with exactly one of `=`, `<`, `>`, `<=`, `>=` (also `≤ ≥`) outside brackets that is not `y = ...`, `x = <number>` or `name = ...`
