@@ -46,6 +46,9 @@ module.exports = {
     await until(async () => (await dnr(page)).filter((t) => t === 'allow').length === 2);
     await page.keyboard.press('Escape');
     assert.equal(await visit('https://www.desmos.com/calculator'), false);
+    // spellings of a gated site that used to slip past the rule, and a trick that used to slip past the allowed site
+    for (const u of ['https://reddit.com./r/all', 'https://me@reddit.com/', 'https://reddit.com:443/r/all']) assert.equal(await visit(u), true, `${u} is reddit.com and stays gated`);
+    for (const u of ['https://reddit.com?.desmos.com/', 'https://reddit.com#.desmos.com/', 'https://desmos.com:pw@reddit.com/']) assert.equal(await visit(u), true, `${u} is not desmos.com`);
     // the gate page lists them and offers to keep a page for the block (strict pass: only when it can be allowed)
     const g = await ctx.newPage();
     await g.goto(`chrome-extension://${id}/guard.html#https://www.youtube.com/watch?v=OTHERvideo12`);

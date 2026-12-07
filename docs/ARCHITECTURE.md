@@ -164,6 +164,11 @@ finished?" prompt belongs to the block `advancedFocus`), `inkwellPending`, `inkw
 
 ### The gate (`syncGuardNow` in `planner-bg.js`)
 
+**Host matching is `P.siteRegex(site)`** (`^https?://([^/?#]*@)?([^/?#@:]*\.)?site\.?(:[0-9]*)?([/?#].*)?$`), shared by the gate rules and by allowed *sites*
+(`allowRegex`), so they always agree on what a site is: user info, a trailing dot (`reddit.com.`) and a port still count as the site; nothing before the host may reach
+into the query/fragment/user info. Before 2026-12-07 the pattern was `([^/]*\.)?site([:/?#].*)?`, which let `https://reddit.com./` and `https://me@reddit.com/` past
+the gate and `https://other.com?.desmos.com/` through an allowed site. Verified in real Chromium (`allow.e2e.js`).
+
 `declarativeNetRequest` dynamic rules: one **redirect** rule per gated site (priority 1, ids from `GUARD_RULE_BASE` 1001)
 to `guard.html#<url>`, and one **allow** rule per allowed page (priority 2, ids from `ALLOW_RULE_BASE` 1501). Rules are
 rebuilt when the key `JSON.stringify([sites, allowValues])` changes. `lastSites` / `lastAllow` track what is active so

@@ -427,3 +427,20 @@ test('taskEffort adds up a task\'s sessions and weights the on-task share by min
   assert.deepEqual(P.taskEffort(sessions, 'a'), { minutes: 35, count: 3, onPct: 80 });
   assert.deepEqual(P.taskEffort(sessions, 'zzz'), { minutes: 0, count: 0, onPct: null });
 });
+
+test('the gate regex catches every spelling of a gated site, and an allowed site does not let anything else through', () => {
+  const gate = (site) => new RegExp(P.siteRegex(site));
+  const reddit = gate('reddit.com');
+  // all of these load reddit.com, so the gate must catch them
+  for (const u of ['https://reddit.com', 'https://www.reddit.com/r/all', 'http://old.reddit.com/?x=1', 'https://reddit.com:443/', 'https://reddit.com./r/all', 'https://me@reddit.com/', 'https://me:pw@www.reddit.com:8080/a#b', 'https://reddit.com?x', 'https://reddit.com#top']) {
+    assert.ok(reddit.test(u), `the gate should catch ${u}`);
+  }
+  // none of these is reddit.com
+  for (const u of ['https://notreddit.com/', 'https://reddit.com.evil.com/', 'https://evil.com/reddit.com', 'https://evil.com/?u=reddit.com', 'https://reddit.community/', 'https://evil.com?.reddit.com/', 'https://evil.com#.reddit.com/', 'https://reddit.com:pw@evil.com/', 'https://x.reddit.com:pw@evil.com/x', 'https://reddit.com@evil.com/']) {
+    assert.ok(!reddit.test(u), `${u} is not reddit.com`);
+  }
+  // an allowed site is the same set: the old pattern let https://other.com?.desmos.com/ and https://desmos.com:x@other.com/ through the gate
+  const allow = [P.parseAllow('desmos.com')];
+  for (const u of ['https://evil.com#.desmos.com/', 'https://evil.com?.desmos.com/', 'https://desmos.com:pw@evil.com/', 'https://x.desmos.com:pw@evil.com/x']) assert.ok(!P.allowedBy(allow, u), `${u} must not be allowed`);
+  for (const u of ['https://desmos.com', 'https://www.desmos.com/calculator', 'http://teacher.desmos.com:8080/x?a=1#b']) assert.ok(P.allowedBy(allow, u), `${u} should be allowed`);
+});

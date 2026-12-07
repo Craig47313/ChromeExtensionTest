@@ -477,9 +477,17 @@
     return { kind: 'url', value: `${host}${path}`, label: host };
   }
 
+  // The regular expression (RE2-safe, for declarativeNetRequest) for every page of a site, subdomains included. Used by the gate (which
+  // pages to block) and by allowed sites (which to let through), so the two always agree on what "the site" is. The host is matched
+  // exactly: nothing before it may reach into the query, fragment or user info (https://other.com?.desmos.com/ is other.com, not desmos.com),
+  // while a user name (https://me@desmos.com/), a trailing dot (desmos.com.) and a port are still desmos.com.
+  function siteRegex(site) {
+    return `^https?://([^/?#]*@)?([^/?#@:]*\\.)?${esc(site)}\\.?(:[0-9]*)?([/?#].*)?$`;
+  }
+
   // The regular expression (RE2-safe, for declarativeNetRequest) that matches a page the entry allows.
   function allowRegex(e) {
-    if (e.kind === 'site') return `^https?://([^/]*\\.)?${esc(e.value)}([:/?#].*)?$`;
+    if (e.kind === 'site') return siteRegex(e.value);
     const yt = /^youtube\.com\/(watch\?v=|playlist\?list=)([\w-]+)$/.exec(e.value);
     if (yt) return `^https?://((www|m)\\.)?youtube\\.com/${yt[1] === 'watch?v=' ? 'watch' : 'playlist'}\\?(.*&)?${yt[1] === 'watch?v=' ? 'v' : 'list'}=${yt[2]}([&#].*)?$`;
     const slash = e.value.indexOf('/');
@@ -949,7 +957,7 @@
     courseIndex, courseColor, makeTask, newId, isOpen,
     todayTasks, upcoming, overdue, schedule, urgentTasks,
     inWorkHours, inFreeBlock, guardState, isFocusing,
-    escapeRe: esc, taskEffort, breakUsed, breakStatus, validCode, hashCode, makeOffCode, checkOffCode, OFF_CHOICES, offWindow,
+    escapeRe: esc, siteRegex, taskEffort, breakUsed, breakStatus, validCode, hashCode, makeOffCode, checkOffCode, OFF_CHOICES, offWindow,
     actKey, activityStats, ago, suggest, syncActivities, addReflection,
     parseAllow, allowRegex, allowedBy, mergeAllow, setActivityAllow,
     taskMinutes, focusEndsAt, badgeFor, layoutDay, nextUp, queueRows, queueIds, orderFor, moveId, nextOrder, domainOf, matchSite,

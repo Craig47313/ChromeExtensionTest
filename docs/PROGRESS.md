@@ -5,6 +5,19 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-07: the gate could be bypassed with `reddit.com.`; fixed (Timecheck 0.8.3)
+
+- **Found by:** reading the gate regex while looking for edge cases, then proving it in real Chromium: with the old pattern `^https?://([^/]*\.)?site([:/?#].*)?$`,
+  `https://reddit.com./r/all` (trailing-dot hostname) and `https://me@reddit.com/` (user info) are not matched by the redirect rule, so a gated site opens. Separately, the
+  allowed-site pattern matched `https://evil.com?.desmos.com/` and `https://desmos.com:pw@evil.com/` (the host is evil.com), so a crafted address got through an allowed site.
+- **Fix:** `siteRegex(site)` in `timecheck/lib/planner.js`, used by `timecheck/planner-bg.js` (gate rules) and `allowRegex` (allowed sites). See ARCHITECTURE "The gate".
+- **Tests:** `timecheck/tests/planner.test.js` (new test: 9 spellings gated, 10 look-alikes not, allow cases); `tests/e2e/allow.e2e.js` navigates to the spellings in real Chromium
+  (it fails on the old code: stash the two files to see `https://reddit.com./r/all is reddit.com and stays gated`).
+- **Verified:** unit 107 pass after this change; e2e allow passes.
+- **Not verified / left:** other bypasses are not ruled out: IP-address or alternate-host spellings of a site, sites reachable only through a proxy or cached copy (translate/AMP-style
+  hosts), `http` URL in non-main frames (rules apply to `main_frame` only, on purpose), the Onitry side. A pen test of the gate against the list of default sites would be worth doing.
+
+
 ## 2026-12-07: accessibility audit, more states (Inkwell 1.13.2)
 
 - **What:** `tests/e2e/a11y.e2e.js` now also audits Inkwell with the periodic table open and a drawing note open, and Timecheck's activity page. Found and fixed in the periodic table:

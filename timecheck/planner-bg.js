@@ -472,7 +472,6 @@
 
   // ---------- distraction gate ----------
 
-  const escapeRe = P.escapeRe;
 
   async function activePasses() {
     const passes = await P.store.get(K.passes, {});
@@ -516,7 +515,7 @@
       id: GUARD_RULE_BASE + i,
       priority: 1,
       action: { type: 'redirect', redirect: { regexSubstitution: `${chrome.runtime.getURL('guard.html')}#\\0` } },
-      condition: { regexFilter: `^https?://([^/]*\\.)?${escapeRe(site)}([:/?#].*)?$`, resourceTypes: ['main_frame'] },
+      condition: { regexFilter: P.siteRegex(site), resourceTypes: ['main_frame'] },
     }));
     const allowRules = sites.length
       ? allow.map((e, i) => ({
