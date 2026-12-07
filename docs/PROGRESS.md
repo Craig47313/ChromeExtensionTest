@@ -5,6 +5,15 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-07: accessibility audit, more states (Inkwell 1.13.2)
+
+- **What:** `tests/e2e/a11y.e2e.js` now also audits Inkwell with the periodic table open and a drawing note open, and Timecheck's activity page. Found and fixed in the periodic table:
+  118 element buttons whose label ("Hydrogen, atomic number 1") did not contain their visible text, and the atomic-number text (`.pt-z`) was 4.2:1 on dark category colours.
+  The label is now `"1H Hydrogen"` (no space between number and symbol: tested with axe, `"1 H Hydrogen"` still fails the rule). `lib/ptable.js`, `app.css`.
+- **Verified:** `node tests/e2e/run.js a11y ptable` pass (with `AXE_PATH` set). Whole suite: 12 e2e files pass, unit 106 pass.
+- **Not verified:** the Appearance dialog, other Timecheck dialogs (break budget, class blocks), the Onitry window.
+
+
 ## 2026-12-07: accessibility audit of both extensions (Timecheck 0.8.2, Inkwell 1.13.1)
 
 - **Found by axe-core (33 findings before, none after):** palette contrast (white on the dark Onitry green 3.37:1; Ocean dark 3.10; light Amber 3.64; accent text and danger red

@@ -65,6 +65,24 @@ module.exports = {
         await ink.waitForTimeout(1200);
         await audit(ink, `Inkwell ${label} (${scheme})`, found, source);
       }
+      // more states: the periodic table open, a drawing, and an activity page in Timecheck
+      await ink.click('#ptableBtn2');
+      await ink.waitForSelector('#ptable:not([hidden])');
+      await ink.waitForTimeout(300);
+      await audit(ink, `Inkwell periodic table (${scheme})`, found, source);
+      await ink.click('#ptableBtn2');
+      await ink.evaluate(async () => {
+        const n = Store.createNote({ type: 'drawing', title: 'Draw a11y', drawing: { v: 1, background: 'none', shapes: [] } });
+        await Store.put(n);
+        await Store.requestOpen(n.id);
+      });
+      await ink.waitForSelector('#drawPane canvas');
+      await ink.waitForTimeout(500);
+      await audit(ink, `Inkwell drawing (${scheme})`, found, source);
+      await tc.click('#queue .q-task .q-title');
+      await tc.waitForSelector('#activityDialog[open]');
+      await tc.waitForTimeout(300);
+      await audit(tc, `Timecheck activity page (${scheme})`, found, source);
       await ctx.close();
     }
     assert.deepEqual(found, []);
