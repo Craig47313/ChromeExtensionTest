@@ -214,7 +214,7 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
 ## Testing
 
 - Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js` (math engine, contour, crop, drawing ops, shared drift, periodic
-  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js`). 112 tests at last run.
+  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 123 tests at last run.
 - E2E: `node tests/e2e/run.js [filter ...]` (any number of name filters; the summary lists the files it ran. Until 2026-12-06 only the first
   filter was read, so a multi-filter run silently ran just one file). `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions

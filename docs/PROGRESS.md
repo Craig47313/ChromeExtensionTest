@@ -5,6 +5,12 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-07: seeded fuzz of the Timecheck parsers
+
+- Added `tests/fuzz-planner.test.js` (seeded LCG, 2000 random inputs each) for `InkPlan.parseSchedule`, `parseAllow`, `parseBackup`, `expandRange`, `domainOf`, `actKey`, `validCode`, `dateRanges`, `fromKey`, `minutesOfDay`, plus 2000 JSON-shaped junk backups through `parseBackup`. Requirement: never throw. An earlier ad hoc run of 30,000 inputs found nothing, so this is a regression guard, not a fix; no behaviour changed.
+- Verified: `node --test tests/*.test.js timecheck/tests/planner.test.js` -> 123 pass, 0 fail (0.1 s for the new file).
+- Not verified: CI run of this commit (the previous three pushes were still running when I wrote this).
+
 ## 2026-12-07: fuzzing the calculator, and a work budget for nested sums
 
 - **Fuzz:** 4000 random rows (random atoms and operators, up to 5 per evaluation, evaluated at four points, LaTeX round-tripped) through `InkMath.evaluate/toLatex/fromLatex`:
