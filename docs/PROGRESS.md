@@ -11,6 +11,8 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 - Verified: `node --test tests/*.test.js timecheck/tests/planner.test.js` -> 123 pass, 0 fail (0.1 s for the new file).
 - Not verified: CI run of this commit (the previous three pushes were still running when I wrote this).
 
+---
+
 ## 2026-12-07: fuzzing the calculator, and a work budget for nested sums
 
 - **Fuzz:** 4000 random rows (random atoms and operators, up to 5 per evaluation, evaluated at four points, LaTeX round-tripped) through `InkMath.evaluate/toLatex/fromLatex`:
