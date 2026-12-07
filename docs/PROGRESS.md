@@ -5,6 +5,15 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-07: fuzzing the calculator, and a work budget for nested sums
+
+- **Fuzz:** 4000 random rows (random atoms and operators, up to 5 per evaluation, evaluated at four points, LaTeX round-tripped) through `InkMath.evaluate/toLatex/fromLatex`:
+  no uncaught exception and nothing over 500 ms. The script was ad hoc (not committed): a seeded LCG choosing from ~30 atoms and ~28 operator strings.
+- **Found by reasoning, not the fuzz:** nested sums multiplied their term limits (`sum(sum(sum(...)))` with 1e5 each would freeze the page), so `MAX_WORK` = 2,000,000 terms per
+  evaluation is shared by nested sums (`lib/mathlib.js`). Test: `sum(sum(1, j, 1, 5e4), i, 1, 5e4)` is an error, 100x100x100 is 1e6 and fine.
+- **Verified:** `node --test tests/mathlib.test.js` 38 pass.
+
+
 ## 2026-12-07: Inkwell calc sums and products (Inkwell 1.14.0)
 
 - **What:** `sum(n^2, n, 1, 10)` and `prod(...)`, also typed with Σ/Π boxes in the editor. Design in ARCHITECTURE "Sums and products". Files: `lib/mathlib.js` (parser, walk, subst, derive, simp,

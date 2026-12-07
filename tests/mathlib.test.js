@@ -462,6 +462,8 @@ test('sum and prod add or multiply the terms of an expression', () => {
 test('sum and prod limits and mistakes', () => {
   assert.match(one('sum(n, n, 1, inf)').message, /finite/);
   assert.match(one('sum(n, n, 1, 1e6)').message, /too many terms/);
+  near(one('sum(sum(sum(1, k, 1, 100), j, 1, 100), i, 1, 100)').value, 1e6);
+  assert.match(one('sum(sum(1, j, 1, 5e4), i, 1, 5e4)').message, /too many steps/, 'nested sums share one budget');
   assert.match(one('sum(n)').message, /needs \(expression, variable, from, to\)/);
   assert.match(one('sum(n, 2, 1, 3)').message, /needs \(expression, variable, from, to\)/);
   assert.match(one('sum').message, /needs \(expression, variable, from, to\)/);

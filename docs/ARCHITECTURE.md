@@ -85,7 +85,7 @@ holds an API key.
 
 - Text form `sum(body, n, lo, hi)` / `prod(...)` (like `int(f, x, a, b)`): `parseTokens` builds the node, `SPECIAL` now includes both words so a bare `sum` is a clear error
   and `sum` is no longer split into the letters s·u·m. `compile` loops `n` from `ceil(lo)` to `floor(hi)` (1e-9 slack), empty range gives 0 (or 1 for prod), infinite limits and
-  more than `MAX_TERMS` = 100000 terms are errors (a graph samples a row about once per pixel). The index is bound like an integral's variable (`walk`, `subst`).
+  more than `MAX_TERMS` = 100000 terms in one sum, or `MAX_WORK` = 2,000,000 terms across nested sums (a shared counter `scope.__work`), are errors (a graph samples a row about once per pixel). The index is bound like an integral's variable (`walk`, `subst`).
 - `derive`: d/dv of a sum is the sum of the derivatives when the limits don't use v; products and limits that use v are errors. `toML` uses `<munderover>`, `toLatexNode`
   writes `\sum_{n=1}^{10}body`. `fromLatex` reads `\sum_{n=1}^{10}` / `\prod`: the summand runs to the first top-level `+ - = < > ,` (a leading sign is allowed).
   `calc.js` `autoCommands` includes `sum prod`, so typing them in the editor gives the sign with lower/upper boxes (lower `n=1`, Up for the upper limit, Right for the body).
