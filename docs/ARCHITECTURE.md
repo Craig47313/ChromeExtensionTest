@@ -158,6 +158,10 @@ pages come from `parseAllow` (YouTube video/playlist URLs normalised; other page
 - **All reflections go into ONE Inkwell note**, titled "Timecheck journal", with an `<h3>` per day (`note.timecheck.lastDay`)
   and a bold line `Activity · N min · P% on task` before each sentence. Appends are serialized by `journalQueue` in
   `background.js`. Older per-activity notes are untouched; the strip in Inkwell shows only for notes with `timecheck.activityId`.
+  **Backfill:** ⚙ → Inkwell → "Add earlier reflections to the journal" (`addEarlierReflections` in `today.js`) sends every reflection stored on
+  activities (`pl:activities[].reflections`), oldest first, with `dedupe: true`; `appendToJournal` then skips a body already in the journal's text
+  (whitespace-squashed substring) and answers `{ok, skipped: true}`. Idempotent, but a multi-line reflection edited in Inkwell may no longer match and
+  would be added again. The text of old per-activity Inkwell notes is not copied (their reflections are the same ones stored on the activity).
 - Timecheck ↔ Onitry desktop app: `lib/onitry.js` (`OnitryBridge`) calls `http://127.0.0.1:47323` with header
   `X-Onitry-Token` (pairing code). See the `monitry/Monitry` repo's `BRIDGE.md`.
 

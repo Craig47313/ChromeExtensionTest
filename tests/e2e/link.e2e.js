@@ -76,6 +76,19 @@ module.exports = {
     assert.doesNotMatch((await journal()).html, /Leg ratio/);
     await tc.click('#actClose');
 
+    // earlier reflections (here: the two that went into the journal we just deleted) can be added back; the one already there is skipped
+    await tc.click('#settingsBtn');
+    await tc.click('#inkBtns >> text=Add earlier reflections to the journal');
+    await until(async () => /Leg ratio is off/.test((await journal()).html), { what: 'earlier reflections added' });
+    const back = await journal();
+    assert.equal(back.count, 1, 'still one journal note');
+    assert.equal((back.html.match(/steel pin/g) || []).length, 1, 'a reflection already in the journal is not added twice');
+    assert.equal((back.html.match(/Hinge needs a stronger pin/g) || []).length, 1);
+    assert.ok(back.html.indexOf('Hinge needs') < back.html.indexOf('Leg ratio'), 'oldest first');
+    await tc.click('#inkBtns >> text=Add earlier reflections to the journal');
+    await tc.waitForTimeout(1200);
+    assert.equal((await journal()).html, back.html, 'pressing it again changes nothing');
+
     // Add to Timecheck queue from another note (Inkwell learns it is connected when it loads)
     await ink.setViewportSize({ width: 1100, height: 800 });
     await ink.reload();
@@ -109,8 +122,7 @@ module.exports = {
     assert.equal(await ink.$eval('#tcStrip', (e) => e.hidden), true, 'no per-activity strip on the journal');
 
     // disconnect: Inkwell's messages are refused
-    await tc.click('#settingsBtn');
-    await tc.click('#inkBtns >> text=Disconnect');
+    await tc.click('#inkBtns >> text=Disconnect'); // the settings dialog is still open from above
     await tc.waitForTimeout(500);
     const refused = await ink.evaluate(async (id) => chrome.runtime.sendMessage(id, { type: 'inkwell:add-block', title: 'sneaky' }), TC_ID);
     assert.deepEqual(refused, { ok: false, error: 'not connected' });

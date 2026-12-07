@@ -23,8 +23,9 @@
       return res;
     },
     // Add an entry to the bottom of the journal: under that day's heading, with a bold line and then your sentence.
-    journal(id, { day, dayLabel, heading, text }) {
-      return call(id, { type: 'timecheck:journal-append', day, dayLabel, heading, text });
+    // dedupe: leave it out if the same sentence is already in the journal (the response then has skipped: true).
+    journal(id, { day, dayLabel, heading, text, dedupe = false }) {
+      return call(id, { type: 'timecheck:journal-append', day, dayLabel, heading, text, dedupe });
     },
   };
 })(globalThis);

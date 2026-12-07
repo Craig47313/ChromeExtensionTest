@@ -1979,7 +1979,10 @@
       const b = el('button', 'btn', 'Disconnect');
       b.type = 'button';
       b.addEventListener('click', disconnectInkwell);
-      btns.append(b);
+      const add = el('button', 'btn', 'Add earlier reflections to the journal');
+      add.type = 'button';
+      add.addEventListener('click', () => addEarlierReflections(add));
+      btns.append(add, b);
     } else if (asking) {
       help.textContent = 'Inkwell wants to connect. Connect to Inkwell? Only the extension you approve can talk to Timecheck.';
       const yes = el('button', 'btn primary', 'Connect');
@@ -1994,13 +1997,33 @@
   }
 
   // A reflection also goes into the one Inkwell journal note, under that day.
-  async function sendToInkwell(activityId, { text, minutes, onPct, at = Date.now() }) {
+  async function sendToInkwell(activityId, { text, minutes, onPct, at = Date.now(), dedupe = false }) {
     const a = actById(activityId);
-    if (!a || !inkwellId()) return;
+    if (!a || !inkwellId()) return null;
     const dayKey = P.dateKey(new Date(at));
     const dayLabel = P.fromKey(dayKey).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
     const heading = [a.name, minutes ? `${minutes} min` : null, onPct != null ? `${onPct}% on task` : null].filter(Boolean).join(' · ');
-    await InkwellLink.journal(inkwellId(), { day: dayKey, dayLabel, heading, text });
+    return InkwellLink.journal(inkwellId(), { day: dayKey, dayLabel, heading, text, dedupe });
+  }
+
+  // Reflections written before everything went into one journal live only on their activity (and in older per-activity notes).
+  // Oldest first; anything already in the journal is skipped, so this is safe to press twice.
+  async function addEarlierReflections(btn) {
+    const all = [];
+    for (const a of state.activities) for (const r of a.reflections || []) if (r.text) all.push({ a, r });
+    all.sort((x, y) => x.r.at - y.r.at);
+    if (!all.length) return toast('No reflections to add yet.');
+    btn.disabled = true;
+    let added = 0;
+    let failed = 0;
+    for (const { a, r } of all) {
+      const res = await sendToInkwell(a.id, { text: r.text, minutes: r.minutes, onPct: r.onPct, at: r.at, dedupe: true });
+      if (!res || !res.ok) failed++;
+      else if (!res.skipped) added++;
+    }
+    btn.disabled = false;
+    if (failed) toast('Inkwell stopped answering. Nothing was lost: press it again to finish.');
+    else toast(added ? `Added ${added} earlier reflection${added === 1 ? '' : 's'} to the journal.` : 'Every reflection is already in the journal.');
   }
 
   $('#actInkBtn').addEventListener('click', async () => {

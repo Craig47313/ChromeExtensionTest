@@ -80,13 +80,17 @@ async function journalNote() {
   return note;
 }
 
+const squash = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+
 // Entries are added one at a time, so two reflections arriving together can't overwrite each other.
 let journalQueue = Promise.resolve();
-function appendToJournal({ day, dayLabel, heading, text }) {
+function appendToJournal({ day, dayLabel, heading, text, dedupe }) {
   const job = journalQueue.then(async () => {
     const note = await journalNote();
     const head = String(heading || '').slice(0, 200);
     const body = String(text || '').slice(0, 5000);
+    // dedupe (used when adding earlier reflections): skip a sentence that's already in the journal, so it can be run twice
+    if (dedupe && body.trim() && squash(note.text).includes(squash(body))) return { ok: true, noteId: note.id, skipped: true };
     let html = (note.html || '').replace(/<p><br><\/p>\s*$/, '');
     let plain = note.text || '';
     // a new day gets its own heading

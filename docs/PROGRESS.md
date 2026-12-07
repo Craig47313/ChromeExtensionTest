@@ -5,6 +5,19 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-07: add earlier reflections to the journal (Timecheck 0.8.1, Inkwell 1.11.1)
+
+- **What:** the one-journal change (2026-11-26) left reflections made earlier in per-activity notes, or lost when the journal note was deleted. ⚙ → Inkwell
+  now has "Add earlier reflections to the journal": every reflection in `pl:activities` goes into the journal, oldest first, skipping any already there.
+  Files: `background.js` (`appendToJournal` `dedupe`, `squash`), `timecheck/lib/inkwell.js` (`journal(..., {dedupe})`), `timecheck/today.js`
+  (`sendToInkwell` returns the response; `addEarlierReflections`), `tests/e2e/link.e2e.js` (deletes the journal, presses the button, checks nothing is
+  doubled, order, and pressing twice changes nothing; also dropped a second `#settingsBtn` click that the open dialog would block), docs.html, README.
+- **Decision:** copy from `pl:activities` (structured, dated) rather than parse old Inkwell notes (free text, user-edited); non-destructive: old notes are left alone.
+- **Verified:** `node tests/e2e/run.js link` passes.
+- **Also:** unit tests 87 pass (`node --test tests/*.test.js timecheck/tests/planner.test.js`).
+- **Not verified:** real browser with real older data.
+
+
 ## 2026-12-06: test automation on GitHub, and a flaw in the e2e runner
 
 - **Flaw found:** `tests/e2e/run.js` only read its first filter argument, so `run.js queue breaks activities` ran only `queue`. Several "all passed"
