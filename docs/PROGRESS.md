@@ -5,6 +5,18 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-07: Inkwell calc polar and parametric curves (Inkwell 1.13.0)
+
+- **What:** `r = 1 + cos(theta)` and `(cos(t), sin(t))` are drawn as curves, with the range set by a `{ }` restriction. `theta` (or `θ`) is now a reserved name.
+  Design in `docs/ARCHITECTURE.md` "Polar and parametric curves"; default range 0..2pi (DECISIONS). Files: `lib/mathlib.js`, `lib/graph.js` (`_paramPoints`,
+  `_drawParam`, `_paramDistance`), `calc.js` (`GRAPHABLE`, `autoCommands`), tests, README, manifest 1.13.0.
+- **Verified:** `node --test tests/mathlib.test.js` 34 pass (3 new); `node tests/e2e/run.js calc` all pass (new scenario: cardioid, circle, parabola piece on the real canvas,
+  clicking selects the row, typing `theta` in the editor shows θ and draws `r=2sin(theta)`).
+- **Found by the e2e:** the cardioid's (0, 1) is also on the unit circle row drawn later, so the colour check saw the circle; the test now uses a point only the cardioid has.
+- **Also:** whole suite: unit 94 pass, e2e 11 files all pass.
+- **Not verified:** very large ranges (6000 pi) sample coarsely (1600 steps), and no trace/hover readout for these curves.
+
+
 ## 2026-12-07: Inkwell calc restrictions `{ 0 < x < 2 }` (Inkwell 1.12.0)
 
 - **What:** rows can end in `{conditions}` to limit a graph, function or equation (`y=x^2{0<x<2}`, `f(x)=1/x{x>0,x!=3}`, `x^2+y^2=4{y>=0}`).

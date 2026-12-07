@@ -57,3 +57,9 @@ fails on drift.
 
 UI checks are convenience only. `focusStart` / `focusExtend` / `offSwitch` in `planner-bg.js` are the authority (budget cap,
 code check, lockout).
+
+## Curve parameter range defaults to 0..2pi, set by a restriction
+
+Polar `theta` and parametric `t` run 0..2pi unless the row has `{a<=t<=b}`. Desmos defaults `t` to 0..1; rejected here because `(cos(t), sin(t))` would show a 1-radian arc
+and look broken to someone who has not met that default, while a full turn is the least surprising result for the common cases (circles, roses, cardioids).
+The range uses the restriction syntax rather than new syntax, so there is one way to say "only here". Rejected: a range pair `t in [0,1]` (new syntax and parser).

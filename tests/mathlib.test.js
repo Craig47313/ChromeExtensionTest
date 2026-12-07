@@ -391,3 +391,53 @@ test('a restricted row goes to the editor as LaTeX braces and comes back as the 
   }
   assert.equal(M.toLatex('y=x^2{0<x<=2}'), 'y=x^{2}\\left\\{0<x\\le 2\\right\\}');
 });
+
+test('polar rows r = f(theta) and parametric rows (x(t), y(t)) are curves with a parameter range', () => {
+  const p = rowOf('r = 1 + cos(theta)');
+  assert.equal(p.kind, 'param');
+  assert.deepEqual([p.lo, p.hi], [0, 2 * Math.PI], 'theta runs 0 to 2pi unless told otherwise');
+  const [x0, y0] = p.fn(0);
+  near(x0, 2);
+  near(y0, 0);
+  const [x1] = p.fn(Math.PI);
+  near(x1, 0);
+  // θ typed as the character is the same name; a restriction sets the range
+  const spiral = rowOf('r = 2θ {0 <= θ <= 6pi}');
+  assert.deepEqual([spiral.lo, spiral.hi], [0, 6 * Math.PI]);
+  const [sx, sy] = spiral.fn(Math.PI / 2);
+  near(sx, 0);
+  near(sy, Math.PI);
+  const c = rowOf('(cos(t), sin(t))');
+  assert.equal(c.kind, 'param');
+  near(c.fn(Math.PI / 2)[1], 1);
+  const half = rowOf('(t, t^2) {-1 <= t <= 1}');
+  assert.deepEqual([half.lo, half.hi], [-1, 1]);
+  assert.ok(Number.isNaN(half.fn(2)[0]), 'outside the range there is no point');
+  // only a lower bound keeps a sensible length; an empty range is an error
+  const open = rowOf('r = theta {theta >= 1}');
+  near(open.lo, 1);
+  near(open.hi, 1 + 2 * Math.PI);
+  assert.match(rowOf('(t, t) {t > 3, t < 1}').message, /empty/);
+});
+
+test('t is only the parameter when you have not defined your own t, and theta stays a built-in', () => {
+  assert.equal(M.evaluate([{ text: 't = 2' }, { text: '(cos(t), sin(t))' }])[1].kind, 'point');
+  assert.match(rowOf('theta = 2').message, /built-in/);
+  assert.match(rowOf('y = theta').message, /Undefined variable “theta”/);
+  assert.equal(rowOf('(cos(s), 1)').kind, 'error', 's is not a parameter');
+  assert.deepEqual(rowOf('(cos(s), 1)').missing, ['s']);
+  assert.match(rowOf('(t, t, t)').message, /two coordinates/);
+});
+
+test('polar and parametric rows round-trip through the editor LaTeX', () => {
+  for (const text of ['r=1+cos(theta)', 'r=2theta{0<=theta<=6pi}', '(cos(t),sin(t))', '(t,t^2){-1<=t<=1}']) {
+    const latex = M.toLatex(text);
+    const back = M.fromLatex(latex);
+    const a = rowOf(text);
+    const b = rowOf(back);
+    assert.equal(b.kind, 'param', `${text} → ${latex} → ${back}`);
+    assert.deepEqual([b.lo, b.hi], [a.lo, a.hi]);
+    for (const t of [0.3, 1.7, 3]) assert.deepEqual(b.fn(t).map((v) => +v.toFixed(9)), a.fn(t).map((v) => +v.toFixed(9)));
+  }
+  assert.match(M.toLatex('r=1+cos(theta)'), /\\theta/);
+});

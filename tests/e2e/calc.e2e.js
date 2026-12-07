@@ -364,6 +364,52 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const bg = await pixel(-7.1, -4.3);
+    const differs = (a, b = bg, tol = 30) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > tol;
+    const rowColor = (i) => page.$eval(`#calcRows .calc-row:nth-child(${i}) .row-icon`, (e) => (getComputedStyle(e).color.match(/\d+/g) || []).slice(0, 3).map(Number));
+    const onCurve = async (row, wx, wy) => {
+      const want = await rowColor(row);
+      for (const [dx, dy] of [[0, 0], [0.025, 0], [-0.025, 0], [0, 0.025], [0, -0.025]]) if (!differs(await pixel(wx + dx, wy + dy), want, 90)) return true;
+      return false;
+    };
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no row is an error');
+    assert.equal(await page.$$eval('#calcRows .row-icon.graphable', (r) => r.length), 3, 'each curve has its colour dot');
+    // cardioid r = 1 + cos(theta): (2, 0) on the right and nothing left of its cusp (the circle, drawn later, covers (0, 1))
+    assert.ok(await onCurve(1, 2, 0), 'the cardioid reaches (2, 0)');
+    assert.ok(await onCurve(1, 0.75, 1.299), 'and (0.75, 1.30) at theta = pi/3');
+    assert.equal(await onCurve(1, -1.5, 0), false, 'but nothing to the left of its cusp');
+    // the unit circle from (cos t, sin t), all the way round
+    for (const [x, y] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) assert.ok(await onCurve(2, x, y), `the circle passes through (${x}, ${y})`);
+    // (t, t^2) only for -1 <= t <= 1
+    assert.ok((await onCurve(3, 0.5, 0.25)) && (await onCurve(3, -0.9, 0.81)), 'the parabola piece is drawn');
+    assert.equal(await onCurve(3, 1.5, 2.25), false, 'and stops at t = 1');
+    // clicking a curve picks its row
+    const rect = await (await page.$('#graphCanvas')).boundingBox();
+    await page.mouse.click(rect.x + rect.width / 2 - 1 * 40, rect.y + rect.height / 2); // on the circle at (-1, 0)... which the cardioid cusp also touches nearby
+    await page.waitForTimeout(200);
+    const selected = await page.$$eval('#calcRows .calc-row', (rows) => rows.findIndex((r) => r.classList.contains('selected')));
+    assert.equal(selected, 1, 'the click picked the circle row');
+    // typing theta in the editor gives the symbol and a curve
+    await typeIn(page, 4, 'r=2sin(theta');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 4), 'r=2sin(theta)', 'the text keeps the word theta');
+    assert.match(await page.$eval(`${row(4)} .row-mq`, (e) => e.innerText), /θ/, 'and the editor shows θ');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
+    assert.ok(await onCurve(4, 0, 2), 'r = 2 sin(theta) is a circle through (0, 2)');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'Calc settings has the typeset switch and it sticks'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['x^2/4']);

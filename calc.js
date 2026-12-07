@@ -3,7 +3,7 @@
   'use strict';
 
   const COLORS = ['#c74440', '#2d70b3', '#388c46', '#6042a6', '#fa7e19', '#1e1e2e'];
-  const GRAPHABLE = new Set(['graph', 'vline', 'point', 'implicit']);
+  const GRAPHABLE = new Set(['graph', 'vline', 'point', 'implicit', 'param']);
   const INK = '#1e1e2e'; // the black curve color, flipped to light ink in dark mode
   const DEFAULT_SETTINGS = { angle: 'rad', ...GraphView.DEFAULT_OPTIONS };
   const newId = () => Math.random().toString(36).slice(2, 10);
@@ -327,7 +327,7 @@
         autoSubscriptNumerals: true, // x1 becomes x₁ (the variable x_1), like Desmos
         supSubsRequireOperand: true,
         charsThatBreakOutOfSupSub: '+-=<>', // x^2+1: the + leaves the exponent
-        autoCommands: 'pi tau phi sqrt int infty', // typing int gives ∫ with boxes for its limits
+        autoCommands: 'pi tau phi theta sqrt int infty', // typing int gives ∫ with boxes for its limits
         autoOperatorNames: 'sin cos tan sec csc cot asin acos atan arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod gcd lcm nCr nPr gamma mass protons neutrons abundance halflife molar density radius',
         handlers: {
           edit: () => {

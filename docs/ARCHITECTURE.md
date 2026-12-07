@@ -81,6 +81,18 @@ holds an API key.
   editor shows a brace pair; you must leave an exponent first (right arrow), or the braces go into the exponent (same as Desmos).
 - Not done: open/closed end markers, restrictions on vertical lines (`x=3{y>0}`), points, or sliders, piecewise `{x<0: ..., x>=0: ...}`, and a restriction inside a derivative.
 
+### Polar and parametric curves (`kind: 'param'`)
+
+- `r = f(theta)` (`parseRow` -> `kind: 'polar'` when the row is `r = ...` and uses `theta`) and a point `(x(t), y(t))` that uses `t` (an `expr` tuple;
+  `isParametric(ast)`: true only when the user has **not** defined their own `t`; with `t = 2` defined it stays an ordinary point) both evaluate to
+  `{ kind: 'param', lo, hi, fn(t) -> [x, y] }`. `theta` is a reserved name (`THETA`; `θ` is normalised to it; LaTeX `\theta`; `autoCommands` in `calc.js`
+  includes `theta`), valid only inside a polar row.
+- Range: `paramRange(p, v)` reads bounds from the row's `{ }` restriction (`{0<=theta<=6pi}`, `{-1<=t<=1}`); default `0..2pi` (Desmos uses 0..1 for t,
+  see DECISIONS); one bound only keeps a length of 2pi; an empty range is an error. Other conditions in the restriction filter points (NaN).
+- `graph.js`: `_paramPoints(item)` samples 1600 steps to screen points (null = gap: non-finite value or a jump larger than 3 screen sizes),
+  `_drawParam` strokes them (selected = 4 px), `_paramDistance` (point-to-segment, px) feeds `_curveAt` so the row can be picked. `calc.js` `GRAPHABLE`
+  includes `param`. No points of interest, no trace readout, and no auto-fit of the view to the curve.
+
 ### Equations and inequalities (`kind: 'implicit'`)
 
 - A row with exactly one of `=`, `<`, `>`, `<=`, `>=` (also `≤ ≥`) outside brackets that is not `y = ...`, `x = <number>` or `name = ...`
