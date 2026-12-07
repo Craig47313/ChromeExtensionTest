@@ -5,6 +5,22 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-07: axe audit also covers the task dialog and the blocks editor
+
+- `tests/e2e/a11y.e2e.js` now opens `#taskDialog` (via the `button.icon-btn[title="Edit"]` on a list row) and `#blocksDialog` (`today.html#blocks`) and runs axe on each, light and dark. No violations, so no product change.
+- Verified: `AXE_PATH=... node tests/e2e/run.js a11y` -> passes (34 s).
+- Not covered by axe yet: the Appearance/settings sub-panels beyond the open settings dialog, Onitry's tkinter window (not a web page; axe can't see it).
+
+---
+
+## 2026-12-07: axe audit also covers the task dialog and the blocks editor
+
+- `tests/e2e/a11y.e2e.js` now opens `#taskDialog` (via the `button.icon-btn[title="Edit"]` on a list row) and `#blocksDialog` (`today.html#blocks`) and runs axe on each, light and dark. No violations, so no product change.
+- Verified: `AXE_PATH=... node tests/e2e/run.js a11y` -> passes (34 s).
+- Not covered by axe: Onitry's tkinter window (not a web page).
+
+---
+
 ## 2026-12-07: seeded fuzz of the Timecheck parsers
 
 - Added `tests/fuzz-planner.test.js` (seeded LCG, 2000 random inputs each) for `InkPlan.parseSchedule`, `parseAllow`, `parseBackup`, `expandRange`, `domainOf`, `actKey`, `validCode`, `dateRanges`, `fromKey`, `minutesOfDay`, plus 2000 JSON-shaped junk backups through `parseBackup`. Requirement: never throw. An earlier ad hoc run of 30,000 inputs found nothing, so this is a regression guard, not a fix; no behaviour changed.

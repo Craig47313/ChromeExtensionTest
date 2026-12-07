@@ -83,6 +83,16 @@ module.exports = {
       await tc.waitForSelector('#activityDialog[open]');
       await tc.waitForTimeout(300);
       await audit(tc, `Timecheck activity page (${scheme})`, found, source);
+      // dialogs: edit a task, and the class blocks editor
+      await tc.keyboard.press('Escape');
+      await tc.waitForTimeout(200);
+      await tc.click('button.icon-btn[title="Edit"]');
+      await tc.waitForSelector('#taskDialog[open]');
+      await audit(tc, `Timecheck task dialog (${scheme})`, found, source);
+      await tc.keyboard.press('Escape');
+      const blocks = await open(`chrome-extension://${TC_ID}/today.html#blocks`);
+      await blocks.waitForSelector('#blocksDialog[open]');
+      await audit(blocks, `Timecheck blocks editor (${scheme})`, found, source);
       await ctx.close();
     }
     assert.deepEqual(found, []);

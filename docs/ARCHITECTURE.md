@@ -219,7 +219,7 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
   filter was read, so a multi-filter run silently ran just one file). `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions
   loaded (`--headless=new`). Files: a11y, queue, breaks, activities, allow, advance, link, calc, draw, notes, ptable, resize.
-- **Accessibility:** `tests/e2e/a11y.e2e.js` runs axe-core (WCAG 2.0/2.1 A+AA and best-practice) on the Timecheck planner, panel, settings, guide and gate
+- **Accessibility:** `tests/e2e/a11y.e2e.js` runs axe-core (WCAG 2.0/2.1 A+AA and best-practice) on the Timecheck planner, panel, settings, task dialog, blocks editor, activity page, guide and gate
   page and on Inkwell's list, a calculator note and a text note, light and dark; any violation fails. It needs axe-core (`npm i --no-save axe-core`, or
   `AXE_PATH`; CI installs it). axe is injected with `page.evaluate(source)`, not `addScriptTag` (the extension CSP forbids inline scripts).
   `tests/palettes.test.js` checks every palette's contrast numerically (button text on accent, accent as text on bg/surface/tint, danger, text, muted).
