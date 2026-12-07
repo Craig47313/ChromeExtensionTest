@@ -81,6 +81,16 @@ holds an API key.
   editor shows a brace pair; you must leave an exponent first (right arrow), or the braces go into the exponent (same as Desmos).
 - Not done: open/closed end markers, restrictions on vertical lines (`x=3{y>0}`), points, or sliders, piecewise `{x<0: ..., x>=0: ...}`, and a restriction inside a derivative.
 
+### Sums and products (`sum`, `prod`; AST node `{ t: 'sum', op: '+'|'*', body, v, lo, hi }`)
+
+- Text form `sum(body, n, lo, hi)` / `prod(...)` (like `int(f, x, a, b)`): `parseTokens` builds the node, `SPECIAL` now includes both words so a bare `sum` is a clear error
+  and `sum` is no longer split into the letters s·u·m. `compile` loops `n` from `ceil(lo)` to `floor(hi)` (1e-9 slack), empty range gives 0 (or 1 for prod), infinite limits and
+  more than `MAX_TERMS` = 100000 terms are errors (a graph samples a row about once per pixel). The index is bound like an integral's variable (`walk`, `subst`).
+- `derive`: d/dv of a sum is the sum of the derivatives when the limits don't use v; products and limits that use v are errors. `toML` uses `<munderover>`, `toLatexNode`
+  writes `\sum_{n=1}^{10}body`. `fromLatex` reads `\sum_{n=1}^{10}` / `\prod`: the summand runs to the first top-level `+ - = < > ,` (a leading sign is allowed).
+  `calc.js` `autoCommands` includes `sum prod`, so typing them in the editor gives the sign with lower/upper boxes (lower `n=1`, Up for the upper limit, Right for the body).
+- Not done: `∑` over a list, `\sum` without limits, nested typed sums with `+` inside the body (use brackets).
+
 ### Polar and parametric curves (`kind: 'param'`)
 
 - `r = f(theta)` (`parseRow` -> `kind: 'polar'` when the row is `r = ...` and uses `theta`) and a point `(x(t), y(t))` that uses `t` (an `expr` tuple;

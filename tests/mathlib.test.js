@@ -441,3 +441,53 @@ test('polar and parametric rows round-trip through the editor LaTeX', () => {
   }
   assert.match(M.toLatex('r=1+cos(theta)'), /\\theta/);
 });
+
+test('sum and prod add or multiply the terms of an expression', () => {
+  near(one('sum(n^2, n, 1, 10)').value, 385);
+  near(one('prod(k, k, 1, 5)').value, 120);
+  near(one('sum(1/2^n, n, 0, 40)').value, 2, 1e-9);
+  near(one('sum(n, n, 5, 1)').value, 0, 1e-12); // nothing to add
+  near(one('prod(n, n, 5, 1)').value, 1); // an empty product is 1
+  near(one('sum(n, n, 0.5, 4.5)').value, 10, 1e-12); // whole numbers from 1 to 4
+  near(one('sum(sum(i*j, j, 1, 3), i, 1, 3)').value, 36); // nests
+  // limits and the body can use other rows
+  const rows = M.evaluate([{ text: 'a = 3' }, { text: 'sum(a n, n, 1, a)' }, { text: 'f(x) = sum(x^n/n!, n, 0, 12)' }]);
+  near(rows[1].value, 18);
+  near(rows[2].fn(1), Math.E, 1e-8);
+  // the index variable is local: it doesn't need a slider and doesn't clash with a row called n
+  const local = M.evaluate([{ text: 'n = 10' }, { text: 'sum(n, n, 1, 3) + n' }]);
+  near(local[1].value, 16);
+});
+
+test('sum and prod limits and mistakes', () => {
+  assert.match(one('sum(n, n, 1, inf)').message, /finite/);
+  assert.match(one('sum(n, n, 1, 1e6)').message, /too many terms/);
+  assert.match(one('sum(n)').message, /needs \(expression, variable, from, to\)/);
+  assert.match(one('sum(n, 2, 1, 3)').message, /needs \(expression, variable, from, to\)/);
+  assert.match(one('sum').message, /needs \(expression, variable, from, to\)/);
+  assert.match(one('d/dx prod(x, k, 1, 3)').message, /product/);
+});
+
+test('d/dx of a sum is the sum of the derivatives', () => {
+  const f = M.evaluate([{ text: 'f(x) = sum(n x^2, n, 1, 3)' }, { text: "f'(2)" }, { text: 'd/dx sum(x^n, n, 1, 4)' }]);
+  near(f[1].value, 24); // f = 6x^2, f' = 12x
+  assert.ok(f[2].symbolic, 'the derivative is shown');
+  assert.match(one('d/dx sum(x, n, 1, x)').message, /limits use x/);
+});
+
+test('sums and products round-trip through the editor LaTeX', () => {
+  for (const text of ['sum(n^2, n, 1, 10)', 'prod(k, k, 1, 5)', 'sum(1/n^2, n, 1, 100)', 'f(x)=sum(x^n/n!, n, 0, 10)']) {
+    const latex = M.toLatex(text);
+    assert.match(latex, /\\(sum|prod)_\{[a-z]=-?\d+\}\^\{\d+\}/, text);
+    const back = M.fromLatex(latex);
+    const a = one(text);
+    const b = one(back);
+    assert.equal(b.kind, a.kind, `${text} → ${latex} → ${back}`);
+    if (a.kind === 'value') near(b.value, a.value, 1e-12);
+    else near(b.fn(1.5), a.fn(1.5), 1e-12);
+  }
+  // typed in the editor: the summand stops at + or -, like in a textbook
+  assert.equal(one(M.fromLatex('\\sum_{n=1}^{10}n^2+3')).value, 388);
+  near(one(M.fromLatex('\\sum_{n=0}^{40}\\frac{1}{2^{n}}')).value, 2, 1e-9);
+  assert.equal(M.toLatex('sum(n^2, n, 1, 10)'), '\\sum_{n=1}^{10}n^{2}');
+});

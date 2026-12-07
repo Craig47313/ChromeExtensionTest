@@ -5,6 +5,15 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-07: Inkwell calc sums and products (Inkwell 1.14.0)
+
+- **What:** `sum(n^2, n, 1, 10)` and `prod(...)`, also typed with Σ/Π boxes in the editor. Design in ARCHITECTURE "Sums and products". Files: `lib/mathlib.js` (parser, walk, subst, derive, simp,
+  compile, toML, toLatexNode, fromLatex), `calc.js` (`autoCommands`), tests, README, manifest 1.14.0.
+- **Verified:** whole suite after the change: unit 111 pass, e2e 12 files pass. `node --test tests/mathlib.test.js` 38 pass (4 new); `node tests/e2e/run.js calc` all pass (new scenario types `sum`, `n=1`, Up, `10`, Right, `n^2` and
+  `prod`; results 385 and 120 on screen).
+- **Not verified:** very long sums in a graph row (capped at 100000 terms, speed not measured).
+
+
 ## 2026-12-07: the gate could be bypassed with `reddit.com.`; fixed (Timecheck 0.8.3)
 
 - **Found by:** reading the gate regex while looking for edge cases, then proving it in real Chromium: with the old pattern `^https?://([^/]*\.)?site([:/?#].*)?$`,

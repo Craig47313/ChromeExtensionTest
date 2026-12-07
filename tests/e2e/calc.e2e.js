@@ -410,6 +410,32 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'sums and products typed the Desmos way: sum gives the sign with boxes for the limits'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['']);
+    const keys = async (n, list) => {
+      await page.click(`${row(n)} .row-mq`, { position: { x: 4, y: 12 } });
+      for (const k of list) {
+        if (/^(Up|Down|Left|Right)$/.test(k)) await page.keyboard.press(`Arrow${k}`);
+        else await page.keyboard.type(k);
+      }
+      await page.waitForTimeout(150);
+    };
+    // lower box first (n=1), up for the upper limit, right to the summand
+    await keys(1, ['sum', 'n=1', 'Up', '10', 'Right', 'n^2']);
+    assert.equal(await text(page, 1), 'sum(n^2, n, 1, 10)');
+    await page.keyboard.press('Enter');
+    await keys(2, ['prod', 'k=1', 'Up', '5', 'Right', 'k']);
+    assert.equal(await text(page, 2), 'prod(k, k, 1, 5)');
+    await page.waitForTimeout(300);
+    const out = await extra(page);
+    assert.match(out[0], /385/, 'the sum of squares 1..10');
+    assert.match(out[1], /120/, '5!');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'Calc settings has the typeset switch and it sticks'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['x^2/4']);

@@ -327,7 +327,7 @@
         autoSubscriptNumerals: true, // x1 becomes x₁ (the variable x_1), like Desmos
         supSubsRequireOperand: true,
         charsThatBreakOutOfSupSub: '+-=<>', // x^2+1: the + leaves the exponent
-        autoCommands: 'pi tau phi theta sqrt int infty', // typing int gives ∫ with boxes for its limits
+        autoCommands: 'pi tau phi theta sqrt int infty sum prod', // typing int gives ∫ with boxes for its limits
         autoOperatorNames: 'sin cos tan sec csc cot asin acos atan arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod gcd lcm nCr nPr gamma mass protons neutrons abundance halflife molar density radius',
         handlers: {
           edit: () => {
