@@ -230,3 +230,8 @@ YouTube "up next" navigation isn't re-checked by the gate; sketches inside notes
 cropped; names containing `int`/`diff`/`inf` split specially in the calculator; `d/dx` applies to the following implicit
 product only; the shape clipboard is internal to Inkwell; an unsaved mid-typing edit could overwrite an appended journal
 entry (rare); `x_1=2` typed with an explicit `_` keeps the `=` inside the subscript (type `x1` instead).
+
+**Gate pen test (2026-12-07, real Chromium, `guardMode: always`):** caught: upper case, `%2e`, full-width letters and dots, `reddit.com:80`, `view-source:https://reddit.com/`,
+`reddit.com\@evil.com`, `youtube.com.`, subdomains. Not caught, by design (the gate works on domains): other domains that show the same content (translate.goog proxies,
+web.archive.org copies, alternate front ends like fixupx.com or vxtwitter.com, link shorteners that don't redirect through the gated host), and iframes (rules are `main_frame` only).
+Shorteners that do redirect (`youtu.be`) land on the gated host and are caught there. Add such domains to the user's site list if needed.

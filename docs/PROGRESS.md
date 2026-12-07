@@ -14,6 +14,7 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 - **Tests:** `timecheck/tests/planner.test.js` (new test: 9 spellings gated, 10 look-alikes not, allow cases); `tests/e2e/allow.e2e.js` navigates to the spellings in real Chromium
   (it fails on the old code: stash the two files to see `https://reddit.com./r/all is reddit.com and stays gated`).
 - **Verified:** unit 107 pass after this change; e2e allow passes.
+- **Pen test afterwards:** 26 more spellings in real Chromium (list and result in ARCHITECTURE "Known limitations"); no further bypass of the domain rule found.
 - **Not verified / left:** other bypasses are not ruled out: IP-address or alternate-host spellings of a site, sites reachable only through a proxy or cached copy (translate/AMP-style
   hosts), `http` URL in non-main frames (rules apply to `main_frame` only, on purpose), the Onitry side. A pen test of the gate against the list of default sites would be worth doing.
 
