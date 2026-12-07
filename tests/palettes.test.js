@@ -27,9 +27,13 @@ for (const id of Object.keys(P.PALETTES)) {
         'danger on surface': ratio(v.danger, v.surface),
         'danger on its tint': ratio(v.danger, over(v.danger, v.surface, 0.12)),
         'text on bg': ratio(v.text, v.bg),
+        'muted on bg': ratio(v.muted, v.bg),
         'muted on surface': ratio(v.muted, v.surface),
+        'muted on surface-2': ratio(v.muted, v['surface-2']),
+        'muted on the accent tint': ratio(v.muted, soft(v.surface)),
+        'muted on the accent tint over bg': ratio(v.muted, soft(v.bg)),
       };
-      for (const [what, r] of Object.entries(checks)) assert.ok(r >= 4.5, `${what} is ${r.toFixed(2)}:1`);
+      for (const [what, r] of Object.entries(checks)) assert.ok(r >= 4.5, `${what} is ${r.toFixed(2)}:1 (${id} ${dark ? 'dark' : 'light'})`);
     });
   }
 }

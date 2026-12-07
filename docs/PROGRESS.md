@@ -15,8 +15,11 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
   `timecheck/today.html`, `app.html`, `app.css`, `app.js` (`ariaCalcSplit`), `calc.js`, `timecheck/docs.html`/`docs.css`, `timecheck/base.css` (`.sr-only`).
 - **New tests:** `tests/e2e/a11y.e2e.js` (axe on 7 pages x light/dark; installed in CI: `npm install --no-save playwright axe-core`) and `tests/palettes.test.js` (12 tests).
 - **Verified:** `node tests/e2e/run.js` all 12 files pass (with `AXE_PATH` set); unit 106 pass.
+- **Follow-up, same day:** ran axe on the Timecheck planner and Inkwell with each of the other palettes (indigo, ocean, rose, amber, graphite) x light/dark: muted text
+  (`--muted`) was 3.0-4.5:1 on tints, so `muted` is now `#5f5f5f` / `#a0a0a0` (gray) and `#62626e` / `#9a9aa8` (cool); the connect bar `<section>` got an `aria-label` (landmark).
+  `tests/palettes.test.js` also checks muted on bg, surface, surface-2 and the accent tint; 0 findings across all palettes. The palette run was an ad hoc script, not in the e2e file.
 - **Not verified:** pages in states the audit doesn't reach (open dialogs other than settings, the drawing editor, the periodic table, the guide's interactive tutorial);
-  keyboard-only use and a real screen reader; the Indigo/Ocean/Rose/Amber/Graphite palettes in the browser (only checked numerically).
+  keyboard-only use and a real screen reader.
 
 
 ## 2026-12-07: Inkwell calc polar and parametric curves (Inkwell 1.13.0)
