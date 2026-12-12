@@ -745,3 +745,26 @@ test('two numbers in a row is a mistake, except an exponent then the argument; p
   assert.equal(value('12.5% of 200'), 25);
   assert.equal(one('5 of 3').kind, 'error', '"of" only follows a percent');
 });
+
+test('tables: columns are lists, the first column is plotted against the others, errors name the cell', () => {
+  const T = (cols) => ({ text: 'table', table: { cols } });
+  const [t, m, s] = M.evaluate([T([{ name: 'x_1', cells: ['1', '2', '3'] }, { name: 'y_1', cells: ['2', '4', '7'] }, { name: 'y_2', cells: ['1'] }]), { text: 'mean(y_1)' }, { text: 'slope(x_1, y_1)' }]);
+  assert.equal(t.kind, 'points');
+  assert.deepEqual(t.points.slice(0, 3), [[1, 2], [2, 4], [3, 7]]);
+  assert.equal(t.points.length, 6, 'y_2 is plotted against x_1 as well (blank cells are gaps)');
+  assert.ok(Number.isNaN(t.columns[2].values[1]), 'a blank cell is an undefined value');
+  near(m.value, 13 / 3);
+  near(s.value, 2.5);
+  assert.equal(M.evaluate([T([{ name: 'a_1', cells: ['5', '', '', ''] }])])[0].kind, 'table', 'one column: a list, nothing to plot');
+  assert.deepEqual(M.evaluate([T([{ name: 'a_1', cells: ['5', '', ''] }])])[0].columns[0].values, [5], 'blank lines at the end are ignored');
+  const bad = M.evaluate([T([{ name: 'x_1', cells: ['1', '2+'] }])])[0];
+  assert.equal(bad.kind, 'error');
+  assert.equal(bad.cell, 1);
+  assert.match(bad.message, /x_1, line 2/);
+  assert.match(M.evaluate([T([{ name: 'x', cells: ['1'] }])])[0].message, /graph variable/);
+  assert.match(M.evaluate([T([{ name: 'sin', cells: ['1'] }])])[0].message, /built-in/);
+  assert.match(M.evaluate([T([{ name: 'x_1', cells: [] }, { name: 'x_1', cells: [] }])])[0].message, /Two columns/);
+  const undef = M.evaluate([T([{ name: 'x_1', cells: ['k'] }])])[0];
+  assert.deepEqual(undef.missing, ['k'], 'a name used in a cell offers a slider');
+  assert.equal(M.tableText({ cols: [{ name: 'x_1' }, { name: 'y_1' }] }), 'table x_1, y_1');
+});

@@ -11,6 +11,22 @@
   const LIGHT = { minor: 'rgba(20,20,20,.05)', major: 'rgba(20,20,20,.13)', axis: 'rgba(20,20,20,.62)', text: 'rgba(20,20,20,.68)', poi: '#7d7d7d' };
   const DARK = { minor: 'rgba(255,255,255,.05)', major: 'rgba(255,255,255,.12)', axis: 'rgba(255,255,255,.6)', text: 'rgba(255,255,255,.7)', poi: '#9a9a9a' };
 
+  // Column names: stored as x_1, shown as x₁; typed x1, x₁ or x_1 all mean x_1.
+  const SUB = '₀₁₂₃₄₅₆₇₈₉';
+  const showName = (name) => name.replace(/_(\d+)$/, (_, d) => [...d].map((c) => SUB[c]).join(''));
+  const readName = (text) =>
+    text
+      .trim()
+      .replace(/[₀-₉]+$/, (m) => `_${[...m].map((c) => SUB.indexOf(c)).join('')}`)
+      .replace(/^([a-zA-Z]+)(\d+)$/, '$1_$2');
+
+  // A table column's cells without the blank lines at the end of the whole table (what is saved).
+  function trimCells(cells, table) {
+    let n = 0;
+    for (const c of table.cols) c.cells.forEach((v, k) => String(v).trim() && (n = Math.max(n, k + 1)));
+    return cells.slice(0, n).concat(Array(Math.max(0, n - cells.length)).fill(''));
+  }
+
   function niceBound(v) {
     const a = Math.abs(v);
     if (a <= 10) return 10;
@@ -61,6 +77,11 @@
       });
       this._buildControls();
       rowsEl.classList.add('calc-typeset');
+      // Under the rows: add a table (Desmos-style columns of numbers)
+      this.footEl = el('div', { class: 'calc-foot' }, [
+        el('button', { class: 'chip calc-add-table', title: 'Add a table of values (x₁, y₁ columns you can plot and use as lists)', onclick: () => this.addTable(), html: `${InkIcons.svg('plus', 14)}<span>Table</span>` }),
+      ]);
+      rowsEl.after(this.footEl);
     }
 
     // Typeset rows on or off (a setting). Rows keep their plain text either way.
@@ -82,7 +103,14 @@
       const d = data || {};
       this.rows = (Array.isArray(d.rows) ? d.rows : [])
         .filter((r) => r && typeof r.text === 'string')
-        .map((r, i) => ({ id: r.id || newId(), text: r.text, color: r.color || COLORS[i % COLORS.length], hidden: !!r.hidden }));
+        .map((r, i) => {
+          const row = { id: r.id || newId(), text: r.text, color: r.color || COLORS[i % COLORS.length], hidden: !!r.hidden };
+          if (r.table && Array.isArray(r.table.cols) && r.table.cols.length) {
+            row.table = { cols: r.table.cols.map((c) => ({ name: String((c && c.name) || ''), cells: Array.isArray(c && c.cells) ? c.cells.map((v) => String(v ?? '')) : [] })) };
+            row.text = InkMath.tableText(row.table);
+          }
+          return row;
+        });
       this.settings = { ...DEFAULT_SETTINGS, ...(d.settings || {}) };
       if (d.angle && !(d.settings && d.settings.angle)) this.settings.angle = d.angle === 'deg' ? 'deg' : 'rad';
       this.graph.setOptions(this.settings);
@@ -101,7 +129,11 @@
         v: 2,
         settings: { ...this.settings },
         view: { ...this.graph.view },
-        rows: rows.map(({ id, text, color, hidden }) => ({ id, text, color, hidden })),
+        rows: rows.map(({ id, text, color, hidden, table }) => {
+          const out = { id, text, color, hidden };
+          if (table) out.table = { cols: table.cols.map((c) => ({ name: c.name, cells: trimCells(c.cells, table) })) };
+          return out;
+        }),
       };
     }
 
@@ -172,6 +204,11 @@
     focusRow(id, atEnd = true) {
       const e = this.els.get(id);
       if (!e) return;
+      if (e.table) {
+        const cell = e.table.querySelector('tbody input');
+        if (cell) cell.focus();
+        return;
+      }
       if (e.mq) {
         e.mq.focus();
         if (atEnd) e.mq.moveToRightEnd();
@@ -216,6 +253,11 @@
         const e = this.els.get(row.id);
         if (!e) return;
         e.num.textContent = i + 1;
+        if (row.table) {
+          e.table.setAttribute('aria-label', `Table ${i + 1}`);
+          e.el.classList.remove('trailing');
+          return;
+        }
         e.input.setAttribute('aria-label', `Expression ${i + 1}`);
         const area = e.mq && e.mq.el().querySelector('textarea');
         if (area) area.setAttribute('aria-label', `Expression ${i + 1}`);
@@ -243,12 +285,24 @@
         this.update();
         this.onChange();
       });
+      const extra = el('div', { class: 'row-extra' });
+      const del = el('button', { class: 'row-del', title: row.table ? 'Delete table' : 'Delete expression', html: InkIcons.svg('x', 18) });
+      del.setAttribute('aria-label', row.table ? 'Delete table' : 'Delete expression');
+      del.addEventListener('click', () => this.deleteRow(row.id));
+      if (row.table) {
+        const table = el('table', { class: 'calc-table' });
+        const node = el('div', { class: 'calc-row calc-row-table' }, [el('div', { class: 'row-gutter' }, [num, icon]), el('div', { class: 'row-main' }, [table, extra]), del]);
+        node.dataset.id = row.id;
+        node.addEventListener('focusin', () => this._focused(row));
+        node.addEventListener('focusout', (e) => {
+          if (!node.contains(e.relatedTarget)) this._blurred(row);
+        });
+        this.els.set(row.id, { el: node, num, icon, extra, table, mq: null, silent: false });
+        this._renderTable(row);
+        return node;
+      }
       const mqHost = el('div', { class: 'row-mq is-empty' });
       const input = el('input', { class: 'row-input', value: row.text, spellcheck: false, autocomplete: 'off' });
-      const extra = el('div', { class: 'row-extra' });
-      const del = el('button', { class: 'row-del', title: 'Delete expression', html: InkIcons.svg('x', 18) });
-      del.setAttribute('aria-label', 'Delete expression');
-      del.addEventListener('click', () => this.deleteRow(row.id));
       const node = el('div', { class: 'calc-row' }, [el('div', { class: 'row-gutter' }, [num, icon]), el('div', { class: 'row-main' }, [mqHost, input, extra]), del]);
       node.dataset.id = row.id;
 
@@ -299,7 +353,7 @@
     // Set a row's text from outside the editor (a slider, undo …) and show it in whichever editor is on.
     _pushText(row) {
       const e = this.els.get(row.id);
-      if (!e) return;
+      if (!e || row.table) return;
       e.input.value = row.text;
       if (e.mq) this._setLatex(row, e);
     }
@@ -317,7 +371,7 @@
     // Put the math editor in a row. Rows keep their plain text; the editor just edits it.
     _mountMq(row) {
       const e = this.els.get(row.id);
-      if (!e || e.mq || !this.typeset || !this.MQ) return;
+      if (!e || e.mq || row.table || !this.typeset || !this.MQ) return;
       const MQ = this.MQ;
       const host = document.createElement('span');
       e.mqHost.replaceChildren(host);
@@ -369,7 +423,7 @@
 
     _unmountMq(row) {
       const e = this.els.get(row.id);
-      if (!e || !e.mq) return;
+      if (!e || !e.mq || row.table) return;
       e.mq = null;
       e.mqHost.textContent = '';
       e.mqHost.classList.add('is-empty');
@@ -397,6 +451,149 @@
       }
     }
 
+    // ---------- tables ----------
+
+    // A new table (x_k, y_k with the first k no other table uses) above the empty last row, with the caret in its first cell.
+    addTable() {
+      const used = new Set();
+      for (const r of this.rows) if (r.table) for (const c of r.table.cols) used.add(c.name);
+      let k = 1;
+      while (used.has(`x_${k}`) || used.has(`y_${k}`)) k++;
+      const row = this._newRow('');
+      row.table = { cols: [{ name: `x_${k}`, cells: [] }, { name: `y_${k}`, cells: [] }] };
+      row.text = InkMath.tableText(row.table);
+      const at = this.rows.length && !this.rows[this.rows.length - 1].text.trim() ? this.rows.length - 1 : this.rows.length;
+      this.rows.splice(at, 0, row);
+      this._ensureTrailing(false);
+      this.renderRows();
+      this.update();
+      this.onChange();
+      this.focusRow(row.id);
+      return row;
+    }
+
+    _tableChanged(row) {
+      row.text = InkMath.tableText(row.table);
+      this.update();
+      this.onChange();
+    }
+
+    // (Re)build a table's grid: a header of column names, the filled lines, and one blank line to type into.
+    // `focus` = { line, col } puts the caret back after a rebuild (line -1 is the header).
+    _renderTable(row, focus) {
+      const e = this.els.get(row.id);
+      if (!e) return;
+      const cols = row.table.cols;
+      const lines = Math.max(0, ...cols.map((c) => c.cells.reduce((n, v, k) => (String(v).trim() ? k + 1 : n), 0))) + 1;
+      const move = (line, col) => {
+        const target = line < 0 ? e.table.querySelector(`thead input[data-col="${col}"]`) : e.table.querySelector(`tbody input[data-line="${line}"][data-col="${col}"]`);
+        if (target) {
+          target.focus();
+          target.select();
+        }
+        return !!target;
+      };
+      const keys = (ev, line, col) => {
+        if (ev.key === 'Enter' || (ev.key === 'ArrowDown' && !ev.shiftKey)) {
+          ev.preventDefault();
+          move(line + 1, col);
+        } else if (ev.key === 'ArrowUp' && !ev.shiftKey) {
+          ev.preventDefault();
+          move(line - 1, col);
+        }
+      };
+      const head = el(
+        'tr',
+        {},
+        cols.map((c, col) => {
+          const name = el('input', { class: 'tbl-name', value: showName(c.name), spellcheck: false, autocomplete: 'off' });
+          name.dataset.col = col;
+          name.setAttribute('aria-label', `Column ${col + 1} name`);
+          name.addEventListener('input', () => {
+            c.name = readName(name.value);
+            this._tableChanged(row);
+          });
+          name.addEventListener('keydown', (ev) => keys(ev, -1, col));
+          name.addEventListener('blur', () => {
+            if (name.value !== showName(c.name)) name.value = showName(c.name); // x1 → x₁ once you leave the box
+          });
+          const cell = el('th', {}, [name]);
+          if (cols.length > 1) {
+            const drop = el('button', { class: 'tbl-drop', title: `Remove column ${showName(c.name)}`, html: InkIcons.svg('x', 12) });
+            drop.setAttribute('aria-label', `Remove column ${showName(c.name) || col + 1}`);
+            drop.addEventListener('click', () => {
+              cols.splice(col, 1);
+              this._renderTable(row, { line: -1, col: Math.max(0, col - 1) });
+              this._tableChanged(row);
+            });
+            cell.appendChild(drop);
+          }
+          return cell;
+        })
+      );
+      const addCol = el('button', { class: 'tbl-add', title: 'Add a column', html: InkIcons.svg('plus', 14) });
+      addCol.setAttribute('aria-label', 'Add a column');
+      addCol.addEventListener('click', () => {
+        const used = new Set(cols.map((c) => c.name));
+        for (const r of this.rows) if (r.table) for (const c of r.table.cols) used.add(c.name);
+        let k = 1;
+        while (used.has(`y_${k}`)) k++;
+        cols.push({ name: `y_${k}`, cells: [] });
+        this._renderTable(row, { line: 0, col: cols.length - 1 });
+        this._tableChanged(row);
+      });
+      head.appendChild(el('th', { class: 'tbl-add-cell' }, [addCol]));
+      const body = [];
+      for (let line = 0; line < lines; line++) {
+        body.push(
+          el(
+            'tr',
+            {},
+            cols.map((c, col) => {
+              const input = el('input', { class: 'tbl-cell', value: c.cells[line] ?? '', spellcheck: false, autocomplete: 'off', inputMode: 'decimal' });
+              input.dataset.line = line;
+              input.dataset.col = col;
+              input.setAttribute('aria-label', `${showName(c.name) || `Column ${col + 1}`}, line ${line + 1}`);
+              input.addEventListener('input', () => {
+                while (c.cells.length <= line) c.cells.push('');
+                c.cells[line] = input.value;
+                // typing in the blank last line adds the next blank line
+                if (line === lines - 1 && input.value.trim()) this._renderTable(row, { line, col, caretEnd: true });
+                this._tableChanged(row);
+              });
+              input.addEventListener('keydown', (ev) => keys(ev, line, col));
+              return el('td', {}, [input]);
+            })
+          )
+        );
+      }
+      e.table.replaceChildren(el('thead', {}, [head]), el('tbody', {}, body));
+      if (focus) {
+        const target = focus.line < 0 ? e.table.querySelector(`thead input[data-col="${focus.col}"]`) : e.table.querySelector(`tbody input[data-line="${focus.line}"][data-col="${focus.col}"]`);
+        if (target) {
+          target.focus();
+          if (focus.caretEnd) target.setSelectionRange(target.value.length, target.value.length);
+        }
+      }
+      this._markTableError(row);
+    }
+
+    // Outline the cell or column a table's error is about.
+    _markTableError(row) {
+      const e = this.els.get(row.id);
+      const res = this.results[this.rows.indexOf(row)];
+      if (!e || !e.table) return;
+      for (const i of e.table.querySelectorAll('.bad')) i.classList.remove('bad');
+      if (!res || res.kind !== 'error') return;
+      if (res.cell !== undefined) {
+        const c = e.table.querySelector(`tbody input[data-line="${res.cell}"][data-col="${res.column}"]`);
+        if (c) c.classList.add('bad');
+      } else if (res.column !== undefined) {
+        const h = e.table.querySelector(`thead input[data-col="${res.column}"]`);
+        if (h) h.classList.add('bad');
+      }
+    }
+
     // Re-evaluate everything and refresh results, icons and the graph.
     update({ skip } = {}) {
       this.results = InkMath.evaluate(this.rows, { angle: this.settings.angle });
@@ -405,6 +602,7 @@
         const res = this.results[i];
         const e = this.els.get(row.id);
         if (e && row !== skip) this._renderExtra(row, res, e);
+        if (e && row.table) this._markTableError(row);
         if (GRAPHABLE.has(res.kind) && !row.hidden) items.push({ ...res, color: this.shown(row.color), rowId: row.id });
       });
       this.graph.setItems(items);
@@ -587,7 +785,7 @@
     _buildHelp() {
       const panel = el('div', { class: 'graph-settings calc-help', hidden: true, role: 'dialog' }, [
         el('div', { class: 'gs-title' }, 'What can I type?'),
-        el('p', { class: 'gs-help' }, 'Click an example to add it as a row. Type a number after a letter for a subscript (x1 is x₁), ^ for powers, / for fractions.'),
+        el('p', { class: 'gs-help' }, 'Click an example to add it as a row. Type a number after a letter for a subscript (x1 is x₁), ^ for powers, / for fractions. For a table of values, use + Table under the rows.'),
       ]);
       panel.setAttribute('aria-label', 'Calculator examples');
       for (const [section, items] of InkMath.EXAMPLES) {

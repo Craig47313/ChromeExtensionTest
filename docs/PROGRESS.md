@@ -5,6 +5,20 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: calculator tables (Inkwell 1.25.0)
+
+- Desmos-style tables: `+ Table` under the rows adds columns x₁, y₁; type values (Enter moves down), they are plotted as points, and every column is a
+  list other rows can use (`mean(y_1)`, `slope(x_1, y_1)`). Add/remove/rename columns. Design and data shape: ARCHITECTURE "Tables", DECISIONS 2026-12-12.
+- Files: `lib/mathlib.js` (table expansion in `evaluate`, `tableText`, old `evaluate` is now `evaluateRows`), `calc.js` (table rows, `addTable`,
+  `_renderTable`, `_markTableError`, guards in `focusRow`/`_renumber`/MathQuill), `app.css`, `tests/mathlib.test.js`, new `tests/e2e/table.e2e.js`,
+  `tests/e2e/a11y.e2e.js` (calculator note now has a table with a bad cell), manifest 1.25.0, README.
+- Found by the a11y audit on the way: `.row-msg` (the error text under a calculator row) was #d9480f, 4.3:1 on white; now #c2410c (5.2:1). It was never
+  audited before because the audited calculator note had no error row.
+- Verified: unit tests 147 pass; `node tests/e2e/run.js table.e2e` 2/2; a11y passes; screenshots light/dark checked by eye.
+- Not verified: very long tables (hundreds of lines: every keystroke re-evaluates all rows; the list cap is 10000 items); paste of a block of numbers from a
+  spreadsheet into a cell (goes into one cell as text, no split); screen-reader use of the grid beyond axe's checks.
+- Left: regression (`y_1 ~ m x_1 + b`), paste-to-fill, column formulas (`y_1 = x_1^2` as a header), per-column colours.
+
 ## 2026-12-12: "1 000" is an error, "50% of 80" works, help panel fits a narrow graph (Inkwell 1.24.1)
 
 - `lib/mathlib.js` `tokenize`: a number right after a number throws (was implicit multiplication, so `1 000` gave 0); allowed after `^` for `sin^2 0.5`. `of` after `%` is `*`. New example `15% of 80` in the ? panel.

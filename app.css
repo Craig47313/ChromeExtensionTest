@@ -409,6 +409,28 @@ dialog input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 }
 .row-input::placeholder { font-size: 14px; font-family: system-ui, sans-serif; color: var(--muted); opacity: 0.7; }
 .row-extra:empty { display: none; }
+
+/* tables (Desmos-style columns) */
+.calc-foot { flex: none; display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); background: var(--surface); }
+.calc-add-table { display: inline-flex; align-items: center; gap: 5px; }
+.calc-table { border-collapse: collapse; align-self: flex-start; max-width: 100%; font: 15px/1.3 "Cambria Math", "STIX Two Math", "Times New Roman", serif; }
+.calc-table th, .calc-table td { border: 1px solid var(--border); padding: 0; position: relative; }
+.calc-table th { background: var(--surface-2); }
+.calc-table input {
+  width: 84px; height: 30px; padding: 0 8px; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; text-align: left;
+}
+.calc-table .tbl-name { font-style: italic; font-weight: 600; }
+.calc-table input:focus { box-shadow: inset 0 0 0 2px var(--accent); }
+.calc-table input.bad { box-shadow: inset 0 0 0 2px #e8743b; }
+.calc-table .tbl-drop {
+  position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px; display: none; place-items: center;
+  background: var(--surface); color: var(--muted); cursor: pointer;
+}
+.calc-table th:hover .tbl-drop, .calc-table th:focus-within .tbl-drop { display: grid; }
+.calc-table .tbl-add-cell { border: 0; background: none; padding-left: 4px; }
+.calc-table .tbl-add { width: 24px; height: 24px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.calc-table .tbl-add:hover { color: var(--accent); border-color: var(--accent); }
+.calc-row-table .row-main { overflow-x: auto; }
 .row-result {
   align-self: flex-end; display: inline-flex; align-items: baseline; gap: 8px; padding: 0; border: 0; background: none; cursor: pointer;
   font: 18px/1.3 "Cambria Math", "STIX Two Math", "Times New Roman", serif; color: var(--text);
@@ -422,7 +444,7 @@ dialog input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 .row-sliders { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 13px; color: var(--muted); }
 .row-sliders .chip { font: italic 600 15px "Cambria Math", "Times New Roman", serif; min-width: 34px; }
 .row-sliders .chip.primary { font: 600 12px system-ui, sans-serif; }
-.row-msg { font-size: 12px; color: #d9480f; }
+.row-msg { font-size: 12px; color: #c2410c; /* 5.2:1 on white; #d9480f was 4.3:1 */ }
 :root[data-theme="dark"] .row-msg { color: #ffa94d; }
 .row-del {
   flex: none; align-self: flex-start; width: 34px; height: 34px; margin: 6px 4px 0 0; padding: 0; border: 0; border-radius: 8px;

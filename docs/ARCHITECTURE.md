@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.24.1) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.25.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -106,6 +106,27 @@ holds an API key.
   an exponent (`sin^2 0.5`, `sin^-1 0.5`: exponent then argument). Before 1.24.1 `1 000` was silently 1·000 = 0.
 - `50% of 80`: the word `of` right after `%` tokenizes as `*`. Anywhere else `of` is just letters.
 - `nthroot(n, x)`: real odd root of a negative (`nthroot(3, -8)` = -2), else `x^(1/n)`. The editor's `\sqrt[n]{x}` maps to it (was `(x)^(1/n)`), and it typesets back as `\sqrt[n]{x}` / `<mroot>`.
+
+### Tables (`row.table`; `evaluate` / `tableText` in `mathlib.js`; `addTable`, `_renderTable` in `calc.js`)
+
+- Data: a calc row may carry `table: { cols: [{ name: 'x_1', cells: ['1', '2', ''] }, ...] }` next to `id/text/color/hidden`. `text` is then
+  `InkMath.tableText(table)` = `"table x_1, y_1"` (search, previews, and so the row is never mistaken for the empty trailing row). `CalcEditor.load` keeps a
+  `table` with a non-empty `cols` array; `toJSON` writes it back with blank lines at the end trimmed (`trimCells`). No storage key changed; older Inkwell
+  versions just see an error row with text "table x_1, y_1".
+- Evaluation: `InkMath.evaluate(rows)` checks for table rows; if any, each table is expanded into synthetic rows appended after the real ones:
+  `x_1 = [(1), (2), 0/0]` per column (a blank cell in the middle is `0/0` = NaN; blank lines after the last value anywhere in the table are dropped) and
+  `(x_1, y_k)` per other column. Then `evaluateRows` (the old `evaluate`) runs once and the synthetic results are folded back: the table's result is
+  `{ kind: 'points', table: true, columns: [{ name, values }], points }` (2+ columns), `{ kind: 'table', ... }` (1 column, not graphed), or
+  `{ kind: 'error', table: true, message, column?, cell?, missing? }`. A cell that doesn't parse on its own gives `"x_1, line 2: ..."` and `cell`.
+- Column names (`tableProblem`): `[a-zA-Z]+(_[a-zA-Z0-9]+)?`, not `x y t r theta`, not built-in, unique in the table. A name used by two tables is the usual
+  "defined more than once". UI shows `x_1` as `x₁` (`showName`), reads `x1`, `x₁`, `x_1` as `x_1` (`readName`).
+- UI: `+ Table` button (`.calc-add-table`, in `.calc-foot` under the rows) calls `addTable()`: columns `x_k`, `y_k` with the first k no table uses, inserted
+  above the empty last row, caret in the first cell. `_renderTable(row, focus)` rebuilds the `<table class="calc-table">` (header inputs `.tbl-name`, cells
+  `.tbl-cell` with `data-line`/`data-col`, one blank line at the bottom; typing into it rebuilds with one more). Enter/ArrowDown = next line, ArrowUp = up
+  (to the header from line 0), Tab = native. `+` adds a column `y_k`; the `×` in a header (hover/focus, 2+ columns) removes one. `_markTableError` puts
+  `.bad` on the cell or header the error names. Table rows have no MathQuill: `_mountMq`, `_unmountMq`, `_pushText` return early; `focusRow` focuses the first cell.
+- Tests: `tests/mathlib.test.js` "tables: ..."; `tests/e2e/table.e2e.js` (type, plot pixel check, error cell, add/remove column, rename, saved + reopened,
+  blank cells, one-column table); the a11y audit's calculator note includes a table with a bad cell.
 
 ### The ? help panel (`CalcEditor._buildHelp`, `toggleHelp` in `calc.js`; `InkMath.EXAMPLES`)
 
@@ -285,7 +306,7 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
 ## Testing
 
 - Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js` (math engine, contour, crop, drawing ops, shared drift, periodic
-  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 146 tests at last run.
+  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 147 tests at last run.
 - E2E: `node tests/e2e/run.js [filter ...]` (any number of name filters; the summary lists the files it ran. Until 2026-12-06 only the first
   filter was read, so a multi-filter run silently ran just one file). `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions

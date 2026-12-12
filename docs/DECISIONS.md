@@ -76,3 +76,15 @@ danger reds too. Rejected: only darkening the dark green (then the accent fails 
 - **Decision:** the degree sign is a constant `deg` whose value is 1 when the calculator's angle setting is degrees and π/180 in radians.
 - **Why:** `sin(30°)` should be 0.5 whichever mode the user is in. Desmos has no degree mode, so there `°` is always π/180; with a mode switch that would make `sin(30°)` in degree mode read 0.0091.
 - **Rejected:** always π/180 (wrong in degree mode); making `°` an error in degree mode (unfriendly).
+
+## 2026-12-12: calculator tables are expanded into ordinary rows before evaluation
+
+- **Chosen:** `InkMath.evaluate` turns each table into synthetic rows (`x_1 = [...]` per column, `(x_1, y_k)` per pair) and evaluates everything in one
+  pass, then folds the results back into the table's row. Cells are wrapped in `( )` so any expression works, blanks become `0/0` (NaN).
+- **Why:** lists, points, dependency order, "defined more than once", slider offers for unknown names and every list function already worked for rows;
+  a table is just several rows. No new AST node, no second evaluator to keep in step.
+- **Rejected:** a separate table evaluator (duplicated scoping rules); storing a table as plain text rows `x_1 = [1, 2, 3]` (editing a grid would mean
+  rewriting text, and blank cells/columns don't round-trip).
+- **Blank cells:** NaN in the middle (Desmos shows them as gaps), trailing blank lines dropped. `mean(y_1)` of a column with a gap is undefined; that is
+  the honest answer, not a silent skip.
+
