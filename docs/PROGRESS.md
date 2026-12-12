@@ -5,7 +5,20 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
-## 2026-12-12: points of interest in a Worker (Inkwell 1.42.0)
+## 2026-12-12: audio trace (Inkwell 1.43.0)
+
+- With the graph focused, **T** turns tones on or off: each keyboard trace step then plays a short tone whose pitch follows y across the
+  view (220 Hz at the bottom, 880 at the top) and whose stereo position follows x; above or below the view it is a buzzier tone at the
+  edge pitch. **H** plays the chosen graph (or t-curve) left to right in two seconds. Saved in the app settings (`graphTones`), with a
+  checkbox in the ⚙ panel. Next-round item 4.
+- Files: `lib/graph.js` (`TONE_LO`/`TONE_HI`, `toneFrequency`, `tones`, `_audioContext`, `_voice`, `_tone`, `_playItem`, T/H keys),
+  `calc.js` (`onTonesChange`, `setTones`, `.gs-tones` checkbox, help text), `app.js` (`graphTones` setting both ways), `app.html`
+  (`#graphKeys`), `tests/e2e/graphkeys.e2e.js` (+1, with a recording AudioContext), `tests/graph-poi.test.js` (+1 `toneFrequency`),
+  `manifest.json` 1.43.0, `README.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/PLAN.md`.
+- Verified: unit tests 171 pass; `AXE_PATH=… node tests/e2e/run.js a11y calc.e2e graphkeys`: all passed.
+- Not verified: how it sounds. The container has no audio; the test checks the scheduled frequencies, pans and gains through a stand-in
+  `AudioContext`, not real output. Volume (gain 0.16–0.18) and tone length were chosen, not listened to.
+
 
 - Finishes next-round item 1. The POI search (zeros, extrema, intersections) moved into `lib/poi.js` as the pure `InkPOI.compute` and runs
   in `lib/poi-worker.js`, which evaluates the rows itself. The page keeps the previous dots until the answer comes. With four heavy rows

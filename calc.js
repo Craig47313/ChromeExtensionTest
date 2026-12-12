@@ -83,11 +83,12 @@
   }
 
   class CalcEditor {
-    constructor({ rowsEl, canvas, graphEl, onChange, onTypesetChange, onNotice }) {
+    constructor({ rowsEl, canvas, graphEl, onChange, onTypesetChange, onNotice, onTonesChange }) {
       this.rowsEl = rowsEl;
       this.graphEl = graphEl;
       this.onChange = onChange || (() => {});
       this.onNotice = onNotice || (() => {});
+      this.onTonesChange = onTonesChange || (() => {});
       this.onTypesetChange = onTypesetChange || (() => {});
       this.rows = [];
       this.settings = { ...DEFAULT_SETTINGS };
@@ -106,6 +107,10 @@
         onPointDrag: (d) => this._dragPoint(d),
         onPointDragEnd: () => this.onChange(),
         searchPOIs: this._poiSearcher(),
+        onTonesChange: (on) => {
+          if (this.tonesBox) this.tonesBox.checked = on;
+          this.onTonesChange(on);
+        },
       });
 
       // Clicking the blank area under the list jumps to the empty last row.
@@ -242,6 +247,12 @@
         },
         true
       );
+    }
+
+    // The audio trace on or off (an app setting, graphTones; the T key on the graph toggles it too).
+    setTones(on) {
+      this.graph.tones = !!on;
+      if (this.tonesBox) this.tonesBox.checked = !!on;
     }
 
     // Typeset rows on or off (a setting). Rows keep their plain text either way.
@@ -1259,6 +1270,14 @@
       // Not a per-note setting: it is stored with the app's settings, so it has no data-key.
       this.typesetBox = el('input', { type: 'checkbox', onchange: (e) => this.onTypesetChange(e.target.checked) });
       this.typesetBox.checked = this.typeset;
+      this.tonesBox = el('input', {
+        type: 'checkbox',
+        onchange: (e) => {
+          this.graph.tones = e.target.checked;
+          this.onTonesChange(e.target.checked);
+        },
+      });
+      this.tonesBox.checked = !!this.graph.tones;
       this.panel = el('div', { class: 'graph-settings', hidden: true, role: 'dialog' }, [
         el('div', { class: 'gs-title' }, 'Calc settings'),
         el('div', { class: 'gs-sec' }, 'Math input'),
@@ -1266,6 +1285,7 @@
         el('div', { class: 'gs-sec' }, 'Graph'),
         seg('angle', [['rad', 'Radians'], ['deg', 'Degrees']]),
         el('div', { class: 'gs-grid' }, [check('grid', 'Grid'), check('axisNumbers', 'Axis numbers'), check('minor', 'Minor gridlines'), check('xAxis', 'X-axis'), el('span'), check('yAxis', 'Y-axis')]),
+        el('label', { class: 'gs-check gs-tones' }, [this.tonesBox, ' Tones while tracing with the keyboard (pitch follows y; T on the graph)']),
         el('div', { class: 'gs-sec' }, 'View'),
         el('div', { class: 'gs-range' }, [numInput('xmin'), el('span', { class: 'gs-var' }, '≤ x ≤'), numInput('xmax')]),
         el('div', { class: 'gs-range' }, [numInput('ymin'), el('span', { class: 'gs-var' }, '≤ y ≤'), numInput('ymax')]),
@@ -1319,7 +1339,7 @@
       }
       panel.append(
         el('div', { class: 'gs-sec' }, 'The graph from the keyboard'),
-        el('p', { class: 'gs-help' }, 'Tab to the graph. ↑ ↓ choose a curve, ← → trace along it, Page Up / Page Down jump between its points, + − zoom, 0 goes home, Shift + arrows move the view, Enter shows a point’s label, Esc stops. A screen reader reads each step.')
+        el('p', { class: 'gs-help' }, 'Tab to the graph. ↑ ↓ choose a curve, ← → trace along it, Page Up / Page Down jump between its points, + − zoom, 0 goes home, Shift + arrows move the view, Enter shows a point’s label, Esc stops. A screen reader reads each step. T plays a tone at each step (higher is further up); H plays the chosen curve from left to right.')
       );
       return panel;
     }

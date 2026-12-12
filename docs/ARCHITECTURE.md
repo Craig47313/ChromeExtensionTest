@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.42.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.43.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -387,9 +387,21 @@ holds an API key.
   `^d` → superscript digit, other `^` → " to the power ", `*` → " times ", `-` → `−`; tables "table x₁, y₁"; empty → "row N".
   `mathlib` polar results carry `polar: true` (trace says θ instead of t).
 - The ? panel ends with a "The graph from the keyboard" section (static text).
-- Tests: `tests/e2e/graphkeys.e2e.js` (3 tests: every key against exact spoken strings; empty graph; a typed MathQuill row's label has
+- Tests: `tests/e2e/graphkeys.e2e.js` (4 tests; the 4th replaces `window.AudioContext` with a recorder and checks pitches, pan, the H
+  sweep and the saved setting; every key against exact spoken strings; empty graph; a typed MathQuill row's label has
   no LaTeX; an equation walked through a crossing and round a circle, every POI once).
-- Not done: sonification (Desmos "audio trace" tones); a text list of all POIs.
+- **Audio trace** (1.43.0): `toneFrequency(y, ymin, ymax)` (module function, also `GraphView.toneFrequency`) = 220 · 4^t, t = (y − ymin) /
+  (ymax − ymin) clamped to [0, 1] (two octaves, 440 Hz mid-view; null for NaN or an empty range). `this.tones` (default false). Keys:
+  **T** toggles (`opts.onTonesChange(on)`; says "Tones on: the pitch follows y" / "Tones off", and plays the current spot);
+  **H** plays the chosen item: graph across the view, param over [lo, hi] (other kinds: a spoken hint). `_audioContext()` makes one
+  `AudioContext` lazily (null without Web Audio); `_voice(ac, at, until, type)` = oscillator → gain → `StereoPanner` (if available) →
+  destination. `_tone(at)` after every trace move and ↑/↓ choice: 0.14 s, gain ramps 0 → 0.18 → 0, sine in view, triangle when y is
+  above/below the view (clamped pitch); pan = x across the view mapped to −1…1. `_playItem(item)`: 2 s, 97 points, frequency and pan
+  `linearRamp`s, gain 0.16 where y is in view else 0 (gaps silent).
+- The setting is the app-wide `settings.graphTones` (Store `settings`, default absent = off): `CalcEditor` option `onTonesChange` →
+  app.js `Store.setSettings({ graphTones })`; `CalcEditor.setTones(on)` (from `ensureCalc` and the storage `onChanged` listener) sets
+  `graph.tones` and the ⚙ panel checkbox `.gs-tones input` (not per note, no `data-key`, like the typeset box).
+- Not done: a text list of all POIs.
 
 ### The ? help panel (`CalcEditor._buildHelp`, `toggleHelp` in `calc.js`; `InkMath.EXAMPLES`)
 

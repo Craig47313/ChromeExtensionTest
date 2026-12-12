@@ -208,3 +208,14 @@ test('GraphView with a worker: shows its answer, drops answers for rows that cha
   assert.equal(g.opts.searchPOIs, null, 'a failed worker is not asked again');
   assert.ok(g._visiblePOIs().some((p) => p.kind === 'zero' && Math.abs(p.x - 1) < 1e-6), 'the page searches instead');
 });
+
+test('audio trace: the pitch follows y over two octaves on an exponential scale (1.43.0)', () => {
+  const f = globalThis.GraphView.toneFrequency;
+  assert.equal(f(-10, -10, 10), 220);
+  assert.equal(f(10, -10, 10), 880);
+  assert.equal(f(0, -10, 10), 440, 'the middle is one octave up');
+  assert.equal(f(50, -10, 10), 880, 'above the view: the top pitch');
+  assert.equal(f(-50, -10, 10), 220);
+  assert.equal(f(NaN, -10, 10), null);
+  assert.equal(f(1, 5, 5), null, 'no range');
+});

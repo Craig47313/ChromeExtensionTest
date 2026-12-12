@@ -123,4 +123,68 @@ module.exports = {
     assert.deepEqual(errors, []);
     await ctx.close();
   },
+
+  async 'tones: T turns them on (and is saved), each step plays a pitch that follows y, H plays the curve left to right'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, [{ text: 'y = x' }]);
+    // a stand-in for Web Audio that records what would be played
+    await page.evaluate(() => {
+      window.__notes = [];
+      const param = (name) => ({
+        value: 0,
+        setValueAtTime: (v) => window.__notes.push([name, 'set', v]),
+        linearRampToValueAtTime: (v) => window.__notes.push([name, 'ramp', v]),
+      });
+      window.AudioContext = class {
+        constructor() {
+          this.currentTime = 0;
+          this.state = 'running';
+          this.destination = {};
+        }
+        createOscillator() {
+          const o = { type: '', frequency: param('f'), connect() {}, start: () => window.__notes.push(['start', o.type]), stop() {} };
+          return o;
+        }
+        createGain() {
+          return { gain: param('gain'), connect() {} };
+        }
+        createStereoPanner() {
+          return { pan: param('pan'), connect() {} };
+        }
+      };
+    });
+    const notes = () => page.evaluate(() => window.__notes.splice(0));
+    const pitch = (list) => list.filter(([n, how]) => n === 'f' && how === 'set').map(([, , v]) => v);
+    await page.focus('#graphCanvas');
+    await page.waitForTimeout(80);
+    assert.match(await press(page, 'ArrowDown'), /^y = x, graph, 1 of 1\. x 0, y 0$/);
+    assert.deepEqual(await notes(), [], 'silent while tones are off (the default)');
+
+    assert.equal(await press(page, 't'), 'Tones on: the pitch follows y');
+    assert.deepEqual(pitch(await notes()), [440], 'y in the middle of the view: 440 Hz (two octaves from 220 at the bottom to 880 at the top)');
+    assert.equal(await page.evaluate(async () => (await Store.getSettings()).graphTones), true, 'saved in the app settings');
+    assert.equal(await page.$eval('.gs-tones input', (b) => b.checked), true, 'and shown in the ⚙ panel');
+
+    await press(page, 'ArrowRight');
+    const up = await notes();
+    assert.ok(pitch(up)[0] > 440, 'higher up, higher pitch');
+    assert.ok(up.some(([n, , v]) => n === 'pan' && v > 0), 'right of centre: panned right');
+    await press(page, 'ArrowLeft');
+    await press(page, 'ArrowLeft');
+    assert.ok(pitch(await notes())[1] < 440, 'below the middle: lower');
+
+    assert.equal(await press(page, 'h'), 'Playing y = x, left to right');
+    const sweep = await notes();
+    const ramp = sweep.filter(([n, how]) => n === 'f' && how === 'ramp').map(([, , v]) => v);
+    assert.ok(ramp.length >= 90, 'a sweep of the whole view');
+    assert.ok(ramp[0] < ramp[ramp.length - 1], 'y = x rises, so the pitch does');
+
+    assert.equal(await press(page, 'T'), 'Tones off');
+    await press(page, 'ArrowRight');
+    assert.deepEqual(await notes(), []);
+    assert.equal(await page.evaluate(async () => (await Store.getSettings()).graphTones), false);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
 };
+

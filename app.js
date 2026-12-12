@@ -2053,12 +2053,16 @@
       graphEl: $('#calcGraph'),
       onChange: scheduleSave,
       onNotice: (text) => toast(text),
+      onTonesChange: async (on) => {
+        state.settings = await Store.setSettings({ graphTones: on });
+      },
       onTypesetChange: async (on) => {
         state.settings = await Store.setSettings({ typesetMath: on });
         calc.setTypeset(state.settings.typesetMath !== false);
       },
     });
     calc.setTypeset(state.settings.typesetMath !== false);
+    calc.setTones(state.settings.graphTones === true);
     applyTheme();
     return calc;
   }
@@ -2572,7 +2576,10 @@
       } else if (key === 'settings' && newValue) {
         state.settings = newValue;
         applyTheme();
-        if (calc) calc.setTypeset(state.settings.typesetMath !== false);
+        if (calc) {
+          calc.setTypeset(state.settings.typesetMath !== false);
+          calc.setTones(state.settings.graphTones === true);
+        }
       }
     }
     if (listChanged) renderList();

@@ -2,7 +2,16 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
-## Points of interest in a Worker that evaluates the rows itself (1.42.0)
+## Audio trace: Web Audio tones, off by default, one app-wide setting (1.43.0)
+
+- **Decision:** T on the focused graph toggles a short tone per trace step (220–880 Hz, exponential in y across the view, panned by x);
+  H plays the chosen graph or t-curve as a 2 s sweep. Saved as `settings.graphTones`, also a checkbox in the ⚙ panel.
+- **Why:** blind and low-vision students use the shape of a graph by ear (Desmos and SAS Graphics Accelerator do this); the speech already
+  gives numbers. Pitch relative to the view, not absolute y, so any zoom uses the whole range. Off by default: sound in a classroom
+  without asking is unwelcome.
+- **Rejected:** a per-note setting (it is about the person, not the note); speech-only (no sense of shape); continuous tone while holding
+  an arrow (repeat rate makes it a buzz; the H sweep covers "hear the whole curve").
+
 
 - **Decision:** move only the POI search into a Worker (`lib/poi-worker.js`); the worker gets the rows as data and evaluates them with
   its own copy of `InkMath`, then runs the same pure `InkPOI.compute` the page uses. Drawing stays on the page (with the 1.41.0 cache).

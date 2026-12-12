@@ -7,7 +7,7 @@ Last updated: 2026-12-12.
 
 ## Now
 
-1. Nothing in progress. Next: item 4 (audio trace) or the items that need a person.
+1. Nothing in progress. Left: weighted fits (needs a notation) and the items that need a person.
 
 ## Next round (from the session report of 2026-12-12; rough priority)
 
@@ -15,7 +15,7 @@ Last updated: 2026-12-12.
    sampled on the page while panning (13 ms median with heavy rows; the drag grid is 2× coarser); not worth a worker today.
 2. ~~Trace along an equation's curve from the keyboard~~ done in 1.40.0.
 3. ~~Drop a .csv file onto a table~~ done in 1.39.0 (also a note-menu item).
-4. Audio trace: tones whose pitch follows y while tracing with the keyboard. Off by default.
+4. ~~Audio trace~~ done in 1.43.0 (T toggles tones, H plays a curve).
 5. Weighted fits: waiting on a notation (see DECISIONS, "2026-12-12: fits over part of the data; no weights yet").
 6. Hear the graph with a real screen reader (NVDA / VoiceOver). **Needs a person.**
 7. Timecheck 0.8.4: check Chrome's prompt for the two new host permissions on a real profile updated from 0.8.3 (**needs a person**).
@@ -26,6 +26,7 @@ graph from the keyboard (1.35), small parser gaps (1.35, 1.36, 1.38), fit over p
 
 ## Done this session (2026-12-12), newest first
 
+- 1.43.0: audio trace: T turns on a tone per keyboard step (pitch follows y, pan follows x), H plays the chosen curve.
 - 1.42.0: the points-of-interest search runs in a Worker: no freeze after a pan or zoom (worst redraw 296 ms → 25 ms).
 - 1.41.0: graph redraws (hover, keyboard trace, selection) reuse the sampled curves: 24 ms → 1.4 ms with heavy rows.
 - 1.40.0: ← → follow an equation's curve (round a circle, straight through crossings), stopping at its points of interest.
