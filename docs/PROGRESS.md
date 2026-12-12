@@ -9,7 +9,8 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 - `30°`, `sin(30°)` and `60 deg` errored ("Unexpected °"). Now `°` -> `deg`, a constant that is 1 in degree mode and π/180 in radian mode (so `sin(30°)` = 0.5 either way). Chosen over "always π/180" because in degree mode that gives a tiny angle (see DECISIONS).
 - Files: `lib/mathlib.js` (normalize, CONSTANTS, compile `var`, `varML`, `latexVar`), tests, README, manifest 1.20.0. Verified: unit tests 135 pass.
-- Not verified: typing `°` in MathQuill itself (it is a plain character there; the LaTeX round trip is unit-tested); the full e2e suite after this change.
+- Full e2e at this commit (24e4d62): `node tests/e2e/run.js` all 12 files passed.
+- Not verified: typing `°` in MathQuill itself (it is a plain character there; the LaTeX round trip is unit-tested).
 
 ---
 
