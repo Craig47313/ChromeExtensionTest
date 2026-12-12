@@ -3,7 +3,7 @@
   'use strict';
 
   const COLORS = ['#c74440', '#2d70b3', '#388c46', '#6042a6', '#fa7e19', '#1e1e2e'];
-  const GRAPHABLE = new Set(['graph', 'vline', 'point', 'implicit', 'param']);
+  const GRAPHABLE = new Set(['graph', 'vline', 'point', 'points', 'implicit', 'param']);
   const INK = '#1e1e2e'; // the black curve color, flipped to light ink in dark mode
   const DEFAULT_SETTINGS = { angle: 'rad', ...GraphView.DEFAULT_OPTIONS };
   const newId = () => Math.random().toString(36).slice(2, 10);
@@ -328,7 +328,7 @@
         supSubsRequireOperand: true,
         charsThatBreakOutOfSupSub: '+-=<>', // x^2+1: the + leaves the exponent
         autoCommands: 'pi tau phi theta sqrt int infty sum prod', // typing int gives ∫ with boxes for its limits
-        autoOperatorNames: 'sin cos tan sec csc cot asin acos atan arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod gcd lcm nCr nPr gamma mean median stdev stdevp variance mass protons neutrons abundance halflife molar density radius',
+        autoOperatorNames: 'sin cos tan sec csc cot asin acos atan arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join mass protons neutrons abundance halflife molar density radius',
         handlers: {
           edit: () => {
             // Only what is typed in the focused row counts: loading and re-laying-out the editor must not rewrite stored text.
@@ -408,6 +408,10 @@
         if (GRAPHABLE.has(res.kind) && !row.hidden) items.push({ ...res, color: this.shown(row.color), rowId: row.id });
       });
       this.graph.setItems(items);
+      // a scatter plot that starts entirely off screen (data like (L, M) with big numbers): bring it into view once
+      const key = items.filter((i) => i.kind === 'points').map((i) => `${i.rowId}:${i.points.length}:${i.points[0]}`).join('|');
+      if (key && key !== this._pointsKey) this.graph.revealPoints(items.filter((i) => i.kind === 'points'));
+      this._pointsKey = key;
     }
 
     _renderExtra(row, res, { el: node, icon, extra, input }) {
@@ -425,7 +429,7 @@
         if (row.hidden) icon.classList.add('off');
         icon.title = row.hidden ? 'Show on graph' : 'Hide from graph (right-click: change color)';
         icon.innerHTML =
-          res.kind === 'point'
+          res.kind === 'point' || res.kind === 'points'
             ? '<svg width="14" height="14" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#fff"/></svg>'
             : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M3 16c3 0 3.5-8 6-8s3.5 8 6 8 3.5-8 6-8"/></svg>';
       } else {
@@ -439,7 +443,7 @@
         const val = el('span', { class: 'val' }, InkMath.format(res.value));
         const out = el('button', { class: 'row-result', title: 'Copy result', html: '<span class="eq">=</span>' }, val);
         out.addEventListener('click', () => {
-          navigator.clipboard.writeText(String(res.value)).catch(() => {});
+          navigator.clipboard.writeText(Array.isArray(res.value) ? res.value.join(', ') : String(res.value)).catch(() => {});
           out.classList.add('copied');
           setTimeout(() => out.classList.remove('copied'), 900);
         });

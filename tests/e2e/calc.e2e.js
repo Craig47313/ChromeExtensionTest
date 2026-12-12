@@ -456,6 +456,61 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'lists typed in the editor: brackets, ranges, indexing and a scatter plot'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['']);
+    await page.click(`${row(1)} .row-mq`, { position: { x: 4, y: 12 } });
+    const line = async (t) => {
+      await page.keyboard.type(t);
+      await page.keyboard.press('Enter');
+    };
+    await line('L=[1...5]');
+    await line('L[2]+total(L)');
+    await line('(L,L^2)');
+    await page.waitForTimeout(500);
+    assert.equal(await text(page, 1), 'L=[1...5]');
+    assert.equal(await text(page, 2), 'L[2]+total(L)');
+    assert.equal(await text(page, 3), '(L,L^2)');
+    const out = await extra(page);
+    assert.match(out[0], /\[1, 2, 3, 4, 5\]/);
+    assert.match(out[1], /17/);
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
+    // the dots are drawn at (1, 1), (2, 4) and (3, 9) in the row's colour (the default view is 40 px per unit)
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const bg = await pixel(-7.1, -4.3);
+    const want = await page.$eval(`${row(3)} .row-icon`, (e) => (getComputedStyle(e).color.match(/\d+/g) || []).slice(0, 3).map(Number));
+    const near3 = (a, b, tol) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) <= tol;
+    for (const [x, y] of [[1, 1], [2, 4], [3, 9]]) assert.ok(near3(await pixel(x, y), want, 90), `a dot at (${x}, ${y})`);
+    assert.equal(near3(await pixel(2, 2), want, 90), false, 'and none between them');
+    assert.ok(!near3(bg, want, 90));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
+  async 'a scatter plot that starts off screen is brought into view'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['L = [1000...1004]', '(L, 2L)']);
+    await page.waitForTimeout(500);
+    const want = await page.$eval(`${row(2)} .row-icon`, (e) => (getComputedStyle(e).color.match(/\d+/g) || []).slice(0, 3).map(Number));
+    const count = () =>
+      page.evaluate((want) => {
+        const c = document.querySelector('#graphCanvas');
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - want[0]) + Math.abs(d[i + 1] - want[1]) + Math.abs(d[i + 2] - want[2]) < 40) n++;
+        return n;
+      }, want);
+    assert.ok((await count()) > 60, 'five dots are on the canvas without the user having to pan there');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'Calc settings has the typeset switch and it sticks'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['x^2/4']);

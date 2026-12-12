@@ -5,6 +5,21 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: lists in the calculator (Inkwell 1.16.0)
+
+- **What:** list values (`[1, 2, 3]`, `[1...10]`, `[2, 4...20]`, `L[2]`, `L[1...3]`), whole-list arithmetic and functions, `total product length sort reverse join`, `mean/median/min/max/stdev…` of a list,
+  `sum(L)`, scatter plots `(L, M)`. Details and the exact mechanics are in `docs/ARCHITECTURE.md` "Lists and statistics" (replaces the short "Statistics builtins" note, which said lists didn't exist).
+- **Files:** `lib/mathlib.js` (tokenizer, `bracketBody`/`postfix`, `compile` ops with `BIN_OPS`/`zip`/`zipN`, `scalar` probe, `points` result, `toML`/`toLatexNode`/`fromLatex`, `format`),
+  `lib/graph.js` (`_drawPoints`, `revealPoints`, hit test), `calc.js` (`GRAPHABLE`, icon, copy, `autoOperatorNames`, reveal call), tests, README, manifest 1.16.0.
+- **Behaviour change to know about:** `\left[ \right]` from the editor used to be read as parentheses; now it is a list bracket. `sum(x)` with one argument used to say "needs (expression, variable, from, to)", now it is a list total
+  (`sum(5)` says "total needs a list").
+- **Verified:** `node --test tests/*.test.js timecheck/tests/planner.test.js` all pass (4 new mathlib tests; the calculator fuzz now includes `[ ] ... L= total sort length mean join`, also run at 6 other seeds x 6000 rounds, 0 failures);
+  `node tests/e2e/run.js calc` passes including two new scenarios (typing `L=[1...5]`, `L[2]+total(L)`, `(L,L^2)` in MathQuill and reading the three dots off the canvas; an off-screen scatter plot is brought into view).
+- **Not verified:** CI for this commit; looks of the dots in dark mode beyond the row colour (same colour logic as other curves); very long lists (10,000 items) in the UI.
+- **Left:** filtering `L[L > 2]`, comprehensions, lists in restrictions, histograms / tables / regression.
+
+---
+
 ## 2026-12-12: calculator statistics words (Inkwell 1.15.0)
 
 - **What:** `mean`, `median`, `stdev` (sample), `stdevp` (population), `variance` as variadic builtins in `lib/mathlib.js`; added to `calc.js` `autoOperatorNames`; README line; manifest 1.15.0.

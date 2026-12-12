@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.15.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.16.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -81,11 +81,27 @@ holds an API key.
   editor shows a brace pair; you must leave an exponent first (right arrow), or the braces go into the exponent (same as Desmos).
 - Not done: open/closed end markers, restrictions on vertical lines (`x=3{y>0}`), points, or sliders, piecewise `{x<0: ..., x>=0: ...}`, and a restriction inside a derivative.
 
-### Statistics builtins (`mean median stdev stdevp variance`)
+### Lists and statistics (`[1, 2, 3]`, `[1...10]`, `L[2]`, `mean(L)`, `(L, M)`)
 
-Variadic entries in `BUILTINS` (`lib/mathlib.js`), so they need no parser support: `mean(2,4,9)`, `median(...)`, `stdev` (sample, n-1; needs at least 2 numbers), `stdevp` (population, n),
-`variance` (sample; at least 2). They are also in `calc.js` `autoOperatorNames` so the editor types them as upright words. Helpers `mean(v)` / `squares(v)` sit above `gcd`. There are no list values
-(`[1,2,3]`, `L[2]`): the arguments are always separate numbers; real lists would need array-aware `compile` ops and a list result kind.
+- **Values:** a compiled row function returns a number **or a JS array of numbers** (`isList`). Lists never nest (`needNumbers` throws "can't hold a list").
+- **Syntax** (`lib/mathlib.js`): the tokenizer has `[ ] ...` (the number regex stops before `..`, `…` is normalised to `...`); `bracketBody(literal)` in `parseTokens` builds `{t:'list', items}`,
+  `{t:'range', a: first, b: last, c: second|null}` (`[2, 4...12]` steps by the gap between the first two, `[5...1]` counts down) or, for indexing, one expression. `postfix` turns `[`
+  after a `var|call|list|range|index` node into `{t:'index', a: list, b: expr-or-range}`; after anything else (`2[1,2]`) `[` starts a primary and the product is implicit. `startsPrimary` accepts `[`.
+  `splitRelation` / `splitRestriction` count `[` `]` like brackets. Indexing is 1-based; out of range gives NaN ("undefined").
+- **Arithmetic:** `compile` for `bin` uses `BIN_OPS` and `zip`: if either side is a list it works item by item (same length, else "Lists must be the same length"; a number is repeated). `neg`, `fact`
+  and ordinary builtins (`sqrt(L)`, `round(L, 1)`) go through `zipN`. Numbers keep the one-`isList`-check fast path (graph sampling is per pixel).
+- **Builtins:** `STATS` (`min max mean median stdev stdevp variance`) treat list arguments as the numbers (`mean(L)`, `max(L, 5)`); `stdev`/`variance` need at least 2 values (`needTwo`). Whole-list
+  functions are `BUILTINS` entries with a 4th element `{ raw: true }` so they get the arrays untouched: `total product length sort reverse join`. `sum(L)` / `prod(L)` with ONE argument parse to
+  `total` / `product` calls (the 4-argument forms stay the Σ/Π node). All are in `calc.js` `autoOperatorNames`.
+- **Results:** `L = [..]` is a `def` row showing the list; a bare list expression is `kind:'value'` with an array (`format()` prints `[1, 2.5, −3]`, at most 12 items then `… (n items)`; copy gives `1, 2, 3`).
+  `(L, M)` (a tuple of lists, or a number and a list) is `kind:'points'` with `points: [[x, y], …]`; lengths must match. `lib/graph.js` `_drawPoints` draws plain 4 px dots (5.5 px when selected, off-screen skipped,
+  no tags), `_curveAt` selects the nearest dot, `calc.js` `GRAPHABLE` includes `points`. `Graph.revealPoints(items)` is called from `calc.js update()` when the set of scatter plots changes
+  and none of their dots is on screen: it zooms to fit them (+15% margin); otherwise the user's view is left alone.
+- **A list is not a curve:** `scalar(body, scope)` in `evaluate` probes graph / function / implicit rows once (x = 0.5) and throws "A list can't be drawn as a curve…" if they give a list.
+- **Editor:** `toLatexNode` writes `\left[1,2,3\right]`, `\left[1...5\right]`, `L\left[2\right]`; `fromLatex` now keeps `\left[ \right]` as `[ ]` (they used to become parentheses) and reads `\ldots`/`\dots`/`\cdots` as `...`.
+  The `toML` forms are `[ … ]` with `…` for ranges. MathQuill auto-closes `[`.
+- **Not done:** filtering (`L[L > 2]`), list comprehension (`[n^2 for n = ...]`), `random`, `sort` by another list, lists in restrictions, tables, regression, histograms.
+  (User functions already work on lists: `f(x) = x^2 + 1` then `f(L)` is `[2, 5, 10]`, because the body's operators broadcast.)
 
 ### Sums and products (`sum`, `prod`; AST node `{ t: 'sum', op: '+'|'*', body, v, lo, hi }`)
 

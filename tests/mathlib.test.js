@@ -464,7 +464,8 @@ test('sum and prod limits and mistakes', () => {
   assert.match(one('sum(n, n, 1, 1e6)').message, /too many terms/);
   near(one('sum(sum(sum(1, k, 1, 100), j, 1, 100), i, 1, 100)').value, 1e6);
   assert.match(one('sum(sum(1, j, 1, 5e4), i, 1, 5e4)').message, /too many steps/, 'nested sums share one budget');
-  assert.match(one('sum(n)').message, /needs \(expression, variable, from, to\)/);
+  assert.match(one('sum(5)').message, /needs a list/); // sum(L) with one argument adds up a list
+  assert.equal(one('sum([1, 2, 3])').value, 6);
   assert.match(one('sum(n, 2, 1, 3)').message, /needs \(expression, variable, from, to\)/);
   assert.match(one('sum').message, /needs \(expression, variable, from, to\)/);
   assert.match(one('d/dx prod(x, k, 1, 3)').message, /product/);
@@ -501,8 +502,81 @@ test('statistics of the numbers given', () => {
   near(one('stdev(2, 4, 4, 4, 5, 5, 7, 9)').value, 2.138089935299395, 1e-12); // sample (n-1)
   assert.equal(one('stdevp(2, 4, 4, 4, 5, 5, 7, 9)').value, 2); // population (n)
   near(one('variance(1, 2, 3, 4)').value, 5 / 3, 1e-12);
-  assert.match(one('stdev(3)').message, /takes 2/); // one number has no sample spread
+  assert.match(one('stdev(3)').message, /at least 2/); // one number has no sample spread
   // inside a graph: the mean of x and 2 is a line
   near(one('mean(x, 2)').fn(4), 3);
   for (const text of ['mean(1,2,3)', 'stdev(1,2,3)+1']) assert.equal(M.fromLatex(M.toLatex(text)), text);
+});
+
+test('lists: literals, ranges, indexing, elementwise maths', () => {
+  const v = (text, rows = []) => {
+    const r = M.evaluate([...rows, text].map((t) => ({ text: t })));
+    return r[r.length - 1];
+  };
+  assert.deepEqual(v('f(L)', ['L = [1, 2, 3]', 'f(x) = x^2 + 1']).value, [2, 5, 10], 'a user function works on a whole list');
+  assert.deepEqual(v('[1, 2, 3]').value, [1, 2, 3]);
+  assert.deepEqual(v('[1...5]').value, [1, 2, 3, 4, 5]);
+  assert.deepEqual(v('[2, 4...12]').value, [2, 4, 6, 8, 10, 12], 'the step is the gap between the first two');
+  assert.deepEqual(v('[5...1]').value, [5, 4, 3, 2, 1]);
+  assert.deepEqual(v('[0, 0.25...1]').value, [0, 0.25, 0.5, 0.75, 1]);
+  assert.deepEqual(v('[]').value, []);
+  const L = ['L = [3, 1, 2]'];
+  assert.equal(v('L', L).kind, 'value');
+  assert.equal(M.evaluate([{ text: 'L = [3, 1, 2]' }])[0].kind, 'def');
+  assert.deepEqual(v('L * 2 + 1', L).value, [7, 3, 5]);
+  assert.deepEqual(v('L + [10, 20, 30]', L).value, [13, 21, 32]);
+  assert.deepEqual(v('L^2', L).value, [9, 1, 4]);
+  assert.deepEqual(v('-L', L).value, [-3, -1, -2]);
+  assert.deepEqual(v('sqrt([1, 4, 9])').value, [1, 2, 3]);
+  assert.deepEqual(v('2[1, 2]').value, [2, 4], 'a number before a bracket is a product');
+  assert.equal(v('L[2]', L).value, 1, 'items are numbered from 1');
+  assert.deepEqual(v('L[1...2]', L).value, [3, 1]);
+  assert.deepEqual(v('L[[3, 1]]', L).value, [2, 3]);
+  assert.ok(Number.isNaN(v('L[9]', L).value));
+  assert.match(v('[1, 2] + [1, 2, 3]').message, /same length/);
+  assert.match(v('[1, [2]]').message, /can’t hold a list/);
+  assert.match(v('[1...1e9]').message, /too long/);
+});
+
+test('list statistics and helpers', () => {
+  const L = ['L = [3, 1, 2, 10]'];
+  const val = (t) => M.evaluate([...L, t].map((text) => ({ text })))[1].value;
+  assert.equal(val('total(L)'), 16);
+  assert.equal(val('sum(L)'), 16);
+  assert.equal(val('product(L)'), 60);
+  assert.equal(val('length(L)'), 4);
+  assert.equal(val('mean(L)'), 4);
+  assert.equal(val('median(L)'), 2.5);
+  assert.equal(val('max(L)'), 10);
+  assert.equal(val('min(L, 0)'), 0);
+  assert.deepEqual(val('sort(L)'), [1, 2, 3, 10]);
+  assert.deepEqual(val('reverse(L)'), [10, 2, 1, 3]);
+  assert.deepEqual(val('join(L, [7], 8)'), [3, 1, 2, 10, 7, 8]);
+  near(val('stdev(L)'), Math.sqrt(50 / 3), 1e-12);
+  assert.match(M.evaluate([{ text: 'length(5)' }])[0].message, /needs a list/);
+});
+
+test('lists as points, and lists are not curves', () => {
+  const r = M.evaluate(['L = [1, 2, 3]', '(L, L^2)', '(0, L)', 'y = L x', '(L, [1, 2])'].map((text) => ({ text })));
+  assert.equal(r[1].kind, 'points');
+  assert.deepEqual(r[1].points, [[1, 1], [2, 4], [3, 9]]);
+  assert.deepEqual(r[2].points, [[0, 1], [0, 2], [0, 3]], 'a single number goes with every item');
+  assert.match(r[3].message, /can’t be drawn as a curve/);
+  assert.match(r[4].message, /same length/);
+});
+
+test('lists round-trip through the editor LaTeX', () => {
+  for (const text of ['[1, 2, 3]', '[1...5]', '[2, 4...20]', 'L[2]', 'L[1...3]', 'total([1, 2]) + 1']) {
+    const latex = M.toLatex(text);
+    const back = M.fromLatex(latex);
+    const rows = [{ text: 'L = [5, 6, 7, 8]' }];
+    const a = M.evaluate([...rows, { text }])[1];
+    const b = M.evaluate([...rows, { text: back }])[1];
+    assert.equal(b.kind, a.kind, `${text} → ${latex} → ${back}`);
+    assert.deepEqual(b.value, a.value, `${text} → ${latex} → ${back}`);
+  }
+  assert.equal(M.toLatex('[1, 2, 3]'), '\\left[1,2,3\\right]');
+  assert.equal(M.toLatex('[1...5]'), '\\left[1...5\\right]');
+  assert.equal(M.format([1, 2.5, -3]), '[1, 2.5, −3]');
+  assert.match(M.format(Array.from({ length: 20 }, (_, k) => k)), /… \(20 items\)\]$/);
 });
