@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.11.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.15.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |

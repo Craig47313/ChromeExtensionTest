@@ -436,6 +436,26 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'statistics words (mean, median, stdev) typed in the editor evaluate'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['']);
+    await page.click(`${row(1)} .row-mq`, { position: { x: 4, y: 12 } });
+    await page.keyboard.type('mean(2,4,9)');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('median(5,1,3)');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('stdevp(2,4,4,4,5,5,7,9)');
+    await page.waitForTimeout(400);
+    assert.equal(await text(page, 1), 'mean(2,4,9)');
+    const out = await extra(page);
+    assert.match(out[0], /= ?5\b/);
+    assert.match(out[1], /= ?3\b/);
+    assert.match(out[2], /= ?2\b/);
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'Calc settings has the typeset switch and it sticks'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['x^2/4']);

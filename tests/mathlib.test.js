@@ -493,3 +493,16 @@ test('sums and products round-trip through the editor LaTeX', () => {
   near(one(M.fromLatex('\\sum_{n=0}^{40}\\frac{1}{2^{n}}')).value, 2, 1e-9);
   assert.equal(M.toLatex('sum(n^2, n, 1, 10)'), '\\sum_{n=1}^{10}n^{2}');
 });
+
+test('statistics of the numbers given', () => {
+  assert.equal(one('mean(2, 4, 9)').value, 5);
+  assert.equal(one('median(5, 1, 3)').value, 3);
+  assert.equal(one('median(4, 1, 3, 2)').value, 2.5);
+  near(one('stdev(2, 4, 4, 4, 5, 5, 7, 9)').value, 2.138089935299395, 1e-12); // sample (n-1)
+  assert.equal(one('stdevp(2, 4, 4, 4, 5, 5, 7, 9)').value, 2); // population (n)
+  near(one('variance(1, 2, 3, 4)').value, 5 / 3, 1e-12);
+  assert.match(one('stdev(3)').message, /takes 2/); // one number has no sample spread
+  // inside a graph: the mean of x and 2 is a line
+  near(one('mean(x, 2)').fn(4), 3);
+  for (const text of ['mean(1,2,3)', 'stdev(1,2,3)+1']) assert.equal(M.fromLatex(M.toLatex(text)), text);
+});
