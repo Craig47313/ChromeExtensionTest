@@ -5,6 +5,16 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: fitted values show ± their standard error (Inkwell 1.30.0)
+
+- The fit card shows `m = 3.31429 ± 0.6`: one standard error from s²(JᵀJ)⁻¹ at the solution (Jacobian by central differences). Hidden for exact
+  fits and when points = unknowns. `regression.params[].se` holds the value.
+- Files: `lib/mathlib.js` (`regress`, result), `calc.js` (`_fitEl`), `app.css` (`.fit-se`), `manifest.json` (1.30.0), `tests/mathlib.test.js`
+  (se of the hand-checked line), `tests/e2e/fit.e2e.js` (`m = 1.99 ± 0.06`, `b = 0.05 ± 0.2`), README, ARCHITECTURE, DECISIONS, PLAN.
+- Verified: unit 155 pass; `node tests/e2e/run.js fit` 3/3; se(m) = 0.059722, se(b) = 0.198074 match the textbook formulas; screenshot of the
+  fit card checked by eye.
+- Not verified against another tool (no network to compare with e.g. a stats package); the formulas are the standard asymptotic ones.
+
 ## 2026-12-12: histograms, box plots, quartile, quantile (Inkwell 1.29.0)
 
 - `histogram(L, w)` and `boxplot(L, y, h)` as rows of their own draw on the graph (bars aligned to multiples of w; box Q1–Q3, median, whiskers to

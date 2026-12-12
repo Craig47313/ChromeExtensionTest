@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.29.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.30.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -190,14 +190,19 @@ holds an API key.
   every name the row reads, transitively through user functions (their AST and restriction). Typing in another row doesn't refit; a 4-unknown sine
   fit to 200 points takes ~60–80 ms the first time (measured in node), ~3 ms from the memo. `zipN` got 1- and 2-argument fast paths for this
   (it was the hot spot: `Array.from` + spread per element).
-- **Result**: `regression = { params: [{ name, value }], r2, points, linear }`. r² = 1 − SSres/SStot over the points used, only when the left side
+- **Standard errors** (1.30.0): after the fit, `se[j] = √(s² · (JᵀJ)⁻¹ⱼⱼ)` with s² = SSres / (points − unknowns) and J the Jacobian of the
+  residuals at θ by central differences (h = 1e-6·max(1, |θⱼ|); exact for linear models up to round-off); the inverse column by `solveSquare`.
+  NaN when there are no spare points, SSres = 0 (exact fit) or JᵀJ is singular. Not memoised (2 residual evaluations per unknown).
+  Checked by hand for the line in the unit test (se(m) = √(s²/Sxx), se(b) = √(s²(1/n + x̄²/Sxx))).
+- **Result**: `regression = { params: [{ name, value, se }], r2, points, linear }`. r² = 1 − SSres/SStot over the points used, only when the left side
   doesn't contain an unknown. If the left side is one list variable, the model reads exactly one list variable and no `x`, the curve
   `y = model(x)` (`subst` list → `x`) is returned as `{ kind: 'graph', fn, regression }` — but only after checking it reproduces the model at every
   data point (so `m(x_1 − mean(x_1))` isn't drawn wrong). Otherwise `{ kind: 'regression', regression }` (not graphed).
 - **Tokenizer change that came with it** (`splitIdent`): a word with a subscript whose head is more than one letter and not a known name splits
   before the last letter: `mx_1` → `m·x_1` (MathQuill gives `mx_{1}` for "m x₁"). Kept whole: known names (`mass_1` from a table), heads `el`, `fm`,
   and known heads (`log_2`).
-- UI: `_fitEl(reg, row)` shows `.row-fit` with one `.fit-item` per unknown (`InkMath.format(value, 6)`) and `r²` (a line: linear with ≤ 2 unknowns) or `R²`
+- UI: `_fitEl(reg, row)` shows `.row-fit` with one `.fit-item` per unknown (`InkMath.format(value, 6)`, then `.fit-se` ` ± se` to 2 significant
+  figures when se is finite and > 0; its title says how many spare points) and `r²` (a line: linear with ≤ 2 unknowns) or `R²`
   (anything else); title says how many points. Fitted values used in other rows are exact, not the 6-digit display. Then a `.chip.fit-resid`
   button "residuals" → `addResiduals(row)`: inserts under the fit the row `e_k = ` + `InkMath.residualText(row.text)` (`y_1 ~ m x_1 + b` →
   `y_1 - (m x_1 + b)`; a side that isn't one name or number is bracketed), k = first `e_k` not in any row text or table column. It is an ordinary

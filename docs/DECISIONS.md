@@ -155,3 +155,9 @@ danger reds too. Rejected: only darkening the dark green (then the accent fails 
 - **histogram/boxplot only as whole rows:** they are pictures, not numbers; inside an expression they give a clear error. Rejected: returning a
   list of counts (would need a second name for the drawing, and `2 histogram(L)` would silently mean something odd).
 
+## 2026-12-12: fit uncertainty as ± one standard error
+
+- **Chosen:** the classical asymptotic standard error, s²(JᵀJ)⁻¹, shown as "± se" to 2 significant figures. Same as spreadsheet LINEST and
+  most fitting tools for least squares, so numbers can be compared.
+- **Rejected:** 95% confidence intervals (need the t distribution and a choice of level users rarely know they made); bootstrap (slow, random).
+

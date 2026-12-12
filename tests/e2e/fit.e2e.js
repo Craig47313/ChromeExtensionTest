@@ -38,8 +38,8 @@ module.exports = {
     assert.equal(await text(page, 2), 'y_1~ mx_1+b', 'the editor writes \\sim as ~ and keeps the subscripts');
     assert.ok(await page.$(`${row(2)} .row-mq .mq-binary-operator`), '~ is typeset as an operator');
     const fit = (await extra(page))[1];
-    assert.match(fit, /m = 1\.99\b/, fit);
-    assert.match(fit, /b = 0\.05\b/, fit);
+    assert.match(fit, /m = 1\.99 ± 0\.06\b/, fit);
+    assert.match(fit, /b = 0\.05 ± 0\.2\b/, fit);
     assert.match(fit, /r² = 0\.9973/, fit);
     assert.equal(await page.$$eval(`${row(2)} .fit-item`, (i) => i.length), 3);
     assert.ok(await page.$(`${row(2)} .row-icon.graphable`), 'the fit is a curve on the graph');

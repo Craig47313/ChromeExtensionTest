@@ -810,6 +810,9 @@ test('regression: a line fits exactly by least squares, draws, and its values ar
   near(m, 1.99, 1e-12);
   near(b, 0.05, 1e-12);
   near(fit.regression.r2, 1 - 0.107 / 39.708, 1e-9); // residual and total sums of squares worked by hand
+  // standard errors by hand: s² = 0.107 / 3, Sxx = 10, x̄ = 3 → se(m) = √(s²/Sxx), se(b) = √(s² (1/5 + x̄²/Sxx))
+  near(fit.regression.params[0].se, Math.sqrt(0.107 / 3 / 10), 1e-6);
+  near(fit.regression.params[1].se, Math.sqrt((0.107 / 3) * (0.2 + 0.9)), 1e-6);
   assert.equal(fit.regression.linear, true);
   assert.equal(fit.regression.points, 5);
   near(fit.fn(10), 19.95, 1e-12);
