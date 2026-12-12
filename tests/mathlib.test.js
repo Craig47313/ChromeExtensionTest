@@ -681,3 +681,16 @@ test('powers of functions and log bases round-trip through the editor LaTeX', ()
   }
   assert.ok(M.typeset('sin^2(x)').includes('<msup>'), 'typeset as sin²(x)');
 });
+
+test('the degree sign: sin(30°) is 0.5 in radian and in degree mode', () => {
+  near(one('30°').value, Math.PI / 6);
+  near(one('sin(30°)').value, 0.5);
+  near(one('cos(60 deg)').value, 0.5);
+  near(one('180°/pi').value, 1);
+  near(one('sin(x°)').fn(30), 0.5);
+  near(M.evaluate([{ text: 'sin(30°)' }], { angle: 'deg' })[0].value, 0.5, 1e-12, 'degree mode: ° is 1, so 30° is 30 degrees');
+  near(M.evaluate([{ text: '30°' }], { angle: 'deg' })[0].value, 30);
+  assert.equal(M.toLatex('sin(30°)'), '\\sin\\left(30°\\right)');
+  assert.equal(M.fromLatex('\\sin\\left(30°\\right)'), 'sin(30°)');
+  assert.ok(M.typeset('30°').includes('°'));
+});

@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.19.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.20.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -89,6 +89,8 @@ holds an API key.
   (that would read back as arcsin, so `sin(x)^(-1)` stays `\sin\left(x\right)^{-1}`).
 - **Log bases:** `log_2(8)`, `log_10(x)`, `log_b(x)` (the tokenizer already yields one `log_2` id). Base = digits or one letter, else an error. AST is `call log [arg, base]`; `toLatexNode` writes `\log_{2}\left(8\right)` for a whole-number
   or one-letter base, and `fromLatex` gives back `log(8, 2)`.
+- **Degrees:** `°` is normalised to ` deg `; `deg` is a constant (`CONSTANTS.deg`) whose compiled value is 1 in degree mode and π/180 in radian mode, so `sin(30°)` = 0.5 in both modes and `30°` is 30 or 0.5236.
+  `deg` is therefore reserved. `varML`/`latexVar` write it as `°`.
 - `atan2(y, x)` is the tokenizer rewriting `atan2(` to `atan(` (atan already takes two arguments). Typing in the editor: after `^` press Right to leave the exponent box (as in Desmos).
 
 ### Lists and statistics (`[1, 2, 3]`, `[1...10]`, `L[2]`, `mean(L)`, `(L, M)`)

@@ -70,3 +70,9 @@ axe-core showed white on the dark Onitry green `#2ea043` was 3.37:1. The brand g
 palette uses `#36a44b` with `#121212` text (and Ocean dark the same); light accents were darkened a few percent (`#1c7a37`, `#0967d6`, `#c32e62`, `#926119`) and the
 danger reds too. Rejected: only darkening the dark green (then the accent fails as text on the tinted background), and per-element colour overrides (a hundred special cases).
 `tests/palettes.test.js` now fails if any palette drifts below 4.5:1.
+
+## `°` is 1 in degree mode (calculator)
+
+- **Decision:** the degree sign is a constant `deg` whose value is 1 when the calculator's angle setting is degrees and π/180 in radians.
+- **Why:** `sin(30°)` should be 0.5 whichever mode the user is in. Desmos has no degree mode, so there `°` is always π/180; with a mode switch that would make `sin(30°)` in degree mode read 0.0091.
+- **Rejected:** always π/180 (wrong in degree mode); making `°` an error in degree mode (unfriendly).

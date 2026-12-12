@@ -5,6 +5,14 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: the degree sign (Inkwell 1.20.0)
+
+- `30°`, `sin(30°)` and `60 deg` errored ("Unexpected °"). Now `°` -> `deg`, a constant that is 1 in degree mode and π/180 in radian mode (so `sin(30°)` = 0.5 either way). Chosen over "always π/180" because in degree mode that gives a tiny angle (see DECISIONS).
+- Files: `lib/mathlib.js` (normalize, CONSTANTS, compile `var`, `varML`, `latexVar`), tests, README, manifest 1.20.0. Verified: unit tests 135 pass.
+- Not verified: typing `°` in MathQuill itself (it is a plain character there; the LaTeX round trip is unit-tested); the full e2e suite after this change.
+
+---
+
 ## 2026-12-12: sin^2(x), cos^-1, log_2(8), atan2, and an accurate gamma (Inkwell 1.19.0)
 
 - **Found by probing ~50 things a student types** (script run ad hoc; not committed): `sin^2(x)`, `sin^2 x`, `cos^-1(x)` and `log_2(8)` all errored ("Undefined variable sin"), `atan2(1,1)` was read as a point, and `gamma(5)` gave 23.9999981
