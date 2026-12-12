@@ -26,6 +26,7 @@ graph from the keyboard (1.35), small parser gaps (1.35, 1.36, 1.38), fit over p
 
 ## Done this session (2026-12-12), newest first
 
+- 1.44.0: Undo (in the toast) after deleting an expression or table, or Clear all.
 - 1.43.0: audio trace: T turns on a tone per keyboard step (pitch follows y, pan follows x), H plays the chosen curve.
 - 1.42.0: the points-of-interest search runs in a Worker: no freeze after a pan or zoom (worst redraw 296 ms → 25 ms).
 - 1.41.0: graph redraws (hover, keyboard trace, selection) reuse the sampled curves: 24 ms → 1.4 ms with heavy rows.

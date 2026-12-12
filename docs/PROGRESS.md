@@ -5,6 +5,22 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: undo for deleted rows, tables and Clear all (Inkwell 1.44.0)
+
+- Deleting an expression that had text, deleting a table, or **Clear all expressions** now shows a toast with **Undo** ("Expression
+  deleted", "Table deleted", "All expressions cleared"). Undo puts the rows back exactly as they were (ids, text, table cells, colours,
+  hidden state) and focuses the restored row. Removing an empty row with Backspace shows nothing. Undo is refused ("Can’t undo: the
+  expressions changed since") once the rows were edited, another note was loaded, or anything else replaced the row list after the delete.
+- Files: `calc.js` (`load` counts `_loads`; `deleteRow` and `clear` keep the previous `rows` array; new `_undoable(message, before,
+  focusId)`), `app.js` (`onNotice` passes the toast options through), `tests/e2e/calc.e2e.js` (+1), `manifest.json` 1.44.0, `README.md`,
+  `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/PLAN.md`.
+- Also fixed here: the 1.43.0 commit had replaced, not kept, the headings of the 1.38.0–1.42.0 entries below (each new entry had been
+  written over the previous heading line). The five headings were restored from git history (`git show <commit>:docs/PROGRESS.md`);
+  the entries' text is unchanged.
+- Verified: unit tests 171 pass; `AXE_PATH=… node tests/e2e/run.js calc.e2e table.e2e notes a11y`: all passed (5 files with ptable).
+  The new e2e test deletes a text row, a table, and clears all, undoing each; then deletes a row, edits another, and checks Undo refuses.
+- Not verified: the toast's Undo button with a screen reader (it is a normal `<button>` in the `role=status` toast).
+
 ## 2026-12-12: audio trace (Inkwell 1.43.0)
 
 - With the graph focused, **T** turns tones on or off: each keyboard trace step then plays a short tone whose pitch follows y across the
@@ -19,6 +35,7 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 - Not verified: how it sounds. The container has no audio; the test checks the scheduled frequencies, pans and gains through a stand-in
   `AudioContext`, not real output. Volume (gain 0.16–0.18) and tone length were chosen, not listened to.
 
+## 2026-12-12: points of interest in a Worker (Inkwell 1.42.0)
 
 - Finishes next-round item 1. The POI search (zeros, extrema, intersections) moved into `lib/poi.js` as the pure `InkPOI.compute` and runs
   in `lib/poi-worker.js`, which evaluates the rows itself. The page keeps the previous dots until the answer comes. With four heavy rows
@@ -34,6 +51,7 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 - Known: right after a view change the keyboard trace may use the previous search's points until the worker answers (ms to a few
   hundred ms with heavy rows).
 
+## 2026-12-12: redraws reuse sampled curves (Inkwell 1.41.0)
 
 - First step of next-round item 1 (heavy equations). Measured before changing anything: every pointer move over the graph re-renders,
   and every render resampled every function, contour, shaded region and t-curve. `GraphView._memo` now keeps those per item for the
@@ -45,6 +63,7 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 - Verified: unit tests 166 pass; e2e `calc.e2e graphkeys stats fit table.e2e resize draw`: all passed (8 files with ptable). Timing probes
   (`perf-hover.js`, `perf-pan2.js`, `perf-poi.js`) are in the session scratchpad, not the repo; numbers are from headless Chromium here.
 
+## 2026-12-12: the keyboard trace follows an equation's curve (Inkwell 1.40.0)
 
 - ← → on an equation now walk along its curve by the minor grid step (was: jump between its points of interest), stopping at each of its
   points of interest on the way. ↓ onto an equation starts at its point nearest the last trace position. Goes round closed curves and
@@ -59,6 +78,7 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 - Known: Home/End do nothing on an equation; at a crossing reached by Page Up/Down (no direction yet) the walk leaves along the branch
   towards (+x, +y); curves whose gradient vanishes along the whole curve (like (x²+y²−1)³ = 0) can't be followed ("can’t be followed").
 
+## 2026-12-12: import a data file into a table (Inkwell 1.39.0)
 
 - Drop a `.csv`, `.tsv` or `.txt` file on the calculator: onto a typed table cell it fills from there (like a paste), anywhere else (rows or
   graph) it makes a new table. Note menu → **Import table from a file…** does the same with a file chooser (the keyboard route). Read
@@ -73,6 +93,7 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
   `DataTransfer` built in the page, which exercises the same handlers but not the OS drag source. Whether Chrome lets a side panel receive a
   file drop at all was not checked on a real profile.
 
+## 2026-12-12: parser audit fixes (Inkwell 1.38.0)
 
 - Ran ~150 typed expressions through `InkMath` (script in the session scratchpad, not in the repo) and fixed what read wrongly:
   - `sin 2x`, `sin 2πx`, `ln 3x`, `cos ωt` were sin(2)·x etc. Now the bare argument of trig/log/exp runs on over the plain product

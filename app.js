@@ -2052,7 +2052,7 @@
       canvas: $('#graphCanvas'),
       graphEl: $('#calcGraph'),
       onChange: scheduleSave,
-      onNotice: (text) => toast(text),
+      onNotice: (text, opts) => toast(text, opts),
       onTonesChange: async (on) => {
         state.settings = await Store.setSettings({ graphTones: on });
       },

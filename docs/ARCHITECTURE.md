@@ -66,6 +66,14 @@ holds an API key.
   an element/number argument. Data comes from `globalThis.InkElements`.
 - **Settings panel** ("Calc settings", the wrench): typeset switch (global setting, not per note), angle mode, grid, view
   range, labels. Per-note settings live in `note.calc.settings`.
+- **Undo after a delete** (1.44.0; `CalcEditor._undoable(message, before, focusId)`): `deleteRow` (when the row had text or a table) and
+  `clear()` (when any row had content) keep the old `this.rows` array (`before`; rows are replaced, never mutated in place, so the old
+  objects are intact) and call `onNotice(message, { action: 'Undo', onAction })`; app.js's `toast(text, { action, onAction })` shows the
+  button (4.2 s). `onAction` restores only if nothing changed since: same `_loads` counter (bumped by every `load()`, so another note or a
+  storage reload refuses), `this.rows` is still the array the delete produced, and the JSON of `[id, text, table]` per row is unchanged.
+  Otherwise the notice "Can’t undo: the expressions changed since". On restore: `rows = before`, `_ensureTrailing`, `renderRows`,
+  `update`, `onChange` (saves), focus `focusId`. Deleting an empty row (Backspace on an empty row, or ✕ on one) gives no notice. There is
+  no general undo stack: typing in a row has the editor's own undo; this covers only whole-row removals.
 - **Graph/list divider**: `#calcSplit` between `.calc-side` and `.calc-graph`; drag, arrow keys, double-click resets.
   Wide layout sets the list width (`--calc-side`), narrow (≤720px) sets the graph height (`--calc-graph-h`).
 - **Note menu for calc notes** (`#noteMenuBtn` in `app.js`): "Download graph as PNG" (`exportCurrent` → `calc.graph.toPNG()`), "Copy

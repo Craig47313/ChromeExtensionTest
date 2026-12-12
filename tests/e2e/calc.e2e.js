@@ -663,4 +663,62 @@ module.exports = {
     assert.deepEqual(errors, []);
     await ctx.close();
   },
+
+  async 'a deleted expression, table or a cleared calc comes back with Undo; not once the rows have changed since'() {
+    const { ctx, page, errors } = await openInkwell();
+    const id = await openCalc(page, ['y = x^2', 'a = 3', 'b = a + 1']);
+    const texts = () => page.$$eval('#calcRows .row-input', (i) => i.map((x) => x.value));
+    const toastText = () => page.$eval('#toast', (t) => (t.classList.contains('show') ? t.querySelector('span').textContent : ''));
+    const undo = () => page.click('#toast button');
+
+    await page.hover(row(2));
+    await page.click(`${row(2)} .row-del`);
+    await page.waitForTimeout(200);
+    assert.deepEqual(await texts(), ['y = x^2', 'b = a + 1', '']);
+    assert.equal(await toastText(), 'Expression deleted');
+    await undo();
+    await page.waitForTimeout(300);
+    assert.deepEqual(await texts(), ['y = x^2', 'a = 3', 'b = a + 1', ''], 'back in its place');
+    assert.match((await extra(page))[2], /4/, 'and b = a + 1 works again');
+    await page.waitForTimeout(800);
+    assert.deepEqual(await page.evaluate(async (id) => (await Store.get(id)).calc.rows.map((r) => r.text).filter(Boolean), id), ['y = x^2', 'a = 3', 'b = a + 1'], 'saved');
+
+    // a table
+    await page.click('.calc-add-table');
+    await page.keyboard.type('7');
+    await page.waitForTimeout(200);
+    const tableRow = await page.$$eval('#calcRows .calc-row', (rows) => rows.findIndex((r) => r.classList.contains('calc-row-table')) + 1);
+    await page.hover(row(tableRow));
+    await page.click(`${row(tableRow)} .row-del`);
+    await page.waitForTimeout(200);
+    assert.equal(await toastText(), 'Table deleted');
+    assert.equal(await page.$('.calc-table'), null);
+    await undo();
+    await page.waitForTimeout(300);
+    assert.equal(await page.$eval('.calc-table tbody input[data-line="0"][data-col="0"]', (i) => i.value), '7', 'the table is back with its value');
+
+    // Clear all expressions (note menu)
+    await page.click('#noteMenuBtn');
+    await page.click('text=Clear all expressions');
+    await page.waitForTimeout(200);
+    assert.deepEqual(await texts(), ['']);
+    assert.equal(await toastText(), 'All expressions cleared');
+    await undo();
+    await page.waitForTimeout(300);
+    assert.equal((await texts()).filter(Boolean).length, 3, 'all three expressions back');
+    assert.equal(await page.$$eval('.calc-table', (t) => t.length), 1, 'and the table');
+
+    // changed since: Undo says so and does nothing
+    await page.hover(row(1));
+    await page.click(`${row(1)} .row-del`);
+    await page.waitForTimeout(200);
+    await typeIn(page, 1, '0');
+    await undo();
+    await page.waitForTimeout(200);
+    assert.equal(await toastText(), 'Can’t undo: the expressions changed since');
+    assert.ok(!(await texts()).includes('y = x^2'));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
 };
+

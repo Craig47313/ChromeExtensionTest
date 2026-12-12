@@ -271,6 +271,7 @@
     // ---------- data ----------
 
     load(data) {
+      this._loads = (this._loads || 0) + 1; // an Undo offered for one note must not act on the next (_undoable)
       const d = data || {};
       this.rows = (Array.isArray(d.rows) ? d.rows : [])
         .filter((r) => r && typeof r.text === 'string')
@@ -371,13 +372,37 @@
     deleteRow(id, { focusPrev = false } = {}) {
       const i = this.rows.findIndex((r) => r.id === id);
       if (i < 0) return;
-      this.rows.splice(i, 1);
+      const before = this.rows.slice();
+      const [gone] = this.rows.splice(i, 1);
       this._ensureTrailing(false);
       if (this.graph.selected === id) this.graph.setSelected(null);
       this.renderRows();
       this.update();
       this.onChange();
       if (focusPrev) this.focusRow(this.rows[Math.max(0, i - 1)].id, true);
+      // an empty row (Backspace on it) loses nothing; anything else can be put back from the notice
+      if (gone.table || gone.text.trim()) this._undoable(gone.table ? 'Table deleted' : 'Expression deleted', before, gone.id);
+    }
+
+    // Offer Undo for a change that removed rows: `before` is the row list to go back to. Only while the same note is open and
+    // nothing has been typed since (then the rows are still the ones the notice is about). (1.44.0)
+    _undoable(message, before, focusId) {
+      const loads = this._loads;
+      const after = this.rows;
+      const texts = () => JSON.stringify(this.rows.map((r) => [r.id, r.text, r.table || null]));
+      const now = texts();
+      this.onNotice(message, {
+        action: 'Undo',
+        onAction: () => {
+          if (this._loads !== loads || this.rows !== after || texts() !== now) return this.onNotice('Can’t undo: the expressions changed since');
+          this.rows = before;
+          this._ensureTrailing(false);
+          this.renderRows();
+          this.update();
+          this.onChange();
+          if (focusId && this.els.has(focusId)) this.focusRow(focusId);
+        },
+      });
     }
 
     focusRow(id, atEnd = true) {
@@ -410,12 +435,14 @@
     }
 
     clear() {
+      const before = this.rows;
       this.rows = [];
       this._ensureTrailing(false);
       this.graph.setSelected(null);
       this.renderRows();
       this.update();
       this.onChange();
+      if (before.some((r) => r.table || r.text.trim())) this._undoable('All expressions cleared', before);
     }
 
     // ---------- rows ----------

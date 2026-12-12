@@ -2,6 +2,15 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Undo for deletes is a toast button, not an undo stack (1.44.0)
+
+- Chosen: after deleting a row or table, or Clear all, a toast offers Undo for 4.2 s; it restores the previous row array only if the rows
+  are untouched since (else it says why). Cheap (the old array is already immutable), covers the destructive actions that had no way back,
+  and can't put rows back on top of later edits.
+- Rejected: a full Ctrl+Z history over all calc edits. Each row's MathQuill/`<input>` already has its own text undo, and a calc-wide stack
+  would have to fight those for Ctrl+Z focus and keep snapshots in sync with saves and storage reloads from other windows. Not worth it
+  for the cases that matter. Rejected too: a confirm dialog before Clear all (slower every time, and people click through confirms).
+
 ## Audio trace: Web Audio tones, off by default, one app-wide setting (1.43.0)
 
 - **Decision:** T on the focused graph toggles a short tone per trace step (220–880 Hz, exponential in y across the view, panned by x);
