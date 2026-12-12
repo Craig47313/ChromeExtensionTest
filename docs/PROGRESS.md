@@ -5,6 +5,32 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: the graph from the keyboard and screen readers (Inkwell 1.35.0)
+
+- The graph canvas is focusable (`role=application`, keys described by `#graphKeys`). ↑/↓ choose a curve or plot (and select its row,
+  focus stays on the graph), ←/→ trace (graphs by the minor grid step, t-curves by t, points/bars/box plot values one by one), Page Up/Down
+  or `[`/`]` jump between the item's points of interest, Home/End, +/− zoom, 0 home, Shift+arrows pan, Enter pins a label, Escape stops.
+  Each step is spoken through a polite live region ("intersection with x² + y² = 9, (1.099, −2.791)") and drawn as a ring with a label.
+  Next-round plan item 6.
+- Fixed while testing (since 1.22): the minimum of `y = x^2 - 4` was labelled "(1.49 × 10⁻⁸, −4)" (golden-section noise). Snapping to 0
+  is now 1e-7 × the view span (was 1e-12), and a merged y-intercept / zero keeps its exact 0.
+- Files: `lib/graph.js` (`KBD_WORDS`, `POI_WORDS`, `BOX_PARTS`, `announce`, `_key`, `_kbdItems`, `_kbdItem`, `_kbdStart`, `_kbdSpot`,
+  `_kbdEntries`, `_kbdStep`, `_summary`, `_rangeText`, `_onScreen`, `_centreOn`, `_nearestT`, `_drawKbd`, `_placed`; POI snapping/merge),
+  `calc.js` (`onSelect(rowId, { keyboard })`, `_speakLabel`, `item.label`, `series[].label`, help panel section), `lib/mathlib.js`
+  (`polar: true` on polar results), `app.html` (canvas attributes, `#graphKeys`), `app.css` (focus outline inset), `tests/e2e/graphkeys.e2e.js`
+  (new, 2 tests), `manifest.json` 1.35.0, `README.md`, `docs/ARCHITECTURE.md` (new section), `docs/DECISIONS.md`, `docs/PLAN.md`.
+- Verified: unit tests 161 pass; e2e `graphkeys` 2/2; full e2e run `AXE_PATH=… node tests/e2e/run.js`: all passed, 16 files, 56 tests
+  (the run started before the ? panel text and the log-base change; `calc a11y graphkeys` were rerun after them, see the commit);
+  screenshot of the trace ring and focus outline checked.
+- Not verified: with a real screen reader (NVDA/VoiceOver/ChromeVox were not available here). The live region text and the
+  `role=application` pass-through of arrow keys are standard, but how each reader voices "x²", "−" and "θ" was not heard.
+- Known: equations are stepped by their points of interest only (no tracing along the contour); no audio tones (Desmos-style sonification).
+- Also in 1.35.0 (next-round item 7, part): a log base that is an expression. Typing `\log_{x+1}(8)` in the editor gave an error
+  ("Unexpected _"); `log_2.5(8)` silently gave −8 (log₂(.5)·8). `rewriteLogBase` in `lib/mathlib.js` fixes both; `toLatex` writes any
+  base as a subscript. +1 unit test in `tests/mathlib.test.js` (round trip through the editor LaTeX for 5 bases). Unit tests: 161 pass.
+- Dropped from item 7: "`typeset()` for `=` and `{ }` rows". `InkMath.typeset` is not called by the app (only by tests); the editor
+  shows MathQuill. Nothing user-visible to fix.
+
 ## 2026-12-12: table columns: colours, lines, dragging points (Inkwell 1.34.0)
 
 - Each y column of a table has a colour dot in its header. Clicking it opens a small panel: 6 colours, Points / Line / Points and line, and

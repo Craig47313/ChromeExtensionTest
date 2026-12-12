@@ -687,6 +687,23 @@ test('powers of functions and log bases round-trip through the editor LaTeX', ()
   assert.ok(M.typeset('sin^2(x)').includes('<msup>'), 'typeset as sin²(x)');
 });
 
+test('a log base that is an expression or a decimal: log_(x+1)(8), log_{a+1}16, log_2.5(8), and back through the editor', () => {
+  near(M.evaluate([{ text: 'a = 3' }, { text: 'log_{a+1}(16)' }])[1].value, 2, 1e-12, 'braces, as the editor writes it');
+  near(M.evaluate([{ text: 'a = 3' }, { text: 'log_(a+1)16' }])[1].value, 2, 1e-12, 'a bare argument');
+  near(one('log_(x+1)(8)').fn(1), 3, 1e-12, 'a graph');
+  near(one('log_2.5(8)').value, Math.log(8) / Math.log(2.5), 1e-12, 'base 2.5, not log₂(.5)·8');
+  near(one('log_.5(8)').value, -3, 1e-12);
+  near(one('log_(2)(log_(2)(16))').value, 2, 1e-12, 'nested');
+  near(one('y = log_(x)(8) {x > 1}').fn(2), 3, 1e-12, 'with a restriction after it');
+  assert.equal(M.fromLatex('\\log_{x+1}\\left(8\\right)'), 'log(8, x+1)');
+  assert.equal(M.toLatex('log(8, x+1)'), '\\log_{x+1}\\left(8\\right)', 'any base is a subscript in the editor now');
+  for (const text of ['log(8, 2.5)', 'log(8, x+1)', 'log(8, 1/2)', 'log(8, sqrt(2))', 'log(log(8, 2), 3)']) {
+    const back = M.fromLatex(M.toLatex(text));
+    near(one(back).fn ? one(back).fn(1.5) : one(back).value, one(text).fn ? one(text).fn(1.5) : one(text).value, 1e-12, `${text} → ${back}`);
+  }
+  assert.ok(M.typeset('log_(x+1)(8)').includes('<msub>'), 'typeset with the base as a subscript');
+});
+
 test('the degree sign: sin(30°) is 0.5 in radian and in degree mode', () => {
   near(one('30°').value, Math.PI / 6);
   near(one('sin(30°)').value, 0.5);

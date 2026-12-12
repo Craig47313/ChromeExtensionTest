@@ -186,3 +186,17 @@ danger reds too. Rejected: only darkening the dark green (then the accent fails 
   Rejected: raw coordinates (cells like 2.3171875) and a fixed step (useless zoomed in or out).
 - **Saved once when the drag ends** (`onPointDragEnd` → `onChange`); cells and graph update on every move without a store write.
 
+## 2026-12-12: keyboard and screen-reader access to the graph
+
+- **The canvas itself is the focus target** with `role=application` and a live region, rather than an offscreen list of every point.
+  Arrow keys need to reach the page (application role), and one focus stop keeps Tab order short. Rejected: a hidden `<ul>` of all
+  points of interest (stale on every pan/zoom, long for busy graphs, and no way to trace a curve); `role=img` (screen readers would keep
+  the arrow keys for reading).
+- **↑/↓ choose, ←/→ trace, Page Up/Down points of interest**, close to Desmos' audio-trace keys so people who know one know the other.
+  Rejected: Alt+←/→ for points (Chrome's Back), Ctrl+arrows for panning (macOS switches desktops).
+- **Trace steps on the minor grid** (0.5 at the default zoom) and snaps to it, so spoken x values are round. Zoom changes the step.
+  Rejected: a pixel step (unreadable numbers like 0.4625, hundreds of presses to cross the view).
+- **Choosing with ↑/↓ selects the row without focusing it**, so the highlight on the graph and in the list agree but focus stays put.
+- **Spoken labels come from the row text**, lightly rewritten for speech (x₁, θ, ², minus sign). Rejected: MathQuill's mathspeak
+  (only exists for mounted rows, and is verbose: "y equals sine left parenthesis x right parenthesis").
+

@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.34.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.35.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -107,6 +107,11 @@ holds an API key.
   a processed or rejected word gets `w: 'x'` so the loop terminates.
 - `log2(8)`, `log10(x)`, `log2 8`: the tokenizer turns `log<digits>` (not followed by a letter/digit/dot) into the id `log_<digits>`, the same path as `log_2`. `log` base 10 and base 2 use
   `Math.log10` / `Math.log2` (exact 3 for `log10(1000)`). A two-argument `log` typesets with the base as a subscript (`<msub>` in `toML`), like the LaTeX `\\log_{2}`.
+- A base that is more than one name or number (1.35.0): `rewriteLogBase(src)` turns `log_(B)(A)`, `log_{B}(A)`, `log_(B)A` (A one name/number)
+  and a decimal base `log_2.5(8)` into `log(A, B)`. It runs on the whole row first (`parseRow`, `toLatex`, `typesetPlain`, before `{ }`
+  restrictions are split off, since `log_{…}` has braces), inside `rewrite`, and at the end of `fromLatex` (the editor's `\log_{x+1}(8)`
+  came out as `log_(x+1)(8)`, an error). `toLatex` now writes every two-argument `log` as `\log_{B}\left(A\right)` (before: only a whole
+  number or one-letter base; others were `\log\left(A,B\right)`). Before 1.35.0, `log_2.5(8)` silently meant log₂(.5)·8 = −8.
 - Two numbers in a row (`1 000`, `1.5.5`) is an error from `tokenize` ("Two numbers in a row: write 1000 ..." / "Two decimal points in one number"), except right after
   an exponent (`sin^2 0.5`, `sin^-1 0.5`: exponent then argument). Before 1.24.1 `1 000` was silently 1·000 = 0.
 - `50% of 80`: the word `of` right after `%` tokenizes as `*`. Anywhere else `of` is just letters.
@@ -270,6 +275,33 @@ holds an API key.
   out, too many bars, not inside an expression, box plot stats/whiskers/outlier, placement, bad height); `tests/e2e/stats.e2e.js` (row numbers,
   IQR row, reveal moves the view to 50–140, bar pixel in the row colour, nothing above the bars, click on a bar / in the box picks the row).
 
+### Graph keyboard and screen-reader access (1.35.0; `_key`, `_kbd*`, `announce`, `_drawKbd` in `lib/graph.js`)
+
+- `app.html`: `#graphCanvas` has `tabindex="0" role="application" aria-roledescription="graph" aria-label="Graph"
+  aria-describedby="graphKeys"`; `p#graphKeys.sr-only` lists the keys. `role=application` so screen readers pass arrow keys through.
+  `GraphView.announce(text)` writes to a `div.sr-only.graph-speech[aria-live=polite]` it creates in the canvas's parent on first use
+  (a repeat of the same text gets a trailing no-break space so it is read again). CSS: `.calc-graph canvas:focus-visible { outline-offset: -2px }`.
+- State `this.kbd = { rowId, x, y, t, i, poi, at }`; `_focused` from focus/blur. Focus announces `_summary()` ("Graph, 4 items. x from …").
+  Traceable kinds and their spoken words: `KBD_WORDS` (graph, vline, implicit, param, point, points, histogram, boxplot); other kinds are skipped.
+- Keys (`_key`, ignored with Ctrl/Meta/Alt): ↑/↓ cycle items (first ↓ with nothing chosen = first item) and call
+  `opts.onSelect(rowId, { keyboard: true })`; `CalcEditor` then selects the row without moving focus. ←/→: graph x ± minor grid step
+  (`_kbdStep()` = niceStep(90 / sx).step / minor = 0.5 at 40 px/unit, snapped to multiples); vline y ± y step; param t ± niceStep(span/100)
+  clamped to [lo, hi]; points/histogram/boxplot step through `_kbdEntries(item)` (table: each y column's lines in turn, labelled by
+  `series[].label`; histogram bars; `BOX_PARTS` min/Q1/median/Q3/max), "First one."/"Last one." at the ends; implicit ←/→ = POI steps.
+  Page Up/Down or `[`/`]`: the item's POIs (`this.pois` with the rowId in `owners`, sorted by x then y) strictly after/before the trace
+  position (same place = within half a pixel); spoken as kinds + "with <other row label>" for intersections + "(x, y)". Home/End: view
+  edges (graph, vline), t range ends, first/last entry. `+`/`=`, `-`/`_`: zoom 1.25 / 0.8 about the trace point (if on screen). `0`: `home()`.
+  Shift+arrows: pan a tenth of the view. Enter/Space on a POI toggles `pinned`. Escape stops tracing only when tracing (else it bubbles).
+- A move off screen recentres the view (a graph trace only pans in x and says ", above the view" / ", below the view" for y).
+- Drawing: `_drawKbd` (only while focused) = ring (r 9) + dot in the item colour and a `_tag` with `spot.tag` (coordinates form), placed
+  with the same `this._placed` list as pinned POI labels so they don't overlap.
+- Item names: `CalcEditor.update()` sets `item.label = _speakLabel(row, i)`: `showFormula(row.text)` (x_1 → x₁), `theta` → θ, `pi` → π,
+  `^d` → superscript digit, other `^` → " to the power ", `*` → " times ", `-` → `−`; tables "table x₁, y₁"; empty → "row N".
+  `mathlib` polar results carry `polar: true` (trace says θ instead of t).
+- The ? panel ends with a "The graph from the keyboard" section (static text).
+- Tests: `tests/e2e/graphkeys.e2e.js` (2 tests: every key against exact spoken strings; empty graph; a typed MathQuill row's label has no LaTeX).
+- Not done: sonification (Desmos "audio trace" tones); tracing along an equation's contour (only its POIs); a text list of all POIs.
+
 ### The ? help panel (`CalcEditor._buildHelp`, `toggleHelp` in `calc.js`; `InkMath.EXAMPLES`)
 
 - A second button under the wrench (`button[data-graph=help]`, icon `help`) opens `.calc-help` (same card style as the settings panel; opening one closes the other).
@@ -347,6 +379,9 @@ holds an API key.
 #### Points of interest for implicit and parametric curves (`GraphView._computePOIs`, `lib/graph.js`)
 
 - Same marker kinds and labels as for functions (`zero`, `y-intercept`, `intersection`, `max`, `min`); no new UI. Capped with the rest at 400 POIs.
+- Snapping (1.35.0): `add` sets |x| < 1e-7 × view width and |y| < 1e-7 × view height to 0 (was 1e-12: the golden-section minimum of
+  `y = x^2 - 4` came out at x = 1.49e-8 and was labelled "(1.49 × 10⁻⁸, −4)"). When a `y-intercept` merges into a point, the point's x
+  becomes exactly 0; when a `zero` merges, its y becomes 0. Side effect: a real feature closer than 1e-7 × span to an axis reads as 0.
 - **One dot per place** (1.31.0): `add(x, y, kind, owners)` merges a point within 3 px of one already found: the old point gains the
   kind in `p.kinds` and the owners in `p.owners`; `p.kind` stays the first kind found (it is part of `p.key`, used for pinning). The
   hover/pinned tag lists every kind, `(0, 2)  maximum, y-intercept`. Before 1.31.0 the second point was simply dropped.

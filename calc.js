@@ -99,7 +99,7 @@
           this._syncRangeInputs();
           this.onChange();
         },
-        onSelect: (rowId) => this.select(rowId, { focus: true }),
+        onSelect: (rowId, how) => this.select(rowId, { focus: !(how && how.keyboard) }),
         onPointDrag: (d) => this._dragPoint(d),
         onPointDragEnd: () => this.onChange(),
       });
@@ -538,8 +538,24 @@
           style: col.style || 'points',
           drag: !!col.drag && !col.formula,
           dragX: !(cols[0] && cols[0].formula),
+          label: headerText(col),
         };
       });
+    }
+
+    // How the graph's keyboard trace names a row: its text with subscripts (y₁), or "table x₁, y₁"; "row 3" when it has no text.
+    _speakLabel(row, i) {
+      const text = (row.table ? `table ${row.table.cols.map(headerText).join(', ')}` : showFormula(row.text || '')).replace(/\s+/g, ' ').trim();
+      const SUP = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+      const said = text
+        .replace(/\btheta\b/g, 'θ')
+        .replace(/\bpi\b/g, 'π')
+        .replace(/\^(\d)(?!\d)/g, (_, d) => SUP[d])
+        .replace(/\^/g, ' to the power ')
+        .replace(/\*/g, ' times ')
+        .replace(/-/g, '−') // a minus sign is read as "minus", a hyphen often as "dash"
+        .replace(/\s+/g, ' ');
+      return said || `row ${i + 1}`;
     }
 
     // A table point dragged on the graph: write its cells (rounded to the graph's grid step) and redraw. Saved when the drag ends.
@@ -896,7 +912,7 @@
           this._markTableError(row);
         }
         if (GRAPHABLE.has(res.kind) && !row.hidden) {
-          const item = { ...res, color: this.shown(row.color), rowId: row.id };
+          const item = { ...res, color: this.shown(row.color), rowId: row.id, label: this._speakLabel(row, i) };
           if (row.table && res.kind === 'points' && Array.isArray(res.columns)) item.series = this._tableSeries(row, res);
           items.push(item);
         }
@@ -1154,6 +1170,10 @@
           );
         }
       }
+      panel.append(
+        el('div', { class: 'gs-sec' }, 'The graph from the keyboard'),
+        el('p', { class: 'gs-help' }, 'Tab to the graph. ↑ ↓ choose a curve, ← → trace along it, Page Up / Page Down jump between its points, + − zoom, 0 goes home, Shift + arrows move the view, Enter shows a point’s label, Esc stops. A screen reader reads each step.')
+      );
       return panel;
     }
 
