@@ -5,6 +5,39 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: slider play and limits (Inkwell 1.45.0)
+
+- Sliders get a ▶ button: the value moves to one end of the range and back (5 s per crossing) and every row that uses it follows,
+  until ▶ again, a drag on the slider, typing in the row, or another note. Several can play at once. The numbers at the ends open a
+  limits editor (`0 ≤ n ≤ 10`, step 1; blank = automatic); with a step, dragging and playing go in whole steps.
+- Fixed on the way:
+  - The automatic range follows the value (±10, else ±the next round number), so after dragging 25 → 12 the range jumped from ±30
+    to ±20. Dragging or playing now saves the range it had (`row.slider`).
+  - Since 1.42.0, answers from the points-of-interest worker were thrown away if the rows had changed while it searched. While a
+    slider moved, every answer was out of date, so the dots stayed where the curve had been. Answers are now used, minus dots of rows
+    no longer drawn.
+- Speed: contours use the coarse grid while a slider plays, as while panning. `a` under three heavy rows went from about 15 fps
+  to a 16.7 ms median frame (p95 33 ms). `perf-play.js` is in the session scratchpad.
+- Files:
+  - `calc.js`: `PLAY_MS`, `PLAY_SVG`/`PAUSE_SVG`, `sliderLimits`, `row.slider` in `load`/`toJSON`, `_sliderBounds`, `_sliderValue`,
+    `_keepRange`, `_slider`, `_fillSlider`, `_refreshRow`, `_openLimits`, `_limitsEl`, `togglePlay`, `isPlaying`, `_startPlay`,
+    `_stopPlay`, `_stopAllPlay`, `_playTick`; `_renderExtra` updates a slider in place; `_textChanged` stops playing.
+  - `lib/graph.js`: `setAnimating`, `_contourGrid`, `_requestPOIs`.
+  - `app.css`: `.sl-*`, `.row-limits`.
+  - `lib/mathlib.js`: the `?` example text.
+  - Tests: `tests/e2e/calc.e2e.js` (+1), `tests/e2e/a11y.e2e.js` (audits a playing slider and the limits editor),
+    `tests/graph-poi.test.js` (worker test updated to the new rule).
+  - `manifest.json` 1.45.0, `README.md`, `docs/ARCHITECTURE.md` ("Sliders", the POI worker paragraph, saved data shape),
+    `docs/DECISIONS.md`, `docs/PLAN.md`.
+- Verified: unit tests 171 pass; full e2e `AXE_PATH=… node tests/e2e/run.js`: all passed, 16 files, 64 tests (incl. the axe audit of the
+  new controls in light and dark).
+- Not verified:
+  - Play in Chrome's side panel on a real profile (e2e uses a tab).
+  - With a screen reader: ▶ is a button whose label changes ("Play a" / "Pause a"), and the limits editor is a labelled group.
+- Known:
+  - An Undo toast shown while a slider plays refuses ("changed since"), because the playing row's text changes every frame.
+  - Play speed and mode (once, loop) can't be changed.
+
 ## 2026-12-12: undo for deleted rows, tables and Clear all (Inkwell 1.44.0)
 
 - Deleting an expression that had text, deleting a table, or **Clear all expressions** now shows a toast with **Undo** ("Expression

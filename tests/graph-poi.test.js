@@ -176,7 +176,7 @@ test('point keys are unique: mirror-image points of the same rows and kind (1.40
 });
 
 
-test('GraphView with a worker: shows its answer, drops answers for rows that changed meanwhile, falls back to the page if it fails', async () => {
+test('GraphView with a worker: shows its answer, keeps a late answer until the next (not for rows gone since), falls back to the page if it fails', async () => {
   const g = new globalThis.GraphView(makeCanvas());
   g.width = 800;
   g.height = 600;
@@ -193,13 +193,18 @@ test('GraphView with a worker: shows its answer, drops answers for rows that cha
   g.setItems(itemsOf('y = x^2 - 9')); // the row changes while the worker is busy
   g._visiblePOIs();
   assert.equal(asked.length, 1, 'one search at a time');
-  asked[0].resolve([{ x: 2, y: 0, kind: 'zero', kinds: ['zero'], owners: ['a'], key: 'old' }]);
+  const late = { x: 2, y: 0, kind: 'zero', kinds: ['zero'], owners: ['a'], key: 'old' };
+  const gone = { x: 5, y: 0, kind: 'zero', kinds: ['zero'], owners: ['b'], key: 'gone' };
+  asked[0].resolve([late, gone]);
   await tick();
-  assert.deepEqual(g.pois, [], 'the answer for the old row is dropped');
+  // 1.45.0: a slider that plays changes the rows every frame, so a late answer is shown (better than none) until the next
+  // one; dots of a row that is no longer on the graph are left out
+  assert.deepEqual(g.pois, [late], 'the late answer, without the row that is gone');
   assert.equal(asked.length, 2, 'and the search is asked again');
   asked[1].answer();
   await tick();
   assert.ok(g.pois.some((p) => p.kind === 'zero' && Math.abs(p.x - 3) < 1e-6), 'zeros of x² − 9 from the worker');
+  assert.ok(!g.pois.some((p) => p.key === 'old'), 'replacing the late answer');
 
   g.opts.searchPOIs = () => Promise.reject(new Error('worker failed'));
   g.setItems(itemsOf('y = x^2 - 1'));

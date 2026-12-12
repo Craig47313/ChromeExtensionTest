@@ -64,6 +64,16 @@ module.exports = {
         }, note);
         await ink.waitForTimeout(1200);
         await audit(ink, `Inkwell ${label} (${scheme})`, found, source);
+        if (label === 'calculator') {
+          // a playing slider (pause button) with its limits editor open
+          await ink.click('#calcRows .sl-play');
+          await ink.click('#calcRows .sl-lo');
+          await ink.waitForTimeout(300);
+          await audit(ink, `Inkwell slider limits (${scheme})`, found, source);
+          await ink.keyboard.press('Escape');
+          await audit(ink, `Inkwell playing slider (${scheme})`, found, source);
+          await ink.click('#calcRows .sl-play');
+        }
       }
       // more states: the periodic table open, a drawing, and an activity page in Timecheck
       await ink.click('#ptableBtn2');

@@ -664,6 +664,105 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'a slider plays back and forth and pauses; its limits and step can be set; dragging keeps its range; all saved'() {
+    const { ctx, page, errors } = await openInkwell();
+    const id = await openCalc(page, ['a = 2', 'b = 10a', 'y = a x', 'c = 25']);
+    const savedRows = () => page.evaluate(async (id) => (await Store.get(id)).calc.rows, id);
+    const play = `${row(1)} .sl-play`;
+    const range = (n) => page.$eval(`${row(n)} .sl-range`, (r) => [r.min, r.max, r.step, r.value]);
+    assert.equal(await page.getAttribute(play, 'aria-label'), 'Play a');
+    assert.deepEqual(await range(1), ['-10', '10', '0.1', '2'], 'the automatic range');
+
+    // limits: the low end opens the editor; 0 ≤ a ≤ 5, step 1
+    await page.click(`${row(1)} .sl-lo`);
+    assert.ok(await page.$eval(`${row(1)} .lim-min`, (i) => i === document.activeElement), 'the low field has focus');
+    await page.fill(`${row(1)} .lim-min`, '0');
+    await page.fill(`${row(1)} .lim-max`, '5');
+    await page.fill(`${row(1)} .lim-step`, '1');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    assert.ok(await page.$eval(`${row(1)} .sl-lo`, (b) => b === document.activeElement), 'focus back on the slider');
+    assert.deepEqual(await range(1), ['0', '5', '1', '2']);
+    assert.match(await page.getAttribute(`${row(1)} .sl-lo`, 'aria-label'), /0 to 5, step 1/);
+    // high not above low: both marked, nothing applied; Escape closes
+    await page.click(`${row(1)} .sl-hi`);
+    await page.fill(`${row(1)} .lim-max`, '-1');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.$$eval(`${row(1)} .lim.bad`, (b) => b.length), 2);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+    assert.equal(await page.$(`${row(1)} .row-limits`), null, 'Escape closes without applying');
+    assert.deepEqual(await range(1), ['0', '5', '1', '2']);
+
+    // ▶: whole steps up to 5, then back down; b follows
+    await page.click(play);
+    assert.equal(await page.getAttribute(play, 'aria-label'), 'Pause a');
+    const seen = [];
+    const t0 = Date.now();
+    while (Date.now() - t0 < 4600) {
+      const t = await text(page, 1);
+      if (seen[seen.length - 1] !== t) seen.push(t);
+      await page.waitForTimeout(60);
+    }
+    assert.deepEqual(seen.slice(0, 5), ['a = 2', 'a = 3', 'a = 4', 'a = 5', 'a = 4'], `up by the step and back: ${seen}`);
+    await page.click(play);
+    assert.equal(await page.getAttribute(play, 'aria-label'), 'Play a');
+    const stopped = await text(page, 1);
+    await page.waitForTimeout(400);
+    assert.equal(await text(page, 1), stopped, 'paused');
+    const a = Number(stopped.split('=')[1]);
+    assert.match((await extra(page))[1], new RegExp(`${10 * a}`), 'b = 10a follows');
+    await page.waitForTimeout(700);
+    const rows = await savedRows();
+    assert.equal(rows[0].text, stopped, 'the value it stopped at is saved');
+    assert.deepEqual(rows[0].slider, { min: 0, max: 5, step: 1 }, 'with its limits');
+
+    // typing in the row stops it; so does grabbing the slider
+    await page.click(play);
+    await page.waitForTimeout(300);
+    await page.click(`${row(1)} .row-mq`);
+    await page.keyboard.press('End');
+    await page.keyboard.type('0');
+    await page.waitForTimeout(300);
+    assert.equal(await page.getAttribute(play, 'aria-label'), 'Play a', 'typing stopped it');
+    const typed = await text(page, 1);
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 1), typed);
+    await page.click(play);
+    await page.waitForTimeout(200);
+    await page.$eval(`${row(1)} .sl-range`, (r) => {
+      r.value = '1';
+      r.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForTimeout(300);
+    assert.equal(await page.getAttribute(play, 'aria-label'), 'Play a', 'dragging stopped it');
+    assert.equal(await text(page, 1), 'a = 1');
+
+    // a slider with no limits of its own keeps the range it had when dragged (it used to change with the value)
+    assert.deepEqual((await range(4)).slice(0, 2), ['-30', '30']);
+    await page.$eval(`${row(4)} .sl-range`, (r) => {
+      r.value = '12';
+      r.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForTimeout(200);
+    await page.click(`${row(2)} .row-mq`);
+    await page.keyboard.press('End');
+    await page.keyboard.type('+0');
+    await page.waitForTimeout(800);
+    const r4 = await range(4);
+    assert.deepEqual(r4.slice(0, 3), ['-30', '30', '0.3'], 'still −30…30 after the next update');
+    assert.ok(Math.abs(Number(r4[3]) - 12) < 1e-9, r4[3]);
+    assert.equal(await text(page, 4), 'c = 12');
+    assert.deepEqual((await savedRows())[3].slider, { min: -30, max: 30 });
+
+    // opening the note again: the limits come back
+    await page.evaluate(async (id) => Store.requestOpen(id), id);
+    await page.waitForTimeout(700);
+    assert.deepEqual((await range(1)).slice(0, 3), ['0', '5', '1']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'a deleted expression, table or a cleared calc comes back with Undo; not once the rows have changed since'() {
     const { ctx, page, errors } = await openInkwell();
     const id = await openCalc(page, ['y = x^2', 'a = 3', 'b = a + 1']);

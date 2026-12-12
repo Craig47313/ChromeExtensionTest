@@ -43,6 +43,22 @@
   // How a table's y column is drawn (saved on the column only when it differs from the default).
   const POI_TIMEOUT = 8000; // ms before a points-of-interest search in the worker is given up and done on the page
   const MAX_IMPORT = 2 * 1024 * 1024; // bytes; _pasteBlock reads at most 5000 lines anyway
+  const PLAY_MS = 5000; // a playing slider crosses its whole range in this time, then turns back (1.45.0)
+  const PLAY_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>';
+  const PAUSE_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.6v9H2.5zM6.9 1.5h2.6v9H6.9z" fill="currentColor"/></svg>';
+
+  // A row's saved slider limits: { min?, max?, step? } with finite numbers, min < max, step > 0; null when there are none.
+  function sliderLimits(v) {
+    if (!v || typeof v !== 'object') return null;
+    const out = {};
+    for (const k of ['min', 'max', 'step']) if (Number.isFinite(v[k])) out[k] = v[k];
+    if (!(out.step > 0)) delete out.step;
+    if ('min' in out && 'max' in out && !(out.max > out.min)) {
+      delete out.min;
+      delete out.max;
+    }
+    return Object.keys(out).length ? out : null;
+  }
   const STYLES = [
     ['points', 'Points'],
     ['lines', 'Line'],
@@ -93,6 +109,9 @@
       this.rows = [];
       this.settings = { ...DEFAULT_SETTINGS };
       this.dark = false;
+      this._players = new Map(); // row id → a playing slider (1.45.0)
+      this._playFrame = 0;
+      this._limitsFor = null; // row id whose slider limits are being edited
       // The math editor (MathQuill + jQuery, lib/vendor). Without it rows are plain text.
       this.MQ = globalThis.MathQuill ? globalThis.MathQuill.getInterface(2) : null;
       this.typeset = !!this.MQ; // rows are edited as typeset math (fractions, roots, ∫) instead of plain text
@@ -272,12 +291,16 @@
 
     load(data) {
       this._loads = (this._loads || 0) + 1; // an Undo offered for one note must not act on the next (_undoable)
+      this._stopAllPlay();
+      this._limitsFor = null;
       const d = data || {};
       this.rows = (Array.isArray(d.rows) ? d.rows : [])
         .filter((r) => r && typeof r.text === 'string')
         .map((r, i) => {
           const row = { id: r.id || newId(), text: r.text, color: r.color || COLORS[i % COLORS.length], hidden: !!r.hidden };
           if (Number.isInteger(r.seed)) row.seed = r.seed; // random() / randint() numbers of this row (1.36.0)
+          const limits = sliderLimits(r.slider); // a slider's own range and step (1.45.0)
+          if (limits) row.slider = limits;
           if (r.table && Array.isArray(r.table.cols) && r.table.cols.length) {
             row.table = {
               cols: r.table.cols.map((c) => {
@@ -308,9 +331,10 @@
         v: 2,
         settings: { ...this.settings },
         view: { ...this.graph.view },
-        rows: rows.map(({ id, text, color, hidden, table, seed }) => {
+        rows: rows.map(({ id, text, color, hidden, table, seed, slider }) => {
           const out = { id, text, color, hidden };
           if (Number.isInteger(seed)) out.seed = seed;
+          if (slider) out.slider = { ...slider };
           if (table) out.table = { cols: table.cols.map((c) => ({ name: c.name, cells: trimCells(c.cells, table), ...(c.formula ? { formula: c.formula } : {}), ...columnLooks(c) })) };
           return out;
         }),
@@ -545,6 +569,7 @@
     // The text of a row changed (typed in either editor): re-evaluate.
     _textChanged(row, text) {
       const e = this.els.get(row.id);
+      if (this._players && this._players.has(row.id)) this._stopPlay(row.id, false); // typing wins over playing
       row.text = text;
       if (e) {
         if (e.input.value !== text) e.input.value = text;
@@ -1132,6 +1157,15 @@
         icon.setAttribute('aria-hidden', 'true'); // nothing to hide or show: not a control for this row
       }
 
+      if (res.kind === 'slider') {
+        // update a slider in place (keeps focus on its button or range while it plays); leave limits being edited alone
+        const cur = extra.childElementCount === 1 ? extra.firstElementChild : null;
+        if (this._limitsFor === row.id && cur && cur.classList.contains('row-limits')) return;
+        if (this._limitsFor !== row.id && cur && cur.classList.contains('row-slider') && cur.dataset.name === res.name) {
+          this._fillSlider(cur, row, res);
+          return;
+        }
+      }
       extra.textContent = '';
       if (res.kind !== 'error' && /\brand(om|int)\s*\(/.test(row.text)) extra.appendChild(this._rerollEl(row));
       if (res.regression) extra.appendChild(this._fitEl(res.regression, row));
@@ -1147,7 +1181,7 @@
         });
         extra.appendChild(out);
       } else if (res.kind === 'slider') {
-        extra.appendChild(this._slider(row, res));
+        extra.appendChild(this._limitsFor === row.id ? this._limitsEl(row, res) : this._slider(row, res));
       } else if (res.kind === 'error') {
         if (res.missing && res.missing.length) {
           const add = (list) => {
@@ -1216,21 +1250,260 @@
       this.insertRow(this.rows.indexOf(row) + 1, `e_${k} = ${text}`);
     }
 
+    // ---------- sliders (1.45.0: own limits and step, ▶ play) ----------
+
+    // The range a slider shows: its own limits (row.slider; any may be missing) else ones picked from the value, always
+    // widened to take in a value typed outside them. step 0 = none of its own (200 positions across the range).
+    _sliderBounds(row, value) {
+      const own = row.slider || {};
+      const bound = niceBound(value);
+      let lo = Number.isFinite(own.min) ? own.min : value < 0 || bound > 10 ? -bound : -10;
+      let hi = Number.isFinite(own.max) ? own.max : bound;
+      lo = Math.min(lo, value);
+      hi = Math.max(hi, value);
+      if (!(hi > lo)) hi = lo + (Math.abs(lo) || 1);
+      return { lo, hi, step: own.step > 0 ? own.step : 0 };
+    }
+
+    // A slider position → the value written into the row: on the step grid from the low end (own step), else rounded to
+    // 1/200 of the range (as before 1.45.0), kept inside the range.
+    _sliderValue(v, { lo, hi, step }) {
+      if (step) {
+        let x = lo + Math.round((v - lo) / step) * step;
+        if (x > hi + step * 1e-9) x -= step;
+        return parseFloat(Math.max(lo, x).toPrecision(12));
+      }
+      const s = (hi - lo) / 200;
+      return parseFloat(Math.min(hi, Math.max(lo, Math.round(v / s) * s)).toPrecision(6));
+    }
+
+    // Dragging or playing a slider fixes its range (saved with the row), so it doesn't move under the pointer.
+    _keepRange(row, lo, hi) {
+      const own = row.slider || {};
+      if (Number.isFinite(own.min) && Number.isFinite(own.max)) return;
+      row.slider = { ...own, min: Number.isFinite(own.min) ? own.min : lo, max: Number.isFinite(own.max) ? own.max : hi };
+    }
+
     _slider(row, res) {
-      const bound = niceBound(res.value);
-      const min = res.value < 0 || bound > 10 ? -bound : -10;
-      const max = bound;
-      const range = el('input', { type: 'range', min, max, step: (max - min) / 200, value: res.value });
-      range.setAttribute('aria-label', `${res.name} slider`);
+      const wrap = el('div', { class: 'row-slider' });
+      const play = el('button', { class: 'sl-play', type: 'button', onclick: () => this.togglePlay(row.id) });
+      const lo = el('button', { class: 'sl-bound sl-lo', type: 'button', title: 'Change the slider’s limits and step', onclick: () => this._openLimits(row, 'min') });
+      const range = el('input', { type: 'range', class: 'sl-range' });
+      // the high end opens the same editor; one tab stop for both is enough
+      const hi = el('span', { class: 'sl-bound sl-hi', title: 'Change the slider’s limits and step', onclick: () => this._openLimits(row, 'max') });
       range.addEventListener('input', () => {
-        const step = Number(range.step);
-        const v = Math.round(Number(range.value) / step) * step;
-        row.text = `${res.name} = ${parseFloat(v.toPrecision(6))}`;
+        if (this._players.has(row.id)) this._stopPlay(row.id, false); // grabbing the slider stops it
+        const b = { lo: Number(range.min), hi: Number(range.max), step: row.slider && row.slider.step > 0 ? row.slider.step : 0 };
+        this._keepRange(row, b.lo, b.hi);
+        row.text = `${wrap.dataset.name} = ${this._sliderValue(Number(range.value), b)}`;
         this._pushText(row);
-        this.update({ skip: row }); // don't rebuild this slider mid-drag
+        this.update({ skip: row }); // don't touch this slider mid-drag
         this.onChange();
       });
-      return el('div', { class: 'row-slider' }, [el('span', {}, InkMath.format(min)), range, el('span', {}, InkMath.format(max))]);
+      wrap.append(play, lo, range, hi);
+      this._fillSlider(wrap, row, res);
+      return wrap;
+    }
+
+    _fillSlider(wrap, row, res) {
+      const p = this._players.get(row.id);
+      const b = p || this._sliderBounds(row, res.value);
+      const name = showName(res.name);
+      wrap.dataset.name = res.name;
+      const play = wrap.querySelector('.sl-play');
+      const range = wrap.querySelector('.sl-range');
+      play.innerHTML = p ? PAUSE_SVG : PLAY_SVG;
+      play.classList.toggle('on', !!p);
+      play.setAttribute('aria-label', `${p ? 'Pause' : 'Play'} ${name}`);
+      play.title = p ? 'Pause' : 'Play: move the value back and forth';
+      range.min = b.lo;
+      range.max = b.hi;
+      range.step = b.step || (b.hi - b.lo) / 200;
+      range.value = res.value;
+      range.setAttribute('aria-label', `${res.name} slider`);
+      const fmt = (v) => InkMath.format(v);
+      wrap.querySelector('.sl-lo').textContent = fmt(b.lo);
+      wrap.querySelector('.sl-hi').textContent = fmt(b.hi);
+      wrap.querySelector('.sl-lo').setAttribute('aria-label', `Limits of ${name}: ${fmt(b.lo)} to ${fmt(b.hi)}${b.step ? `, step ${fmt(b.step)}` : ''}. Change`);
+    }
+
+    // Re-show one row's slider (its play button changed).
+    _refreshRow(row) {
+      const i = this.rows.indexOf(row);
+      const e = this.els.get(row.id);
+      if (i >= 0 && e && this.results[i]) this._renderExtra(row, this.results[i], e);
+    }
+
+    // The limits editor: lowest ≤ name ≤ highest, step. Enter or Done applies, Escape cancels, leaving it applies if valid.
+    _openLimits(row, which) {
+      this._limitsFor = row.id;
+      this._refreshRow(row);
+      const e = this.els.get(row.id);
+      const field = e && e.extra.querySelector(which === 'max' ? '.lim-max' : '.lim-min');
+      if (field) {
+        field.focus();
+        field.select();
+      }
+    }
+
+    _limitsEl(row, res) {
+      const b = this._sliderBounds(row, res.value);
+      const name = showName(res.name);
+      const fmt = (v) => String(parseFloat(v.toPrecision(10)));
+      const field = (cls, label, value, placeholder = '') => {
+        const i = el('input', { class: `lim ${cls}`, spellcheck: false, value, placeholder, autocomplete: 'off' });
+        i.setAttribute('aria-label', label);
+        return i;
+      };
+      const min = field('lim-min', `${name}: lowest value`, fmt(b.lo));
+      const max = field('lim-max', `${name}: highest value`, fmt(b.hi));
+      const step = field('lim-step', `${name}: step (blank for any)`, b.step ? fmt(b.step) : '', 'any');
+      const done = el('button', { class: 'chip lim-done', type: 'button' }, 'Done');
+      const wrap = el('div', { class: 'row-limits', role: 'group' }, [min, el('span', { class: 'lim-name' }, ` ≤ ${name} ≤ `), max, el('span', { class: 'lim-step-wrap' }, [el('span', { class: 'lim-label' }, 'step'), step]), done]);
+      wrap.setAttribute('aria-label', `Limits of ${name}`);
+      const read = (i) => {
+        const t = i.value.trim();
+        if (!t) return null;
+        const v = InkMath.quick(t) ?? Number(t);
+        return Number.isFinite(v) ? v : NaN;
+      };
+      const finish = (focus) => {
+        this._limitsFor = null;
+        this._refreshRow(row);
+        const e = this.els.get(row.id);
+        if (focus && e) e.extra.querySelector('.sl-lo')?.focus();
+      };
+      const apply = (focus) => {
+        const lo = read(min);
+        const hi = read(max);
+        const st = read(step);
+        const badLo = Number.isNaN(lo);
+        const badHi = Number.isNaN(hi);
+        const order = lo !== null && hi !== null && !badLo && !badHi && !(hi > lo);
+        const badStep = Number.isNaN(st) || (st !== null && !(st > 0));
+        min.classList.toggle('bad', badLo || order);
+        max.classList.toggle('bad', badHi || order);
+        step.classList.toggle('bad', badStep);
+        if (badLo || badHi || order || badStep) return false;
+        const limits = sliderLimits({ min: lo ?? undefined, max: hi ?? undefined, step: st ?? undefined });
+        if (limits) row.slider = limits;
+        else delete row.slider;
+        // a value outside the new limits moves to the nearest end
+        const i = this.rows.indexOf(row);
+        const r = this.results[i];
+        if (r && r.kind === 'slider') {
+          let v = r.value;
+          if (limits && Number.isFinite(limits.min) && v < limits.min) v = limits.min;
+          if (limits && Number.isFinite(limits.max) && v > limits.max) v = limits.max;
+          if (v !== r.value) {
+            row.text = `${r.name} = ${v}`;
+            this._pushText(row);
+          }
+        }
+        this._limitsFor = null;
+        this.update();
+        this.onChange();
+        finish(focus);
+        return true;
+      };
+      wrap.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          apply(true);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          finish(true);
+        }
+      });
+      done.addEventListener('click', () => apply(true));
+      wrap.addEventListener('focusout', (e) => {
+        if (wrap.contains(e.relatedTarget) || this._limitsFor !== row.id) return;
+        // clicked elsewhere: keep what is valid, drop what isn't; leave the focus where it went
+        setTimeout(() => {
+          if (this._limitsFor === row.id && !wrap.contains(document.activeElement) && !apply(false)) finish(false);
+        }, 0);
+      });
+      return wrap;
+    }
+
+    // ▶ on a slider: the value moves from one end of the range to the other and back (PLAY_MS per crossing) until paused,
+    // the slider is dragged, the row is typed in, or another note is opened. Several sliders can play at once; one
+    // animation frame loop moves them all and re-evaluates once per frame. Not saved while playing; saved when it stops.
+    togglePlay(rowId) {
+      if (this._players.has(rowId)) this._stopPlay(rowId);
+      else this._startPlay(rowId);
+    }
+
+    isPlaying(rowId) {
+      return this._players.has(rowId);
+    }
+
+    _startPlay(rowId) {
+      const row = this.rows.find((r) => r.id === rowId);
+      const res = row && this.results[this.rows.indexOf(row)];
+      if (!res || res.kind !== 'slider') return;
+      const b = this._sliderBounds(row, res.value);
+      this._keepRange(row, b.lo, b.hi);
+      this._players.set(row.id, { ...b, name: res.name, v: res.value, dir: res.value >= b.hi ? -1 : 1 });
+      this._refreshRow(row);
+      this.graph.setAnimating(true);
+      if (!this._playFrame) {
+        this._playLast = performance.now();
+        this._playFrame = requestAnimationFrame((t) => this._playTick(t));
+      }
+    }
+
+    _stopPlay(rowId, save = true) {
+      if (!this._players.delete(rowId)) return;
+      if (!this._players.size) {
+        cancelAnimationFrame(this._playFrame);
+        this._playFrame = 0;
+        this.graph.setAnimating(false);
+      }
+      const row = this.rows.find((r) => r.id === rowId);
+      if (row) this._refreshRow(row);
+      if (save) this.onChange();
+    }
+
+    _stopAllPlay() {
+      if (!this._players) this._players = new Map();
+      this._players.clear();
+      if (this._playFrame) cancelAnimationFrame(this._playFrame);
+      this._playFrame = 0;
+      if (this.graph) this.graph.setAnimating(false);
+    }
+
+    _playTick(now) {
+      this._playFrame = 0;
+      const dt = Math.min(100, Math.max(0, now - this._playLast)); // a hidden tab pauses rAF: don't jump on return
+      this._playLast = now;
+      let changed = false;
+      for (const [id, p] of this._players) {
+        const row = this.rows.find((r) => r.id === id);
+        const res = row && this.results[this.rows.indexOf(row)];
+        if (!res || res.kind !== 'slider' || res.name !== p.name) {
+          this._players.delete(id); // row deleted or no longer a slider
+          continue;
+        }
+        p.v += (p.dir * (p.hi - p.lo) * dt) / PLAY_MS;
+        if (p.v >= p.hi) {
+          p.v = p.hi;
+          p.dir = -1;
+        } else if (p.v <= p.lo) {
+          p.v = p.lo;
+          p.dir = 1;
+        }
+        const text = `${p.name} = ${this._sliderValue(p.v, p)}`;
+        if (text !== row.text) {
+          row.text = text;
+          this._pushText(row);
+          changed = true;
+        }
+      }
+      if (changed) this.update();
+      if (this._players.size) this._playFrame = requestAnimationFrame((t) => this._playTick(t));
+      else this.graph.setAnimating(false);
     }
 
     // ---------- graph controls & settings ----------

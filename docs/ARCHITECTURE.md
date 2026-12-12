@@ -44,7 +44,8 @@ holds an API key.
 
 - **A row's `text` is plain text and is the single source of truth** (stored in the note, evaluated, graphed). The
   typeset editor is only a way to edit it. Don't store LaTeX.
-- Saved calc data (`note.calc`): `{ v: 2, settings, view, rows: [{ id, text, color, hidden, table?, seed? }] }`. `seed` (1.36.0, an integer,
+- Saved calc data (`note.calc`): `{ v: 2, settings, view, rows: [{ id, text, color, hidden, table?, seed?, slider? }] }`. `slider` (1.45.0)
+  is `{ min?, max?, step? }`, see "Sliders". `seed` (1.36.0, an integer,
   only on a row whose 🎲 was pressed) picks that row's random numbers; see "Random numbers".
 - Evaluation pipeline in `mathlib.js`: `rewrite()` (= `rewriteLogBase`, `rewriteElements`, then `rewriteIntegral`) → `tokenize` → `parseTokens`
   → `compile` (closures) → `evaluate(rows)` returns one result per row (`kind`: `value | graph | func | def | slider |
@@ -66,6 +67,30 @@ holds an API key.
   an element/number argument. Data comes from `globalThis.InkElements`.
 - **Settings panel** ("Calc settings", the wrench): typeset switch (global setting, not per note), angle mode, grid, view
   range, labels. Per-note settings live in `note.calc.settings`.
+- **Sliders** (`_slider`, `_fillSlider`, `_sliderBounds`, `_sliderValue`, `_limitsEl`, play: `togglePlay`/`_startPlay`/`_stopPlay`/
+  `_playTick`; 1.45.0). A row whose result is `kind: 'slider'` (plain `name = number`) shows `.row-slider`: ▶ `.sl-play`, the low end
+  `.sl-lo` (a button), the `<input type=range class=sl-range>`, the high end `.sl-hi` (a span; same click, one tab stop is enough).
+  - Range: `row.slider` (`{ min?, max?, step? }`, cleaned by `sliderLimits()` on load: finite, min < max, step > 0, else dropped) else
+    automatic from the value as before (`niceBound`: [−10, 10] for |v| ≤ 10, else ±the next round number); always widened to include the
+    value (typing `a = 50` past the limits shows 50 as the end; not saved). Without a step the range has 200 positions and values round to
+    1/200 of the range, 6 significant figures (as before); with one, values are `min + k·step` (12 significant figures to drop float noise).
+  - Dragging or playing a slider with no saved min/max saves the current ones (`_keepRange`): the automatic range follows the value, so it
+    used to jump under the pointer after a drag.
+  - In-place updates: `_renderExtra` fills an existing `.row-slider` for the same name instead of rebuilding it (keeps focus on ▶ or the
+    range while values change); while `_limitsFor === row.id` it leaves the open `.row-limits` alone. During a drag `update({ skip: row })`
+    still skips the row.
+  - Limits editor (`.row-limits`, role=group): clicking either end opens it (`_openLimits`, focuses min or max). Fields accept anything
+    `InkMath.quick` reads (`2pi`); blank min/max = automatic, blank step = none. Enter / Done applies (invalid fields get `.bad`, nothing
+    applied: unreadable, max ≤ min, step ≤ 0), Escape cancels, focus leaving applies if valid else cancels. A value outside new limits is
+    moved to the nearest end (row text rewritten); it is not snapped to a new step.
+  - Play: `this._players` (Map row id → `{ lo, hi, step, name, v, dir }`, the range frozen at start), one `requestAnimationFrame` loop
+    (`_playFrame`). Each frame: `v += dir·(hi−lo)·dt/PLAY_MS` (PLAY_MS = 5000, dt capped at 100 ms), bounce at the ends, the text
+    `name = _sliderValue(v)` written with `_pushText` (no `onChange`), then one `update()` for all sliders. Stops: ▶ again (saves once via
+    `onChange`), a drag on the range, typing in the row (`_textChanged`), the row deleted or no longer a slider (checked each frame),
+    `load()` (another note). The play state is not saved. `graph.setAnimating(true)` while any plays: `_contourGrid` uses the coarse
+    grid (2·CELL) as while panning. Measured (headless, 1000×640): `a` playing under `y = sum_{n=1}^{60} sin(n a x)/n`, `x^2 + a y^2 = 9`,
+    `sin(a x y) = 0.5`: frame median 16.7 ms, p95 33 ms (66.7 / 100 ms before the coarse grid); light rows 60 fps.
+  - Known: a playing slider changes its row's text every frame, so an Undo toast offered meanwhile refuses ("changed since").
 - **Undo after a delete** (1.44.0; `CalcEditor._undoable(message, before, focusId)`): `deleteRow` (when the row had text or a table) and
   `clear()` (when any row had content) keep the old `this.rows` array (`before`; rows are replaced, never mutated in place, so the old
   objects are intact) and call `onNotice(message, { action: 'Undo', onAction })`; app.js's `toast(text, { action, onAction })` shows the
@@ -345,8 +370,10 @@ holds an API key.
   a worker `error` event rejects all pending. `_postRows()` runs in `update()` before `graph.setItems`, and posts only when the JSON key
   of rows + settings changed (so colour/theme changes don't re-evaluate in the worker).
 - `GraphView` (`opts.searchPOIs`): `_visiblePOIs()` calls `_requestPOIs()` instead of `_computePOIs()` when it is set and `options.poi !==
-  'off'`. One search in flight (`_poiBusy`); a change meanwhile sets `_poiAgain` and asks again when the answer comes. An answer is used
-  only if `this.items` is still the array it was asked for (else dropped). Until it comes, the previous dots stay up (world coordinates);
+  'off'`. One search in flight (`_poiBusy`); a change meanwhile sets `_poiAgain` and asks again when the answer comes. An answer is always
+  used (since 1.45.0; before, one that came after the rows changed was dropped, which left old dots up for as long as a slider was dragged
+  or played); if the rows changed meanwhile, dots of rows no longer on the graph are filtered out, and `_poiAgain` brings the fresh
+  answer next. Until it comes, the previous dots stay up (world coordinates);
   `setItems` drops dots whose owners are gone. A rejection sets `opts.searchPOIs = null` for good and searches on the page.
 - Measured (`sin(x y) = 0.5`, `x^2 + y^2 < 9`, a 60-term `sum`, a Lissajous curve, 1100×760, headless Chromium here): the worst redraw
   during and after a pan went from 296 ms (the search, after the drag) to 24.5 ms.

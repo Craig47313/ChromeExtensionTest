@@ -2,6 +2,18 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Slider play: bounce, one shared frame loop, not saved while playing (1.45.0)
+
+- Chosen: ▶ moves the value across the range and back (5 s per crossing), like Desmos's default "oscillate" mode. All playing sliders share
+  one `requestAnimationFrame` loop and one `update()` per frame. Nothing is saved while it plays; the value is saved when it stops.
+- Rejected: saving every frame (the save is debounced 450 ms, so it would never fire while playing; and other open windows would reload the
+  note on every write); a setInterval timer (keeps running in a hidden tab; rAF pauses there); speed and loop-mode options (can be added
+  later as fields of `row.slider` if asked for).
+- Dragging or playing freezes an automatic range into `row.slider` (saved). Rejected: keeping the range automatic, which made the thumb
+  jump when the value crossed a round number (25 → 12 changed ±30 to ±20).
+- Worker answers for points of interest are now used even when the rows changed since the search began (filtered to rows still shown).
+  Rejected: keep dropping them, which left dots at the old curve for the whole time a slider played or was dragged.
+
 ## Undo for deletes is a toast button, not an undo stack (1.44.0)
 
 - Chosen: after deleting a row or table, or Clear all, a toast offers Undo for 4.2 s; it restores the previous row array only if the rows
