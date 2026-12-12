@@ -598,3 +598,25 @@ test('lists: L[L > 2] keeps the items where the test holds', () => {
     assert.deepEqual(v(back).value, v(text).value, `${text} → ${back}`);
   }
 });
+
+test('lists: [body for n = list] makes one item per item', () => {
+  const rows = ['L = [1, 2, 3]'];
+  const v = (t, more = []) => M.evaluate([...rows, ...more, t].map((text) => ({ text })))[rows.length + more.length];
+  assert.deepEqual(v('[n^2 for n = [1...5]]').value, [1, 4, 9, 16, 25]);
+  assert.deepEqual(v('[2k + 1 for k = L]').value, [3, 5, 7]);
+  assert.deepEqual(v('[n^2 for n = L[L > 1]]').value, [4, 9]);
+  assert.equal(v('total([n^2 for n = [1...10]])').value, 385);
+  assert.deepEqual(v('M = [n/2 for n = [2, 4]]').value, [1, 2], 'a definition may contain the = of a comprehension');
+  assert.deepEqual(v('(L, [k^2 for k = L])').points, [[1, 1], [2, 4], [3, 9]]);
+  assert.equal(v('[x for x = [1, 2]]').kind, 'value', 'the loop variable is bound: x here is not a graph');
+  assert.match(v('[n for n = 5]').message, /put a list/);
+  assert.match(v('[[1] for n = [1, 2]]').message, /can’t hold a list/);
+  assert.match(v('[n for 3 = [1]]').message, /put a variable/);
+  assert.match(v('[m for m = [1, 2]] + n').message, /Undefined variable “n”/, 'the variable is local to the brackets');
+  for (const text of ['[n^2 for n = [1...5]]', '[2k + 1 for k = L]']) {
+    const back = M.fromLatex(M.toLatex(text));
+    assert.equal(back.includes(' for '), true, back);
+    assert.deepEqual(v(back).value, v(text).value, `${text} → ${back}`);
+  }
+  assert.ok(M.typeset('[n^2 for n = [1...5]]'), 'it typesets');
+});

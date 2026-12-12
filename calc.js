@@ -328,7 +328,7 @@
         supSubsRequireOperand: true,
         charsThatBreakOutOfSupSub: '+-=<>', // x^2+1: the + leaves the exponent
         autoCommands: 'pi tau phi theta sqrt int infty sum prod', // typing int gives ∫ with boxes for its limits
-        autoOperatorNames: 'sin cos tan sec csc cot asin acos atan arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join mass protons neutrons abundance halflife molar density radius',
+        autoOperatorNames: 'sin cos tan sec csc cot asin acos atan arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join for mass protons neutrons abundance halflife molar density radius',
         handlers: {
           edit: () => {
             // Only what is typed in the focused row counts: loading and re-laying-out the editor must not rewrite stored text.

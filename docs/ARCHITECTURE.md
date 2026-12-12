@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.16.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.17.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -102,7 +102,11 @@ holds an API key.
   The `toML` forms are `[ … ]` with `…` for ranges. MathQuill auto-closes `[`.
 - **Filtering:** `L[L > 2]` (also `< <= >= !=` and `≤ ≥ ≠`): the tokenizer emits comparison tokens, `bracketBody` (non-literal) turns `expr <op> expr` into `{t:'filter', a, op, b}` and `compile` of `index` keeps the
   items whose test (zipped, `FILTER_OPS`) holds. The tested side must be a list as long as the indexed one (`L[L>2]`, `L[M>3]`), else "has to be about the list itself". Round-trips as `L\left[L>3\right]`.
-- **Not done:** list comprehension (`[n^2 for n = ...]`), `random`, `sort` by another list, lists in restrictions, tables, regression, histograms.
+- **Comprehensions:** `[n^2 for n = [1...5]]` -> `{t:'comp', body, v, a: sourceList}`. `for` is in `WORDS` (part of `RESERVED`, so it isn't split into f·o·r) and `startsPrimary` refuses it, so it ends the item
+  instead of being multiplied. `walk`/`subst` bind `v` in `body` like a sum's variable; `compile` evaluates the body once per item (shares the `__work` budget with sums); the result must be numbers. A row may contain the `=` inside brackets
+  (`hasEqualsOutsideBrackets` replaces the old `includes('=')` checks in `parseRow` and `typesetPlain`). `toLatexNode` writes `\left[body\operatorname{for}n=L\right]`; `fromLatex` turns `\operatorname{for}` into ` for `.
+  In the editor, `^` opens an exponent box: press Right to leave it before typing `for` (as in Desmos). `for` is in `calc.js` `autoOperatorNames`.
+- **Not done:** `random`, `sort` by another list, lists in restrictions, tables, regression, histograms.
   (User functions already work on lists: `f(x) = x^2 + 1` then `f(L)` is `[2, 5, 10]`, because the body's operators broadcast.)
 
 ### Sums and products (`sum`, `prod`; AST node `{ t: 'sum', op: '+'|'*', body, v, lo, hi }`)

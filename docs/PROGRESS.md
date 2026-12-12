@@ -5,6 +5,15 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: list comprehensions `[n^2 for n = [1...5]]` (Inkwell 1.17.0)
+
+- `lib/mathlib.js`: `comp` node (parser in `bracketBody`, walk/subst/simp/derive/compile/toML/toLatexNode), `for` word, `hasEqualsOutsideBrackets`, `fromLatex` keeps spaces around `for`; `calc.js` `autoOperatorNames`; README; manifest 1.17.0.
+- Gotcha found while testing: `n^2 for n` parsed as `n^2 * for * n` (implicit multiplication swallowed the word), and a row `M = [n/2 for n = ...]` hit the "Only one =" check. Both fixed (see ARCHITECTURE "Comprehensions").
+- Verified: unit tests 130 pass (new `lists: [body for n = list] ...`); fuzz at 3 more seeds x 6000 rounds with `for` added; `node tests/e2e/run.js calc` passes with a comprehension typed in MathQuill (`[n^2`, Right, `for n=L]` -> `[1, 4, 9, 16, 25]`).
+- Not verified: the rest of the e2e files after this change (CI runs them).
+
+---
+
 ## 2026-12-12: list filters `L[L > 2]` (Inkwell 1.16.0, same version)
 
 - `lib/mathlib.js`: comparison tokens in the tokenizer (`< > <= >= !=`, and `≤ ≥ ≠` normalised), `{t:'filter'}` inside `[ ]`, `FILTER_OPS`, typeset/LaTeX for it. Docs: ARCHITECTURE "Filtering", README.

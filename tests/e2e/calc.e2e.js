@@ -468,6 +468,9 @@ module.exports = {
     await line('L[2]+total(L)');
     await line('(L,L^2)');
     await line('L[L>3]');
+    await page.keyboard.type('[n^2'); // ^ opens the exponent box: Right steps out of it, as in Desmos
+    await page.keyboard.press('ArrowRight');
+    await line('for n=L]');
     await page.waitForTimeout(500);
     assert.equal(await text(page, 1), 'L=[1...5]');
     assert.equal(await text(page, 2), 'L[2]+total(L)');
@@ -477,6 +480,8 @@ module.exports = {
     assert.match(out[1], /17/);
     assert.equal(await text(page, 4), 'L[L>3]');
     assert.match(out[3], /\[4, 5\]/, 'a filter typed in the editor');
+    assert.equal(await text(page, 5), '[n^2 for n=L]');
+    assert.match(out[4], /\[1, 4, 9, 16, 25\]/, 'a comprehension typed in the editor');
     assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
     // the dots are drawn at (1, 1), (2, 4) and (3, 9) in the row's colour (the default view is 40 px per unit)
     const pixel = (wx, wy) =>
