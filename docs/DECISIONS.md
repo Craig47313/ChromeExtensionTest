@@ -2,7 +2,17 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
-## Keyboard trace on equations: walk the curve with Newton, not the drawn polyline (1.40.0)
+## Points of interest in a Worker that evaluates the rows itself (1.42.0)
+
+- **Decision:** move only the POI search into a Worker (`lib/poi-worker.js`); the worker gets the rows as data and evaluates them with
+  its own copy of `InkMath`, then runs the same pure `InkPOI.compute` the page uses. Drawing stays on the page (with the 1.41.0 cache).
+- **Why:** measured first: after 1.41.0 a pan's frames were 13 ms, but the search after it was 277 ms in one block (a freeze); compiled
+  row functions are closures and can't be posted, so the rows go instead. Keeping a sync fallback (`_computePOIs`) keeps the unit tests
+  and any browser without workers working.
+- **Rejected:** contours in the worker too (async drawing would leave curves missing or stale while panning, and frames are already
+  ~13 ms); slicing the search across frames with a generator (one row's search alone was 115 ms, so slices would still be long);
+  OffscreenCanvas rendering (a rewrite of the drawing code for little gain).
+
 
 - **Decision:** ←/→ on an equation predict a step along the tangent and project back onto F = 0 with Newton (`_walkCurve`), keeping a
   "→ direction" (`k.tan`) so the walk goes continuously round closed curves and straight through self-crossings.

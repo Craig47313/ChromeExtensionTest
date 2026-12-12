@@ -18,6 +18,7 @@ const makeCanvas = () => ({
   width: 800,
   height: 600,
 });
+require('../lib/poi.js'); // the search itself (1.42.0); GraphView calls InkPOI.compute
 require('../lib/graph.js');
 const M = require('../lib/mathlib.js');
 
@@ -140,4 +141,70 @@ test('a curve lying along an axis has no zeros there (was one dot per sample)', 
   assert.equal(xy.length, 1, 'only the crossing of its two lines');
   assert.ok(has(xy, 0, 0, 'intersection'));
   assert.ok(has(pois(['y = 0', 'y = x']), 0, 0, 'intersection'));
+});
+
+// InkPOI.compute is pure (1.42.0): lib/poi-worker.js runs it on the rows it evaluates itself.
+test('InkPOI.compute: the same points as GraphView, from items built the way the worker builds them', () => {
+  const texts = ['y = x^2 - 4', 'x^2 + y^2 = 9', '(cos(t), sin(2t))', 'y < x'];
+  const rows = texts.map((text, i) => ({ id: `r${i}`, text }));
+  const items = M.evaluate(rows).flatMap((r, i) => (['graph', 'implicit', 'param'].includes(r.kind) ? [{ ...r, rowId: rows[i].id }] : []));
+  const direct = globalThis.InkPOI.compute(items, { cx: 0, cy: 0, sx: 40, sy: 40 }, 800, 600).map((p) => `${p.kinds.join('+')} ${p.x.toFixed(4)} ${p.y.toFixed(4)}`);
+  const viaView = pois(texts).map((p) => `${p.kinds.join('+')} ${p.x.toFixed(4)} ${p.y.toFixed(4)}`);
+  assert.deepEqual(direct, viaView);
+  assert.ok(direct.length > 10);
+});
+
+test('InkPOI.compute: nothing for an empty canvas or no curves; only the part in view', () => {
+  const items = M.evaluate([{ text: 'y = x^2 - 4' }]).map((r) => ({ ...r, rowId: 'a' }));
+  assert.deepEqual(globalThis.InkPOI.compute(items, { cx: 0, cy: 0, sx: 40, sy: 40 }, 0, 0), []);
+  assert.deepEqual(globalThis.InkPOI.compute([], { cx: 0, cy: 0, sx: 40, sy: 40 }, 800, 600), []);
+  // view x from 1 to 21: the zero at 2 only
+  const right = globalThis.InkPOI.compute(items, { cx: 11, cy: 0, sx: 40, sy: 40 }, 800, 600);
+  assert.deepEqual(right.map((p) => [p.kind, +p.x.toFixed(4)]), [['zero', 2]]);
+});
+
+test('point keys are unique: mirror-image points of the same rows and kind (1.40.0)', () => {
+  const p = globalThis.InkPOI.compute(
+    M.evaluate([{ text: 'x^2 + y^2 = 9' }, { text: 'x^2 = y^2' }]).map((r, i) => ({ ...r, rowId: `r${i}` })),
+    { cx: 0, cy: 0, sx: 40, sy: 40 },
+    800,
+    600
+  );
+  const crossings = p.filter((q) => q.kinds.includes('intersection') && q.owners.length === 2);
+  assert.equal(crossings.length, 4, 'the circle meets both lines twice');
+  assert.equal(new Set(crossings.map((q) => q.key)).size, 4, 'four different keys (it was two before 1.40.0: only x was in the key)');
+});
+
+
+test('GraphView with a worker: shows its answer, drops answers for rows that changed meanwhile, falls back to the page if it fails', async () => {
+  const g = new globalThis.GraphView(makeCanvas());
+  g.width = 800;
+  g.height = 600;
+  g.setView({ cx: 0, cy: 0, sx: 40, sy: 40 });
+  const itemsOf = (text) => M.evaluate([{ id: 'a', text }]).map((r) => ({ ...r, rowId: 'a', color: '#000' }));
+  const asked = [];
+  g.opts.searchPOIs = (view, width, height) =>
+    new Promise((resolve) => asked.push({ resolve, answer: () => resolve(globalThis.InkPOI.compute(g.items, view, width, height)) }));
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  g.setItems(itemsOf('y = x^2 - 4'));
+  assert.deepEqual(g._visiblePOIs(), [], 'nothing yet: the search is in the worker');
+  assert.equal(asked.length, 1);
+  g.setItems(itemsOf('y = x^2 - 9')); // the row changes while the worker is busy
+  g._visiblePOIs();
+  assert.equal(asked.length, 1, 'one search at a time');
+  asked[0].resolve([{ x: 2, y: 0, kind: 'zero', kinds: ['zero'], owners: ['a'], key: 'old' }]);
+  await tick();
+  assert.deepEqual(g.pois, [], 'the answer for the old row is dropped');
+  assert.equal(asked.length, 2, 'and the search is asked again');
+  asked[1].answer();
+  await tick();
+  assert.ok(g.pois.some((p) => p.kind === 'zero' && Math.abs(p.x - 3) < 1e-6), 'zeros of x² − 9 from the worker');
+
+  g.opts.searchPOIs = () => Promise.reject(new Error('worker failed'));
+  g.setItems(itemsOf('y = x^2 - 1'));
+  g._visiblePOIs();
+  await tick();
+  assert.equal(g.opts.searchPOIs, null, 'a failed worker is not asked again');
+  assert.ok(g._visiblePOIs().some((p) => p.kind === 'zero' && Math.abs(p.x - 1) < 1e-6), 'the page searches instead');
 });

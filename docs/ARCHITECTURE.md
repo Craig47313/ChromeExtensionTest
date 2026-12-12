@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.41.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.42.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -319,8 +319,34 @@ holds an API key.
   Items are new objects on every `setItems`, so edits, sliders and reroll invalidate by identity; a view or size change by key.
 - Effect (probe in the session scratchpad, `sin(x y) = 0.5`, `x^2 + y^2 < 9`, a 60-term `sum`, a Lissajous curve, 1100×760): a hover
   redraw went from a median 24 ms to 1.4 ms. Panning still resamples every frame (13 ms median, with the 2× coarser drag grid).
-- The POI search is not part of this cache (it has its own `_poiDirty`); it is the remaining cost: 277 ms once after a pan for the rows
-  above (115 ms of it the `sum` graph alone).
+- The POI search is not part of this cache (it has its own `_poiDirty`); since 1.42.0 it runs in a Worker (next section). It cost 277 ms
+  on the page once after a pan for the rows above (115 ms of it the `sum` graph alone).
+
+### Points of interest in a Worker (1.42.0; `lib/poi.js`, `lib/poi-worker.js`, `CalcEditor._poiSearcher`, `GraphView._requestPOIs`)
+
+- The search is a pure function `InkPOI.compute(items, view, width, height)` in `lib/poi.js` (the former body of `_computePOIs`, with
+  `safe`/`bisect`/`golden`; `bisect` and `golden` left `graph.js`). `app.html` loads `lib/poi.js` before `lib/graph.js`.
+  `GraphView._computePOIs()` still exists: `this.pois = InkPOI.compute(...)` (sync; used when there is no worker and by the unit tests).
+- `lib/poi-worker.js` (`importScripts('mathlib.js', 'contour.js', 'poi.js')`): message `{ type: 'rows', key, rows, settings }` →
+  `InkMath.evaluate(rows, settings)` → items of kind graph / implicit / param that aren't hidden, with `rowId`; `{ type: 'search', id, view,
+  width, height }` → `{ type: 'pois', id, pois }` or `{ type: 'error', id, message }`. The rows are evaluated again in the worker
+  (functions can't be posted); rows sent are `{ id, text, hidden, table?, seed? }` and settings `{ angle }`, the same inputs
+  `CalcEditor.update` evaluates on the page.
+- `CalcEditor._poiSearcher()` starts the worker (`new Worker('lib/poi-worker.js')`, resolved against app.html) and returns
+  `(view, width, height) → Promise<pois>` (null if `Worker` is missing or throws). Each search times out after `POI_TIMEOUT` = 8000 ms;
+  a worker `error` event rejects all pending. `_postRows()` runs in `update()` before `graph.setItems`, and posts only when the JSON key
+  of rows + settings changed (so colour/theme changes don't re-evaluate in the worker).
+- `GraphView` (`opts.searchPOIs`): `_visiblePOIs()` calls `_requestPOIs()` instead of `_computePOIs()` when it is set and `options.poi !==
+  'off'`. One search in flight (`_poiBusy`); a change meanwhile sets `_poiAgain` and asks again when the answer comes. An answer is used
+  only if `this.items` is still the array it was asked for (else dropped). Until it comes, the previous dots stay up (world coordinates);
+  `setItems` drops dots whose owners are gone. A rejection sets `opts.searchPOIs = null` for good and searches on the page.
+- Measured (`sin(x y) = 0.5`, `x^2 + y^2 < 9`, a 60-term `sum`, a Lissajous curve, 1100×760, headless Chromium here): the worst redraw
+  during and after a pan went from 296 ms (the search, after the drag) to 24.5 ms.
+- Keyboard trace: `_kbdStartCurve`, `_walkCurve` and Page Up/Down read `this.pois` as they are; right after a view change they may be the
+  previous search's (still correct points, but new ones in view are missing until the worker answers).
+- Tests: `tests/graph-poi.test.js` loads `lib/poi.js`; +3 tests (InkPOI.compute equals GraphView's result; empty canvas / off-view;
+  unique keys) and +1 for the worker plumbing with a fake `searchPOIs` (dropped stale answer, re-ask, fallback on rejection). The worker
+  file itself runs only in the browser (e2e: every POI test goes through it).
 
 ### Graph keyboard and screen-reader access (1.35.0; `_key`, `_kbd*`, `announce`, `_drawKbd` in `lib/graph.js`)
 
@@ -353,7 +379,7 @@ holds an API key.
   the first POI of the row passed on the step (projection in (0, 1], within 4 px of the step line) or within 0.6 L of where it lands,
   never the POI it is leaving (`k.poi` before the step). Failure: "The curve can’t be followed from here." + the spot. PageUp/Down on an
   equation still jump POIs (and set `k.curve`, so arrows continue from the POI). Home/End do nothing on equations.
-- POI keys (`add` in `_computePOIs`) are `kind:owners:x,y` (both to 6 significant digits) since 1.40.0; before, only x, so a circle's two
+- POI keys (`add` in `InkPOI.compute`) are `kind:owners:x,y` (both to 6 significant digits) since 1.40.0; before, only x, so a circle's two
   crossings with x² = y² at (2.121, ±2.121) shared a key (pinning one pinned both; the trace announced the wrong one).
 - Drawing: `_drawKbd` (only while focused) = ring (r 9) + dot in the item colour and a `_tag` with `spot.tag` (coordinates form), placed
   with the same `this._placed` list as pinned POI labels so they don't overlap.
@@ -458,7 +484,7 @@ holds an API key.
   selects its row. Points of interest: see below. `calc.js` `GRAPHABLE` includes `implicit` (colour dot, hide, select).
 - Round trip: `toLatex` writes relations (`\le`, `\ge`), `fromLatex` reads them. In the editor `+ - = < >` leave an exponent, so `x^2+y^2=4` types as written.
 
-#### Points of interest for implicit and parametric curves (`GraphView._computePOIs`, `lib/graph.js`)
+#### Points of interest for implicit and parametric curves (`InkPOI.compute`, `lib/poi.js`; was `GraphView._computePOIs` before 1.42.0)
 
 - Same marker kinds and labels as for functions (`zero`, `y-intercept`, `intersection`, `max`, `min`); no new UI. Capped with the rest at 400 POIs.
 - Snapping (1.35.0): `add` sets |x| < 1e-7 × view width and |y| < 1e-7 × view height to 0 (was 1e-12: the golden-section minimum of
@@ -467,7 +493,7 @@ holds an API key.
 - **One dot per place** (1.31.0): `add(x, y, kind, owners)` merges a point within 3 px of one already found: the old point gains the
   kind in `p.kinds` and the owners in `p.owners`; `p.kind` stays the first kind found (it is part of `p.key`, used for pinning). The
   hover/pinned tag lists every kind, `(0, 2)  maximum, y-intercept`. Before 1.31.0 the second point was simply dropped.
-- Shared helpers inside `_computePOIs`: `grad(F, x, y)` (central differences, step 1e-7 × view span), `pxDist(F, x, y)` = |F| / |∇F|
+- Shared helpers inside `InkPOI.compute`: `grad(F, x, y)` (central differences, step 1e-7 × view span), `pxDist(F, x, y)` = |F| / |∇F|
   in screen units (distance to the curve F = 0 in pixels), `newton2(P, Q, x, y)` (Newton on two equations, central-difference
   Jacobian with step 1e-5 × span, ≤ 10 steps, null when the Jacobian is singular), `touches(grid, vals, h, found, px)` (local
   minimum of |h| on the grid without a sign change, refined with `golden`, kept when `px(t, h(t)) < 0.05` pixels), `segsOf(c)`

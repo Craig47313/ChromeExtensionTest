@@ -7,11 +7,12 @@ Last updated: 2026-12-12.
 
 ## Now
 
-1. **Heavy equations off the main thread** (item 1 below).
+1. Nothing in progress. Next: item 4 (audio trace) or the items that need a person.
 
 ## Next round (from the session report of 2026-12-12; rough priority)
 
-1. Heavy equations off the main thread: contour + points of interest in a Worker (`sin(x y) = 0.5` costs ~40 ms per search today).
+1. ~~Heavy equations off the main thread~~: redraw cache in 1.41.0, points-of-interest search in a Worker in 1.42.0. Contours are still
+   sampled on the page while panning (13 ms median with heavy rows; the drag grid is 2× coarser); not worth a worker today.
 2. ~~Trace along an equation's curve from the keyboard~~ done in 1.40.0.
 3. ~~Drop a .csv file onto a table~~ done in 1.39.0 (also a note-menu item).
 4. Audio trace: tones whose pitch follows y while tracing with the keyboard. Off by default.
@@ -25,6 +26,7 @@ graph from the keyboard (1.35), small parser gaps (1.35, 1.36, 1.38), fit over p
 
 ## Done this session (2026-12-12), newest first
 
+- 1.42.0: the points-of-interest search runs in a Worker: no freeze after a pan or zoom (worst redraw 296 ms → 25 ms).
 - 1.41.0: graph redraws (hover, keyboard trace, selection) reuse the sampled curves: 24 ms → 1.4 ms with heavy rows.
 - 1.40.0: ← → follow an equation's curve (round a circle, straight through crossings), stopping at its points of interest.
 - 1.39.0: drop a .csv / .tsv / .txt file on the calculator, or Import table from a file… in the note menu.

@@ -41,6 +41,7 @@
   }
 
   // How a table's y column is drawn (saved on the column only when it differs from the default).
+  const POI_TIMEOUT = 8000; // ms before a points-of-interest search in the worker is given up and done on the page
   const MAX_IMPORT = 2 * 1024 * 1024; // bytes; _pasteBlock reads at most 5000 lines anyway
   const STYLES = [
     ['points', 'Points'],
@@ -104,6 +105,7 @@
         onSelect: (rowId, how) => this.select(rowId, { focus: !(how && how.keyboard) }),
         onPointDrag: (d) => this._dragPoint(d),
         onPointDragEnd: () => this.onChange(),
+        searchPOIs: this._poiSearcher(),
       });
 
       // Clicking the blank area under the list jumps to the empty last row.
@@ -120,6 +122,66 @@
       ]);
       rowsEl.after(this.footEl);
       this._listenForFileDrops(rowsEl.closest('.calc-pane') || rowsEl.parentElement || rowsEl); // the graph too: a file dropped there must not open in place of the app
+    }
+
+    // ---------- points of interest in a Worker ----------
+
+    // A function (view, width, height) → Promise of the points of interest, computed in lib/poi-worker.js from the rows that
+    // _postRows sent last. null where workers can't start (GraphView then searches on the page, as before 1.42.0).
+    _poiSearcher() {
+      let worker;
+      try {
+        if (typeof Worker !== 'function') return null;
+        worker = new Worker('lib/poi-worker.js');
+      } catch (_) {
+        return null;
+      }
+      const waiting = new Map();
+      let n = 0;
+      const failAll = (err) => {
+        for (const w of waiting.values()) {
+          clearTimeout(w.timer);
+          w.reject(err);
+        }
+        waiting.clear();
+      };
+      worker.onmessage = (e) => {
+        const m = e.data || {};
+        const w = waiting.get(m.id);
+        if (!w) return;
+        waiting.delete(m.id);
+        clearTimeout(w.timer);
+        if (m.type === 'pois') w.resolve(m.pois);
+        else w.reject(new Error(m.message || 'search failed'));
+      };
+      worker.onerror = (e) => {
+        e.preventDefault();
+        failAll(new Error(e.message || 'worker failed'));
+      };
+      this._poiWorker = worker;
+      this._poiRowsKey = '';
+      return (view, width, height) =>
+        new Promise((resolve, reject) => {
+          const id = ++n;
+          // a worker that never answers (it shouldn't) must not leave the graph without points: the page searches instead
+          const timer = setTimeout(() => {
+            waiting.delete(id);
+            reject(new Error('timed out'));
+          }, POI_TIMEOUT);
+          waiting.set(id, { resolve, reject, timer });
+          worker.postMessage({ type: 'search', id, view: { cx: view.cx, cy: view.cy, sx: view.sx, sy: view.sy }, width, height });
+        });
+    }
+
+    // Send the rows to the worker when they changed (before GraphView asks it to search, so the search sees them).
+    _postRows() {
+      if (!this._poiWorker) return;
+      const rows = this.rows.map((r) => ({ id: r.id, text: r.text, hidden: !!r.hidden, ...(r.table ? { table: r.table } : {}), ...(Number.isInteger(r.seed) ? { seed: r.seed } : {}) }));
+      const settings = { angle: this.settings.angle };
+      const key = JSON.stringify([rows, settings]);
+      if (key === this._poiRowsKey) return;
+      this._poiRowsKey = key;
+      this._poiWorker.postMessage({ type: 'rows', key, rows, settings });
     }
 
     // ---------- importing data files ----------
@@ -999,6 +1061,7 @@
           items.push(item);
         }
       });
+      this._postRows();
       this.graph.setItems(items);
       if (this.fitBtn) this.fitBtn.hidden = !this.graph.hasDataPoints();
       // a scatter plot, histogram or box plot that starts entirely off screen (data like (L, M) with big numbers): bring it into view once

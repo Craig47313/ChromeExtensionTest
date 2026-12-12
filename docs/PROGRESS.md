@@ -5,7 +5,22 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
-## 2026-12-12: redraws reuse sampled curves (Inkwell 1.41.0)
+## 2026-12-12: points of interest in a Worker (Inkwell 1.42.0)
+
+- Finishes next-round item 1. The POI search (zeros, extrema, intersections) moved into `lib/poi.js` as the pure `InkPOI.compute` and runs
+  in `lib/poi-worker.js`, which evaluates the rows itself. The page keeps the previous dots until the answer comes. With four heavy rows
+  the worst redraw during and after a pan went from 296 ms to 24.5 ms (the search no longer runs on the page at all).
+- Files: `lib/poi.js` (new), `lib/poi-worker.js` (new), `lib/graph.js` (`_computePOIs` delegates; `_requestPOIs`; `setItems` drops dots
+  of removed rows; `bisect`/`golden` moved), `calc.js` (`POI_TIMEOUT`, `_poiSearcher`, `_postRows`, `searchPOIs` option), `app.html`
+  (script tag), `tests/graph-poi.test.js` (+4), `manifest.json` 1.42.0, `docs/ARCHITECTURE.md` (new section, POI section renamed),
+  `docs/DECISIONS.md`, `docs/PLAN.md`.
+- Verified: unit tests 170 pass; full e2e `AXE_PATH=… node tests/e2e/run.js`: all passed, 16 files, 61 tests (every POI assertion now
+  goes through the worker); probe `perf-pan2.js` (no page-side search during the pan) in the session scratchpad.
+- Not verified: on a slow real laptop (numbers are from headless Chromium in a cloud container); the worker in Chrome's side panel
+  specifically (e2e opens app.html in a tab; same extension origin, so the same rules should apply).
+- Known: right after a view change the keyboard trace may use the previous search's points until the worker answers (ms to a few
+  hundred ms with heavy rows).
+
 
 - First step of next-round item 1 (heavy equations). Measured before changing anything: every pointer move over the graph re-renders,
   and every render resampled every function, contour, shaded region and t-curve. `GraphView._memo` now keeps those per item for the
