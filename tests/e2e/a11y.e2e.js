@@ -54,7 +54,7 @@ module.exports = {
       const ink = await open(`chrome-extension://${ids.inkwell}/app.html?tab=1`);
       await audit(ink, `Inkwell notes (${scheme})`, found, source);
       for (const [label, note] of [
-        ['calculator', { type: 'calc', title: 'Calc a11y', calc: { v: 2, rows: [...['y=x^2', 'x^2+y^2=4', 'a=2'].map((text) => ({ text })), { text: 'table', table: { cols: [{ name: 'x_1', cells: ['1', '2'] }, { name: 'y_1', cells: ['3', '2+'] }] } }, { text: '' }] } }],
+        ['calculator', { type: 'calc', title: 'Calc a11y', calc: { v: 2, rows: [...['y=x^2', 'x^2+y^2=4', 'a=2'].map((text) => ({ text })), { text: 'table', table: { cols: [{ name: 'x_1', cells: ['1', '2'] }, { name: 'y_1', cells: ['3', '2+'] }] } }, { text: 'table', table: { cols: [{ name: 'x_2', cells: ['1', '2', '3'] }, { name: 'y_2', cells: ['2', '3', '5'] }] } }, { text: 'y_2 ~ m x_2 + b' }, { text: '' }] } }],
         ['text note', { type: 'text', title: 'A note', html: '<p>Hello <strong>there</strong></p>' }],
       ]) {
         await ink.evaluate(async (note) => {

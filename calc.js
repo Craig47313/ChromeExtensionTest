@@ -454,13 +454,14 @@
     // ---------- tables ----------
 
     // A new table (x_k, y_k with the first k no other table uses) above the empty last row, with the caret in its first cell.
-    addTable() {
+    // `sample` ({ x, y } cell texts) fills it, for the help panel's regression examples.
+    addTable(sample) {
       const used = new Set();
       for (const r of this.rows) if (r.table) for (const c of r.table.cols) used.add(c.name);
       let k = 1;
       while (used.has(`x_${k}`) || used.has(`y_${k}`)) k++;
       const row = this._newRow('');
-      row.table = { cols: [{ name: `x_${k}`, cells: [] }, { name: `y_${k}`, cells: [] }] };
+      row.table = { cols: [{ name: `x_${k}`, cells: sample ? sample.x.slice() : [] }, { name: `y_${k}`, cells: sample ? sample.y.slice() : [] }] };
       row.text = InkMath.tableText(row.table);
       const at = this.rows.length && !this.rows[this.rows.length - 1].text.trim() ? this.rows.length - 1 : this.rows.length;
       this.rows.splice(at, 0, row);
@@ -534,11 +535,7 @@
       const addCol = el('button', { class: 'tbl-add', title: 'Add a column', html: InkIcons.svg('plus', 14) });
       addCol.setAttribute('aria-label', 'Add a column');
       addCol.addEventListener('click', () => {
-        const used = new Set(cols.map((c) => c.name));
-        for (const r of this.rows) if (r.table) for (const c of r.table.cols) used.add(c.name);
-        let k = 1;
-        while (used.has(`y_${k}`)) k++;
-        cols.push({ name: `y_${k}`, cells: [] });
+        cols.push({ name: this._freeColumnName(), cells: [] });
         this._renderTable(row, { line: 0, col: cols.length - 1 });
         this._tableChanged(row);
       });
@@ -562,6 +559,12 @@
                 this._tableChanged(row);
               });
               input.addEventListener('keydown', (ev) => keys(ev, line, col));
+              input.addEventListener('paste', (ev) => {
+                const text = ev.clipboardData ? ev.clipboardData.getData('text/plain') : '';
+                if (!/[\t\n\r]/.test(text.trim())) return; // one value: an ordinary paste into this cell
+                ev.preventDefault();
+                this._pasteBlock(row, line, col, text);
+              });
               return el('td', {}, [input]);
             })
           )
@@ -576,6 +579,40 @@
         }
       }
       this._markTableError(row);
+    }
+
+    // y_k with the smallest k no table column uses yet (also counting columns about to be added to `extra`).
+    _freeColumnName(extra = []) {
+      const used = new Set(extra.map((c) => c.name));
+      for (const r of this.rows) if (r.table) for (const c of r.table.cols) used.add(c.name);
+      let k = 1;
+      while (used.has(`y_${k}`)) k++;
+      return `y_${k}`;
+    }
+
+    // Paste a block copied from a spreadsheet or a text file into a table, from the cell at (line, col): values split by tabs
+    // (spreadsheets), else ; or , or spaces. Adds lines and columns as needed. A first line of words over numbers (a header) is skipped
+    // when pasting at the top. With tabs or ; as separators, 1,5 is 1.5 (a decimal comma).
+    _pasteBlock(row, line, col, text) {
+      const lines = text.replace(/\r\n?/g, '\n').replace(/^\n+|\n+$/g, '').split('\n').slice(0, 5000);
+      const sep = /\t/.test(text) ? '\t' : /;/.test(text) ? ';' : /,/.test(text) ? ',' : /\s+/;
+      let grid = lines.map((l) => (sep instanceof RegExp ? l.trim().split(sep) : l.split(sep)).map((c) => c.trim()));
+      if (sep !== ',') grid = grid.map((r) => r.map((c) => (/^[-+]?\d+,\d+$/.test(c) ? c.replace(',', '.') : c)));
+      const numeric = (c) => c === '' || Number.isFinite(Number(c));
+      if (line === 0 && grid.length > 1 && grid[0].some((c) => c && !numeric(c)) && grid.slice(1).every((r) => r.every(numeric))) grid.shift();
+      if (!grid.length) return;
+      const cols = row.table.cols;
+      const width = Math.max(...grid.map((r) => r.length));
+      while (cols.length < col + width) cols.push({ name: this._freeColumnName(cols), cells: [] });
+      grid.forEach((r, i) =>
+        r.forEach((v, j) => {
+          const c = cols[col + j];
+          while (c.cells.length <= line + i) c.cells.push('');
+          c.cells[line + i] = v;
+        })
+      );
+      this._renderTable(row, { line: line + grid.length - 1, col: col + width - 1, caretEnd: true });
+      this._tableChanged(row);
     }
 
     // Outline the cell or column a table's error is about.
@@ -636,6 +673,7 @@
       }
 
       extra.textContent = '';
+      if (res.regression) extra.appendChild(this._fitEl(res.regression));
       if (res.symbolic && res.kind !== 'error') extra.appendChild(el('div', { class: 'row-sym', title: 'The derivative, worked out', html: `<span class="eq">=</span>${InkMath.toMathML(res.symbolic)}` }));
       if (res.kind === 'value' || (res.kind === 'def' && res.value !== undefined)) {
         const val = el('span', { class: 'val' }, InkMath.format(res.value));
@@ -662,6 +700,18 @@
           extra.appendChild(el('div', { class: 'row-msg' }, res.message));
         }
       }
+    }
+
+    // A regression row's result: the fitted values (6 significant figures; other rows use them exactly) and r².
+    _fitEl(reg) {
+      const wrap = el('div', { class: 'row-fit', title: `Least-squares fit to ${reg.points} data point${reg.points === 1 ? '' : 's'}` });
+      for (const { name, value } of reg.params) wrap.append(el('span', { class: 'fit-item' }, [el('i', {}, showName(name)), ` = ${InkMath.format(value, 6)}`]), ' ');
+      if (Number.isFinite(reg.r2)) {
+        // r² for a straight line, R² (the coefficient of determination) for any other model
+        const simple = reg.linear && reg.params.length <= 2;
+        wrap.appendChild(el('span', { class: 'fit-item fit-r2' }, [el('i', {}, simple ? 'r' : 'R'), `² = ${InkMath.format(reg.r2, 4)}`]));
+      }
+      return wrap;
     }
 
     _slider(row, res) {
@@ -792,7 +842,7 @@
         panel.append(el('div', { class: 'gs-sec' }, section));
         for (const [text, note] of items) {
           panel.append(
-            el('button', { class: 'help-ex', title: `Add “${text}” as a row`, onclick: () => this.insertRow(this.rows.length - 1, text) }, [
+            el('button', { class: 'help-ex', title: `Add “${text}” as a row`, onclick: () => this.addExample(text) }, [
               el('code', {}, text),
               el('span', {}, note),
             ])
@@ -800,6 +850,16 @@
         }
       }
       return panel;
+    }
+
+    // A help example as a new row. One that fits a table (y_1 ~ …) brings a table of sample data when x_1 and y_1 don't exist yet.
+    addExample(text) {
+      const names = new Set();
+      for (const r of this.rows) if (r.table) for (const c of r.table.cols) names.add(c.name);
+      if (/\bx_1\b/.test(text) && /\by_1\b/.test(text) && !names.has('x_1') && !names.has('y_1') && !this.rows.some((r) => /^\s*[xy]_1\s*=/.test(r.text))) {
+        this.addTable({ x: ['1', '2', '3', '4', '5', '6'], y: ['2.1', '2.9', '4.2', '6.1', '8.8', '12.9'] });
+      }
+      this.insertRow(this.rows.length - 1, text);
     }
 
     toggleHelp(open = this.helpPanel.hidden) {

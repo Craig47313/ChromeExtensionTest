@@ -730,7 +730,8 @@ test('every example in the calculator help evaluates without an error', () => {
   assert.ok(M.EXAMPLES.length >= 4);
   for (const [section, items] of M.EXAMPLES) {
     for (const [text] of items) {
-      const r = one(text);
+      // the fitting examples come with a table of x_1, y_1 (the help panel adds sample data)
+      const r = /_1\b/.test(text) ? M.evaluate([{ table: { cols: [{ name: 'x_1', cells: ['1', '2', '3', '4'] }, { name: 'y_1', cells: ['2', '3', '5', '9'] }] } }, { text }])[1] : one(text);
       assert.notEqual(r.kind, 'error', `${section}: ${text} → ${r.message}`);
     }
   }
@@ -767,4 +768,70 @@ test('tables: columns are lists, the first column is plotted against the others,
   const undef = M.evaluate([T([{ name: 'x_1', cells: ['k'] }])])[0];
   assert.deepEqual(undef.missing, ['k'], 'a name used in a cell offers a slider');
   assert.equal(M.tableText({ cols: [{ name: 'x_1' }, { name: 'y_1' }] }), 'table x_1, y_1');
+});
+
+const fitTable = (xs, ys, more = []) => M.evaluate([{ table: { cols: [{ name: 'x_1', cells: xs.map(String) }, { name: 'y_1', cells: ys.map(String) }] } }, ...more.map((text) => ({ text })) ]);
+const fitParams = (r) => Object.fromEntries(r.regression.params.map((p) => [p.name, p.value]));
+
+test('regression: a line fits exactly by least squares, draws, and its values are usable in other rows', () => {
+  const [, fit, twice] = fitTable([1, 2, 3, 4, 5], [2.1, 3.9, 6.2, 7.8, 10.1], ['y_1 ~ m x_1 + b', '2m']);
+  assert.equal(fit.kind, 'graph');
+  const { m, b } = fitParams(fit);
+  near(m, 1.99, 1e-12);
+  near(b, 0.05, 1e-12);
+  near(fit.regression.r2, 1 - 0.107 / 39.708, 1e-9); // residual and total sums of squares worked by hand
+  assert.equal(fit.regression.linear, true);
+  assert.equal(fit.regression.points, 5);
+  near(fit.fn(10), 19.95, 1e-12);
+  near(twice.value, 3.98, 1e-12);
+});
+
+test('regression: models linear in their unknowns are exact; others use Levenberg–Marquardt', () => {
+  const xs = [-2, -1, 0, 1, 2, 3];
+  const quad = fitParams(fitTable(xs, xs.map((x) => 2 * x * x - 3 * x + 1), ['y_1 ~ a x_1^2 + b x_1 + c'])[1]);
+  near(quad.a, 2, 1e-12);
+  near(quad.b, -3, 1e-12);
+  near(quad.c, 1, 1e-12);
+  const ex = [0, 1, 2, 3, 4, 5];
+  const exp = fitTable(ex, ex.map((x) => 3 * Math.exp(0.5 * x)), ['y_1 ~ a e^(k x_1)'])[1];
+  near(fitParams(exp).a, 3, 1e-6);
+  near(fitParams(exp).k, 0.5, 1e-6);
+  assert.equal(exp.regression.linear, false);
+  near(exp.regression.r2, 1, 1e-9);
+  const pw = fitParams(fitTable([1, 2, 3, 4], [1, 4, 9, 16], ['y_1 ~ a x_1^k'])[1]);
+  near(pw.a, 1, 1e-6);
+  near(pw.k, 2, 1e-6);
+  // vertex form: tiny round-off in an exact fit shows as 0
+  const vf = fitParams(fitTable([1, 2, 3, 4], [1, 4, 9, 16], ['y_1 ~ a(x_1 - h)^2 + k'])[1]);
+  near(vf.a, 1, 1e-6);
+  assert.ok(Math.abs(vf.h) < 1e-6 && Math.abs(vf.k) < 1e-6);
+});
+
+test('regression: blank cells are skipped, a transformed left side fits without a curve, the editor’s mx_1 is m·x_1', () => {
+  const gap = fitParams(fitTable([1, 2, 3, 4, 5], [2.1, 3.9, '', 7.8, 10.1], ['y_1 ~ m x_1 + b'])[1]);
+  near(gap.m, 1.99, 1e-12);
+  near(gap.b, 0.005, 1e-9);
+  const log = fitTable([1, 2, 3], [Math.E, Math.E ** 2, Math.E ** 3], ['ln(y_1) ~ k x_1 + c'])[1];
+  assert.equal(log.kind, 'regression', 'ln(y) on the left: the fitted values, nothing to draw');
+  near(fitParams(log).k, 1, 1e-12);
+  const glued = fitParams(fitTable([1, 2, 3], [3, 5, 7], ['y_1~ mx_1+b'])[1]); // what fromLatex gives for y_{1}\sim mx_{1}+b
+  near(glued.m, 2, 1e-12);
+  near(glued.b, 1, 1e-12);
+  assert.equal(M.fromLatex('y_{1}\\sim mx_{1}+b'), 'y_1~ mx_1+b');
+  assert.equal(M.toLatex('y_1 ~ m x_1 + b'), 'y_{1}\\sim mx_{1}+b');
+  assert.match(M.typeset('y_1 ~ m x_1 + b'), /<mo>∼<\/mo>/);
+});
+
+test('regression: clear messages for what can’t be fitted', () => {
+  assert.match(one('y_1 ~ m x_1 + b').message, /“y_1” isn’t defined: make a table/);
+  assert.match(fitTable([1, 2], [1, 2], ['y_1 ~ x_1'])[1].message, /Nothing to fit/);
+  assert.match(fitTable([1], [1], ['y_1 ~ m x_1 + b'])[1].message, /needs at least 2 data points/);
+  const two = fitTable([1, 2, 3], [1, 2, 3], ['y_1 ~ m x_1', 'y_1 ~ m x_1 + b']);
+  assert.match(two[1].message, /“m” is fitted or defined in more than one row/);
+  assert.match(fitTable([1, 2, 3], [1, 2, 3], ['y_1 ~ m x_1 {x > 0}'])[1].message, /restriction only works/);
+  assert.match(one('~ m').message, /Nothing before “~”/);
+  assert.match(one('a ~ b ~ c').message, /Only one “~”/);
+  const fixed = fitTable([1, 2, 3], [3, 5, 7], ['m = 2', 'y_1 ~ m x_1 + b']);
+  assert.deepEqual(fixed[2].regression.params.map((p) => p.name), ['b'], 'a defined name is a constant, not an unknown');
+  near(fitParams(fixed[2]).b, 1, 1e-12);
 });

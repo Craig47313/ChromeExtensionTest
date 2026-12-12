@@ -88,3 +88,21 @@ danger reds too. Rejected: only darkening the dark green (then the accent fails 
 - **Blank cells:** NaN in the middle (Desmos shows them as gaps), trailing blank lines dropped. `mean(y_1)` of a column with a gap is undefined; that is
   the honest answer, not a silent skip.
 
+
+## 2026-12-12: regression rows (`data ~ model`) fit undefined names; exact when linear, Levenberg–Marquardt otherwise
+
+- **Chosen:** the unknowns are whatever names in the row nothing defines (the same rule that offers sliders), like Desmos. Before any iteration the
+  row is tested for being affine in its unknowns; if so it is solved exactly by Householder QR. Otherwise Levenberg–Marquardt with a
+  central-difference Jacobian from five fixed starting points, keeping the best. Fitted values become variables for other rows.
+- **Why:** most fits people type (lines, polynomials, `a sin(x) + b`) are linear in the unknowns, and an exact solve gives exact numbers
+  (m = 1.99, not 1.9899999997) with no tuning; QR instead of the normal equations because polynomial fits on x up to ~100 make XᵀX
+  ill-conditioned. LM is the standard robust choice for small nonlinear least squares and needs no derivative code (the symbolic `derive`
+  exists but not for every function, and lists complicate it).
+- **Blank cells are skipped in a fit** (unlike `mean(y_1)`, which is undefined with a gap): a fit over "the points that exist" is what a table
+  with a missing measurement means, and Desmos does the same.
+- **Display:** 6 significant figures; other rows use the exact values. r² for a line (linear, ≤ 2 unknowns), R² for anything else.
+- **Rejected:** symbolic Jacobians (not every builtin differentiates, more code); gradient descent (slow, needs a step size); normal equations for the
+  linear case (loses digits); a model parser separate from rows (the row parser already handles everything a model needs); random restarts
+  (non-deterministic results that change on every keystroke).
+- **`mx_1` splits to `m·x_1`:** MathQuill writes "m x₁" as `mx_{1}`, which the tokenizer used to take as one name. Desmos treats multi-letter names
+  as products unless defined; we now do the same for subscripted words (whole word kept when defined, or for internal `el_`/`fm_`/`log_` names).

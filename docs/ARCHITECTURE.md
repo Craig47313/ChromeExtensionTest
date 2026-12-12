@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.25.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.26.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -46,7 +46,7 @@ holds an API key.
   typeset editor is only a way to edit it. Don't store LaTeX.
 - Evaluation pipeline in `mathlib.js`: `rewrite()` (= `rewriteElements` then `rewriteIntegral`) → `tokenize` → `parseTokens`
   → `compile` (closures) → `evaluate(rows)` returns one result per row (`kind`: `value | graph | func | def | slider |
-  point | vline | implicit | error | empty`). Derivatives are symbolic (`derive/simp/expand`); integrals use adaptive Gauss-Kronrod 7/15.
+  point | points | vline | implicit | param | table | regression | error | empty`; a fitted curve is `graph` with a `regression` field). Derivatives are symbolic (`derive/simp/expand`); integrals use adaptive Gauss-Kronrod 7/15.
 - Parser quirk to remember: **implicit multiplication binds looser than `/`**, so `1/2x` is `(1/2)x`. Anything that turns
   a fraction into text must bracket a denominator like `2x` (`isAtom` / `bracketed` in `fromLatex`).
 - **Typeset editor** (setting `typesetMath`): each row hosts a MathQuill `MathField` (`CalcEditor._mountMq`). On edit,
@@ -124,15 +124,54 @@ holds an API key.
   above the empty last row, caret in the first cell. `_renderTable(row, focus)` rebuilds the `<table class="calc-table">` (header inputs `.tbl-name`, cells
   `.tbl-cell` with `data-line`/`data-col`, one blank line at the bottom; typing into it rebuilds with one more). Enter/ArrowDown = next line, ArrowUp = up
   (to the header from line 0), Tab = native. `+` adds a column `y_k`; the `×` in a header (hover/focus, 2+ columns) removes one. `_markTableError` puts
-  `.bad` on the cell or header the error names. Table rows have no MathQuill: `_mountMq`, `_unmountMq`, `_pushText` return early; `focusRow` focuses the first cell.
+  `.bad` on the cell or header the error names. Paste (`_pasteBlock`, on any cell): text with a tab or newline is split into a grid (separator: tab, else `;`, else
+  `,`, else spaces; with tab or `;`, `1,5` becomes `1.5`), written from that cell down/right, adding columns (`_freeColumnName`: next unused `y_k`) and lines;
+  at most 5000 lines; a first line with words over all-numeric lines is skipped when pasting at line 0. A single value pastes normally. Table rows have no MathQuill: `_mountMq`, `_unmountMq`, `_pushText` return early; `focusRow` focuses the first cell.
 - Tests: `tests/mathlib.test.js` "tables: ..."; `tests/e2e/table.e2e.js` (type, plot pixel check, error cell, add/remove column, rename, saved + reopened,
-  blank cells, one-column table); the a11y audit's calculator note includes a table with a bad cell.
+  paste of a tab-separated block with a header and a decimal comma, blank cells, one-column table); the a11y audit's calculator note includes a table with a bad cell.
+
+### Regression rows (`y_1 ~ m x_1 + b`; `splitTilde`, `regress`, `getFit`, `levenbergMarquardt`, `leastSquares` in `mathlib.js`; `_fitEl`, `addExample` in `calc.js`)
+
+- Syntax: `data ~ model`, one `~` outside brackets (`splitTilde`, checked in `parseRow` before `=`/`<`; no `=` allowed, no `{ }` restriction).
+  Parsed to `{ kind: 'regression', lhs, rhs }`. The editor: MathQuill types `~` as `\sim` (a binary operator); `fromLatex` maps `\sim` → `~`
+  (`LATEX_WORDS.sim`), `toLatex` writes `\sim `, `typeset` uses `<mo>∼</mo>`, `normalize` maps U+223C `∼` → `~`.
+- **Unknowns** (`p.fitNames`): every name in lhs/rhs that `missingNames` reports (single letter, optional `_subscript`, not defined, not a constant,
+  not x/y), in order of appearance. A name defined elsewhere (`m = 2`) is a constant in the fit, not an unknown. Each unknown is registered in `defs`
+  as `{ kind: 'var', name, reg: p }`, so other rows read the fitted value through `getVar` → `getFit(p).values[name]`. Two rows fitting the same name
+  → both "fitted or defined in more than one row" (`dupes`). `getFit` caches per evaluation (`fitCache`, errors too) and guards cycles with `visiting`
+  ("This fit depends on its own result", e.g. a table cell that uses `m`).
+- **Data**: `L = compile(lhs, unknowns)`, `R = compile(rhs, unknowns)`; at least one side must be a list. Points are skipped where any list the row reads
+  (`listsIn`: defined list variables, e.g. table columns) is NaN at that index (a blank table cell) or the plain-data left side is not finite (so
+  `ln(y_1)` with a y ≤ 0 skips that point). Fewer points than unknowns → error.
+- **Solving** (`solveFit`): if the residual is affine in the unknowns (checked exactly: residual at 0, at each unit vector, and at two test vectors
+  must agree with the affine prediction to 1e-9 relative), it is solved by Householder QR least squares (`leastSquares`, rank-deficient columns get 0):
+  exact for lines, polynomials, `a sin(x_1) + b`. Otherwise `levenbergMarquardt` (central-difference Jacobian, Marquardt diagonal damping, λ starts
+  1e-3, ≤200 iterations, stops at relative gain ≤ 1e-10) from starts all-1, 0.5, −1, 0.1, 3, keeping the lowest cost; stops early once cost ≤ 1e-4 ×
+  total sum of squares (R² ≥ 0.9999). After solving, a value with |v| ≤ 1e-9·max|θ| that doesn't change the cost is set to 0 (round-off in exact fits).
+- **Memo** (`FIT_MEMO`, module level, 24 entries LRU): θ and the linear flag keyed by `fitKey` = angle unit + JSON of lhs/rhs ASTs + the value of
+  every name the row reads, transitively through user functions (their AST and restriction). Typing in another row doesn't refit; a 4-unknown sine
+  fit to 200 points takes ~60–80 ms the first time (measured in node), ~3 ms from the memo. `zipN` got 1- and 2-argument fast paths for this
+  (it was the hot spot: `Array.from` + spread per element).
+- **Result**: `regression = { params: [{ name, value }], r2, points, linear }`. r² = 1 − SSres/SStot over the points used, only when the left side
+  doesn't contain an unknown. If the left side is one list variable, the model reads exactly one list variable and no `x`, the curve
+  `y = model(x)` (`subst` list → `x`) is returned as `{ kind: 'graph', fn, regression }` — but only after checking it reproduces the model at every
+  data point (so `m(x_1 − mean(x_1))` isn't drawn wrong). Otherwise `{ kind: 'regression', regression }` (not graphed).
+- **Tokenizer change that came with it** (`splitIdent`): a word with a subscript whose head is more than one letter and not a known name splits
+  before the last letter: `mx_1` → `m·x_1` (MathQuill gives `mx_{1}` for "m x₁"). Kept whole: known names (`mass_1` from a table), heads `el`, `fm`,
+  and known heads (`log_2`).
+- UI: `_fitEl` shows `.row-fit` with one `.fit-item` per unknown (`InkMath.format(value, 6)`) and `r²` (a line: linear with ≤ 2 unknowns) or `R²`
+  (anything else); title says how many points. Fitted values used in other rows are exact, not the 6-digit display.
+- Help: section "Fitting a table (adds sample data)". `addExample(text)` adds a table x_1/y_1 with sample data (6 points, roughly exponential) when
+  the example uses `x_1` and `y_1` and no table or row defines them, then the row.
+- Tests: `tests/mathlib.test.js` "regression: ..." (4 tests: hand-checked line + r², exact quadratic, exponential/power by LM, blank cells, `ln(y_1)`,
+  `mx_1`, messages); `tests/e2e/fit.e2e.js` (typing `y1~mx1→+b` under a table, values shown, line pixel, `m*10`, refit on cell edit; help example
+  brings a table); a11y audit's calculator note has a fit row.
 
 ### The ? help panel (`CalcEditor._buildHelp`, `toggleHelp` in `calc.js`; `InkMath.EXAMPLES`)
 
 - A second button under the wrench (`button[data-graph=help]`, icon `help`) opens `.calc-help` (same card style as the settings panel; opening one closes the other).
-  Content comes from `InkMath.EXAMPLES` in `lib/mathlib.js`: `[section, [[text, note], ...]]`. Clicking an example calls `insertRow(rows.length - 1, text)`, i.e. a new row above the trailing empty one.
-- Rule: every example must evaluate without an error on its own; `tests/mathlib.test.js` "every example in the calculator help evaluates without an error" enforces it. When you add a calculator feature, add an example.
+  Content comes from `InkMath.EXAMPLES` in `lib/mathlib.js`: `[section, [[text, note], ...]]`. Clicking an example calls `addExample(text)` → `insertRow(rows.length - 1, text)`, i.e. a new row above the trailing empty one (fitting examples first add a sample table, see Regression rows).
+- Rule: every example must evaluate without an error on its own (examples using `_1` names are checked next to a table of x_1, y_1); `tests/mathlib.test.js` "every example in the calculator help evaluates without an error" enforces it. When you add a calculator feature, add an example.
 - Escape closes it (listener on the panel and on the button, since focus stays on the button after a click). Closes on a pointerdown outside. e2e: "the ? panel lists what can be typed and adds an example as a row".
 
 ### Lists and statistics (`[1, 2, 3]`, `[1...10]`, `L[2]`, `mean(L)`, `(L, M)`)
@@ -306,11 +345,11 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
 ## Testing
 
 - Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js` (math engine, contour, crop, drawing ops, shared drift, periodic
-  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 147 tests at last run.
+  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 151 tests at last run.
 - E2E: `node tests/e2e/run.js [filter ...]` (any number of name filters; the summary lists the files it ran. Until 2026-12-06 only the first
   filter was read, so a multi-filter run silently ran just one file). `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions
-  loaded (`--headless=new`). Files: a11y, queue, breaks, activities, allow, advance, link, calc, draw, notes, ptable, resize.
+  loaded (`--headless=new`). Files: a11y, queue, breaks, activities, allow, advance, link, calc, draw, notes, ptable, resize, table, fit.
 - **Accessibility:** `tests/e2e/a11y.e2e.js` runs axe-core (WCAG 2.0/2.1 A+AA and best-practice) on the Timecheck planner, panel, settings, task dialog, blocks editor, activity page, guide and gate
   page and on Inkwell's list, a calculator note and a text note, light and dark; any violation fails. It needs axe-core (`npm i --no-save axe-core`, or
   `AXE_PATH`; CI installs it). axe is injected with `page.evaluate(source)`, not `addScriptTag` (the extension CSP forbids inline scripts).

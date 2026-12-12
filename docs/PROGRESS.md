@@ -5,6 +5,29 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: regression rows, y₁ ~ m x₁ + b (Inkwell 1.26.0)
+
+- `data ~ model` fits the model's undefined names by least squares: `y_1 ~ m x_1 + b` shows m, b and r², draws the line, and other rows can use m and b.
+  Any model works (`y_1 ~ a e^(k x_1)`, `y_1 ~ a x_1^k`, `ln(y_1) ~ k x_1 + c`). Linear-in-the-unknowns models are solved exactly (QR), others by
+  Levenberg–Marquardt from 5 starting points. Blank table cells are skipped. Details: ARCHITECTURE "Regression rows"; choices: DECISIONS 2026-12-12 (regression).
+- Also: `mx_1` (what MathQuill produces for "m x₁") is now m·x_1 instead of one unknown name `mx_1` (`splitIdent`); this affected every row, not just fits.
+  `zipN` (every list operation) has fast paths for 1 and 2 arguments: a 4-unknown sine fit to 200 points went from ~290 ms to ~70 ms.
+- Help panel: new section "Fitting a table (adds sample data)": clicking `y_1 ~ m x_1 + b` with no x_1/y_1 yet adds a sample table first (`addExample`).
+- Tables: pasting a block (from a spreadsheet: tabs and newlines; or `;`/`,`/space separated text) into a cell fills the grid from there, adding lines
+  and columns; a header line of words is skipped; `2,5` is 2.5 when the separator is a tab or `;` (`_pasteBlock`, `_freeColumnName` in `calc.js`).
+  e2e "pasting a block from a spreadsheet ..." in `table.e2e.js` (synthetic `ClipboardEvent` with a `DataTransfer`; a real OS clipboard paste was not tried).
+- Files: `lib/mathlib.js` (`splitTilde`, regression branch in `parseRow`, `FIT_MEMO`/`memoFit`, `solveSquare`, `leastSquares`, `levenbergMarquardt`,
+  `getFit`/`listsIn`/`fitKey`/`regress` in `evaluateRows`, `splitIdent`, `zipN`, `subst` now also visits a range's step `c`, `\sim` in LaTeX both ways,
+  `∼` in `normalize`, typeset), `calc.js` (`_fitEl`, `addExample`, `addTable(sample)`), `app.css` (`.row-fit`, `.fit-item`), tests (4 unit tests, the
+  examples test runs `_1` examples next to a table, new `tests/e2e/fit.e2e.js`, a11y note has a fit row), manifest 1.26.0, README.
+- Verified: unit tests 151 pass; `node tests/e2e/run.js fit` 2/2; full e2e (with AXE_PATH) all passed, 48 tests in 14 files (run before the paste
+  change; `node tests/e2e/run.js table` 3/3 after it); screenshots light/dark at 1100×760 checked by eye
+  (table of 7 points, a line and an exponential fit, `a e^(7k)` using the fitted values). r² for the test line checked by hand (1 − 0.107/39.708).
+- Not verified: fits that need good starting values (a sine with a frequency far from 1 can land in a local minimum: no frequency guess from the data);
+  very large tables with nonlinear models (each refit is O(points × unknowns × iterations), memoised, but the first fit after an edit can take
+  ~100 ms at 200 points); no residuals list (Desmos's e₁) and no parameter uncertainties.
+- Left: residuals as a list, a frequency/phase guess for periodic models, fitting a restricted range of the data.
+
 ## 2026-12-12: calculator tables (Inkwell 1.25.0)
 
 - Desmos-style tables: `+ Table` under the rows adds columns x₁, y₁; type values (Enter moves down), they are plotted as points, and every column is a

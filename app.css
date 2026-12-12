@@ -599,6 +599,11 @@ body.calc-resizing .calc-graph canvas { pointer-events: none; }
 .row-sym { display: flex; align-items: center; gap: 8px; font-size: 19px; color: var(--muted); overflow-x: auto; overflow-y: hidden; }
 .row-sym math { font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", "Times New Roman", serif; color: var(--text); }
 .row-sym .eq { font-size: 16px; }
+/* a regression row's fitted values: m = 1.99  b = 0.05  r² = 0.997 */
+.row-fit { display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; }
+.fit-item { padding: 2px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-2); color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fit-item i { font-family: "STIX Two Math", "Cambria Math", "Times New Roman", serif; font-size: 16px; }
+.fit-r2 { color: var(--muted); }
 .ap-check { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 12px; font-size: 13px; line-height: 1.4; cursor: pointer; }
 .ap-check input { margin-top: 3px; accent-color: var(--accent); }
 
