@@ -263,14 +263,14 @@ module.exports = {
     const rowColor = (i) => page.$eval(`#calcRows .calc-row:nth-child(${i}) .row-icon`, (e) => (getComputedStyle(e).color.match(/\d+/g) || []).slice(0, 3).map(Number));
     const onCurve = async (row, wx, wy) => {
       const want = await rowColor(row);
-      // the line is 2.5 px wide: look at the exact point and a pixel either side
+      // the line is 2.5 px wide: look at the exact point and a pixel either side (axis crossings carry a point-of-interest dot, so tests probe those a little round the curve)
       for (const [dx, dy] of [[0, 0], [0.025, 0], [-0.025, 0], [0, 0.025], [0, -0.025]]) if (!differs(await pixel(wx + dx, wy + dy), want, 90)) return true;
       return false;
     };
     const errorsShown = await page.$$eval('#calcRows .calc-row.error', (r) => r.length);
     assert.equal(errorsShown, 1, 'only the equation that needs a slider for r is an error');
     // circle (row 1): on it at the compass points and at 45 degrees, not at the centre or outside
-    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [Math.SQRT1_2, Math.SQRT1_2]]) assert.ok(await onCurve(1, x, y), `the circle passes through (${x.toFixed(2)}, ${y.toFixed(2)})`);
+    for (const [x, y] of [0.3, 1.9, 3.5, 5.1, Math.PI / 4].map((a) => [Math.cos(a), Math.sin(a)])) assert.ok(await onCurve(1, x, y), `the circle passes through (${x.toFixed(2)}, ${y.toFixed(2)})`);
     assert.equal(await onCurve(1, 0.43, -0.31), false, 'inside the circle is empty');
     assert.equal(await onCurve(1, 1.31, 0.43), false, 'outside the circle is empty');
     // y > x^2 (row 2): tinted above the parabola, clear below; the boundary is drawn (dashed: look along it)
@@ -290,7 +290,7 @@ module.exports = {
     await page.click('#calcRows .calc-row.error .row-sliders .chip');
     await page.waitForTimeout(300);
     assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no errors left once r exists');
-    assert.ok(await onCurve(4, 1, 0) || await onCurve(4, 0, 1), 'r = 1 gives the unit circle again, in its own colour');
+    assert.ok(await onCurve(4, Math.cos(0.3), Math.sin(0.3)) || await onCurve(4, Math.cos(1.9), Math.sin(1.9)), 'r = 1 gives the unit circle again, in its own colour');
 
     // clicking the curve selects its row, and the row's colour dot is there
     assert.equal(await page.$$eval('#calcRows .row-icon.graphable', (r) => r.length), 5, 'every equation has its colour dot');
@@ -347,7 +347,7 @@ module.exports = {
     assert.ok(await onCurve(2, 2, -0.5), 'the right branch is drawn');
     assert.equal(await onCurve(2, -2, 0.5), false, 'the left branch is cut off');
     // the upper half of the circle of radius 2 only
-    assert.ok((await onCurve(3, 0, 2)) && (await onCurve(3, 2, 0)) && (await onCurve(3, -Math.SQRT2, Math.SQRT2)), 'the upper half is drawn');
+    assert.ok((await onCurve(3, 2 * Math.cos(1.3), 2 * Math.sin(1.3))) && (await onCurve(3, 2 * Math.cos(0.3), 2 * Math.sin(0.3))) && (await onCurve(3, -Math.SQRT2, Math.SQRT2)), 'the upper half is drawn');
     assert.equal(await onCurve(3, 0, -2), false, 'the lower half is not');
 
     // typed in the editor: leave the exponent with the right arrow, then { opens a restriction with its own closing brace
@@ -385,17 +385,17 @@ module.exports = {
     assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no row is an error');
     assert.equal(await page.$$eval('#calcRows .row-icon.graphable', (r) => r.length), 3, 'each curve has its colour dot');
     // cardioid r = 1 + cos(theta): (2, 0) on the right and nothing left of its cusp (the circle, drawn later, covers (0, 1))
-    assert.ok(await onCurve(1, 2, 0), 'the cardioid reaches (2, 0)');
+    assert.ok(await onCurve(1, 2 * Math.cos(0.1) ** 2, 2 * Math.cos(0.1) * Math.sin(0.1)), 'the cardioid reaches the point at theta = 0.1, next to (2, 0)');
     assert.ok(await onCurve(1, 0.75, 1.299), 'and (0.75, 1.30) at theta = pi/3');
     assert.equal(await onCurve(1, -1.5, 0), false, 'but nothing to the left of its cusp');
     // the unit circle from (cos t, sin t), all the way round
-    for (const [x, y] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) assert.ok(await onCurve(2, x, y), `the circle passes through (${x}, ${y})`);
+    for (const [x, y] of [0.3, 1.9, 3.5, 5.1].map((a) => [Math.cos(a), Math.sin(a)])) assert.ok(await onCurve(2, x, y), `the circle passes through (${x.toFixed(2)}, ${y.toFixed(2)})`);
     // (t, t^2) only for -1 <= t <= 1
     assert.ok((await onCurve(3, 0.5, 0.25)) && (await onCurve(3, -0.9, 0.81)), 'the parabola piece is drawn');
     assert.equal(await onCurve(3, 1.5, 2.25), false, 'and stops at t = 1');
     // clicking a curve picks its row
     const rect = await (await page.$('#graphCanvas')).boundingBox();
-    await page.mouse.click(rect.x + rect.width / 2 - 1 * 40, rect.y + rect.height / 2); // on the circle at (-1, 0)... which the cardioid cusp also touches nearby
+    await page.mouse.click(rect.x + rect.width / 2 + Math.cos(3.5) * 40, rect.y + rect.height / 2 - Math.sin(3.5) * 40); // on the circle, off the axes (a click on an axis crossing picks its point of interest instead)
     await page.waitForTimeout(200);
     const selected = await page.$$eval('#calcRows .calc-row', (rows) => rows.findIndex((r) => r.classList.contains('selected')));
     assert.equal(selected, 1, 'the click picked the circle row');
@@ -405,7 +405,7 @@ module.exports = {
     assert.equal(await text(page, 4), 'r=2sin(theta)', 'the text keeps the word theta');
     assert.match(await page.$eval(`${row(4)} .row-mq`, (e) => e.innerText), /θ/, 'and the editor shows θ');
     assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
-    assert.ok(await onCurve(4, 0, 2), 'r = 2 sin(theta) is a circle through (0, 2)');
+    assert.ok(await onCurve(4, 2 * Math.sin(1.2) * Math.cos(1.2), 2 * Math.sin(1.2) ** 2), 'r = 2 sin(theta) is a circle through (0, 2): checked at theta = 1.2, since the dot sits on the exact point');
     assert.deepEqual(errors, []);
     await ctx.close();
   },

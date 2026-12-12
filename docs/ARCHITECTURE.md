@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.21.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.22.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -143,7 +143,7 @@ holds an API key.
   see DECISIONS); one bound only keeps a length of 2pi; an empty range is an error. Other conditions in the restriction filter points (NaN).
 - `graph.js`: `_paramPoints(item)` samples 1600 steps to screen points (null = gap: non-finite value or a jump larger than 3 screen sizes),
   `_drawParam` strokes them (selected = 4 px), `_paramDistance` (point-to-segment, px) feeds `_curveAt` so the row can be picked. `calc.js` `GRAPHABLE`
-  includes `param`. No points of interest, no trace readout, and no auto-fit of the view to the curve.
+  includes `param`. Axis crossings are marked as points of interest (see "Points of interest for implicit and parametric curves" below). No trace readout and no auto-fit of the view to the curve.
 
 ### Equations and inequalities (`kind: 'implicit'`)
 
@@ -156,8 +156,17 @@ holds an API key.
   `region` (cells where a test holds, merged into runs), `distance` (`|f| / |grad f|`, first order, for click hit-testing).
 - `GraphView` (`graph.js`): `_drawRegion` tints inequalities (alpha 0.16, 0.24 selected) under the lines; `_drawImplicit` strokes the curve, dashed for
   `<` and `>`. Cell size `CELL` = 4 px (8 px while dragging or zooming, see `_contourGrid`). `_curveAt` uses `InkContour.distance` so clicking a curve
-  selects its row. No points of interest for implicit curves. `calc.js` `GRAPHABLE` includes `implicit` (colour dot, hide, select).
+  selects its row. Points of interest: see below. `calc.js` `GRAPHABLE` includes `implicit` (colour dot, hide, select).
 - Round trip: `toLatex` writes relations (`\le`, `\ge`), `fromLatex` reads them. In the editor `+ - = < >` leave an exponent, so `x^2+y^2=4` types as written.
+
+#### Points of interest for implicit and parametric curves (`GraphView._computePOIs`, `lib/graph.js`)
+
+- Same marker kinds and labels as for functions (`zero`, `y-intercept`, `intersection`); no new UI. Capped with the rest at 400 POIs.
+- Implicit rows with rel `=` only (inequalities have none): x-intercepts from `F(x, 0)`, y-intercepts from `F(0, y)`, both via local `scan(grid, h, found)`
+  (sign change, bisection, pole rejection). Intersections with a function graph `g`: roots of `F(x, g(x))`. Implicit x implicit intersections are NOT computed.
+- Param rows (incl. polar): sample 800 t values over the row's range and bisect sign changes of x(t) and y(t) for axis crossings.
+- Unit tests: `tests/graph-poi.test.js` (node test with a stubbed canvas / ResizeObserver / window): circle gives exactly 4 axis points, circle x line
+  gives (+-sqrt2, +-sqrt2), ellipse via `(2cos(t), 3sin(t))`, inequality gives none. Eyeballed in a screenshot (light scheme only).
 
 ### Periodic table (`lib/ptable.js`, `lib/elements.js`)
 
@@ -256,7 +265,7 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
 ## Testing
 
 - Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js` (math engine, contour, crop, drawing ops, shared drift, periodic
-  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 123 tests at last run.
+  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 141 tests at last run.
 - E2E: `node tests/e2e/run.js [filter ...]` (any number of name filters; the summary lists the files it ran. Until 2026-12-06 only the first
   filter was read, so a multi-filter run silently ran just one file). `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions
