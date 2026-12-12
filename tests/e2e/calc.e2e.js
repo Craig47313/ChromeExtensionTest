@@ -12,6 +12,11 @@ async function openCalc(page, rows) {
   await page.waitForTimeout(700);
   return id;
 }
+// World → page point on the graph canvas in the default view (origin in the middle, 40 px per unit).
+async function screenOf(page, wx, wy) {
+  const r = await page.$eval('#graphCanvas', (c) => c.getBoundingClientRect().toJSON());
+  return [r.x + r.width / 2 + wx * 40, r.y + r.height / 2 - wy * 40];
+}
 const extra = (page) => page.$$eval('#calcRows .row-extra', (r) => r.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
 const row = (n) => `#calcRows .calc-row:nth-child(${n})`;
 // The row's plain text (what is stored and evaluated), kept in the hidden input.
@@ -660,6 +665,56 @@ module.exports = {
     });
     assert.equal(v[0], 'graph');
     assert.ok(v[1].every((d) => Math.abs(d) < 1e-12), `sin 2x − sin(2x) is 0 everywhere: ${v[1]}`);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
+  async 'a point whose coordinates are sliders drags: (a, b) moves both, (c, c^2) follows its curve, a step snaps; saved'() {
+    const { ctx, page, errors } = await openInkwell();
+    const id = await openCalc(page, ['a = 1', 'b = 2', '(a, b)', 'c = -1', '(c, c^2)', '(1, 1)']);
+    const cursorAt = async (wx, wy) => {
+      const [x, y] = await screenOf(page, wx, wy);
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(50);
+      return page.$eval('#graphCanvas', (c) => c.style.cursor);
+    };
+    const drag = async ([wx, wy], [tx, ty]) => {
+      const [x, y] = await screenOf(page, wx, wy);
+      const [x2, y2] = await screenOf(page, tx, ty);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move((x + x2) / 2, (y + y2) / 2, { steps: 4 });
+      await page.mouse.move(x2, y2, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(200);
+    };
+    assert.equal(await cursorAt(1, 2), 'grab', 'the slider point can be grabbed');
+    assert.notEqual(await cursorAt(1, 1), 'grab', 'a fixed point can’t');
+
+    await drag([1, 2], [3, -1]);
+    assert.equal(await text(page, 1), 'a = 3');
+    assert.equal(await text(page, 2), 'b = -1');
+    assert.equal(await page.$eval(`${row(1)} .sl-range`, (r) => r.value), '3', 'the slider follows');
+
+    // (c, c²): only c is a slider, so the point moves along y = x² wherever the pointer goes
+    await drag([-1, 1], [2, 0]);
+    assert.equal(await text(page, 4), 'c = 2');
+    assert.equal(await cursorAt(2, 4), 'grab', 'the point is now at (2, 4)');
+
+    // a slider with a step of its own: whole numbers
+    await page.click(`${row(1)} .sl-lo`);
+    await page.fill(`${row(1)} .lim-step`, '1');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    await drag([3, -1], [4.4, -1]);
+    assert.equal(await text(page, 1), 'a = 4', 'on the step');
+
+    // a fixed point: dragging pans the view instead and changes nothing
+    await drag([1, 1], [2, 2]);
+    assert.deepEqual([await text(page, 1), await text(page, 2), await text(page, 4)], ['a = 4', 'b = -1', 'c = 2']);
+    await page.waitForTimeout(700);
+    const saved = (await page.evaluate(async (id) => (await Store.get(id)).calc.rows, id)).map((r) => r.text);
+    assert.deepEqual(saved.slice(0, 4), ['a = 4', 'b = -1', '(a, b)', 'c = 2'], 'saved when the drag ends');
     assert.deepEqual(errors, []);
     await ctx.close();
   },

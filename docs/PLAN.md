@@ -26,6 +26,7 @@ graph from the keyboard (1.35), small parser gaps (1.35, 1.36, 1.38), fit over p
 
 ## Done this session (2026-12-12), newest first
 
+- 1.46.0: drag a point whose coordinates are sliders: (a, b) moves both, (c, c²) rides its curve; the slider's step snaps.
 - 1.45.0: slider ▶ play (back and forth), editable limits and step, ranges stay put after a drag; dots follow a moving slider.
 - 1.44.0: Undo (in the toast) after deleting an expression or table, or Clear all.
 - 1.43.0: audio trace: T turns on a tone per keyboard step (pitch follows y, pan follows x), H plays the chosen curve.

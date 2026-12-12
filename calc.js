@@ -78,6 +78,30 @@
     return String(+(Math.round(v / step) * step).toFixed(digits));
   }
 
+  // The two coordinate texts of a point row "(x, y)", split at its top-level comma; null for anything else.
+  function pointParts(text) {
+    const t = text.trim();
+    if (t[0] !== '(' || t[t.length - 1] !== ')') return null;
+    const parts = [];
+    let depth = 0;
+    let start = 1;
+    for (let i = 1; i < t.length - 1; i++) {
+      const c = t[i];
+      if ('([{'.includes(c)) depth++;
+      else if (')]}'.includes(c)) {
+        if (--depth < 0) return null; // "(1, 2) + (3, 4)": not one point
+      } else if (c === ',' && depth === 0) {
+        parts.push(t.slice(start, i));
+        start = i + 1;
+      }
+    }
+    parts.push(t.slice(start, t.length - 1));
+    return parts.length === 2 && depth === 0 ? parts.map((p) => p.trim()) : null;
+  }
+
+  // "x1", "x_1", " a " → the variable name a slider row has ("x_1", "a").
+  const plainName = (text) => text.replace(/\s+/g, '').replace(/^([A-Za-z])_?(\d+)$/, '$1_$2');
+
   function niceBound(v) {
     const a = Math.abs(v);
     if (a <= 10) return 10;
@@ -765,8 +789,41 @@
       return said || `row ${i + 1}`;
     }
 
+    // Which sliders a point row moves: { x: slider row id | null, y: … }, or null. Only a coordinate that is just the
+    // variable counts; (a, a) moves a by x. (1.46.0)
+    _pointDragTargets(row, sliders) {
+      const parts = pointParts(row.text);
+      if (!parts) return null;
+      const xs = sliders.get(plainName(parts[0]));
+      let ys = sliders.get(plainName(parts[1]));
+      if (ys === xs) ys = null;
+      return xs || ys ? { x: xs ? xs.id : null, y: ys ? ys.id : null } : null;
+    }
+
+    // A point dragged on the graph moves its sliders: the value at the pointer, on the slider's own step if it has one
+    // (from its low end), else rounded to the graph's grid step. Limits don't stop it (the slider widens to show it).
+    _dragSliders(rowId, x, y, stepX, stepY) {
+      const t = this._pointDrags && this._pointDrags.get(rowId);
+      if (!t) return;
+      const set = (sliderId, v, step) => {
+        const s = sliderId && this.rows.find((r) => r.id === sliderId);
+        const res = s && this.results[this.rows.indexOf(s)];
+        if (!res || res.kind !== 'slider' || !Number.isFinite(v)) return;
+        if (this._players.has(s.id)) this._stopPlay(s.id, false);
+        const own = s.slider || {};
+        const base = Number.isFinite(own.min) ? own.min : 0;
+        const value = own.step > 0 ? parseFloat((base + Math.round((v - base) / own.step) * own.step).toPrecision(12)) : Number(stepText(v, step));
+        s.text = `${res.name} = ${value}`;
+        this._pushText(s);
+      };
+      set(t.x, x, stepX);
+      set(t.y, y, stepY);
+      this.update();
+    }
+
     // A table point dragged on the graph: write its cells (rounded to the graph's grid step) and redraw. Saved when the drag ends.
-    _dragPoint({ rowId, col, line, x, y, stepX, stepY }) {
+    _dragPoint({ rowId, col, line, x, y, stepX, stepY, point }) {
+      if (point) return this._dragSliders(rowId, x, y, stepX, stepY);
       const row = this.rows.find((r) => r.id === rowId);
       if (!row || !row.table) return;
       const set = (k, v, step) => {
@@ -1110,6 +1167,10 @@
     update({ skip } = {}) {
       this.results = InkMath.evaluate(this.rows, { angle: this.settings.angle });
       const items = [];
+      // a point whose coordinate is a slider's variable, (a, b) or (a, a^2), can be dragged on the graph (1.46.0)
+      const sliders = new Map();
+      this.results.forEach((r, i) => r.kind === 'slider' && sliders.set(r.name, this.rows[i]));
+      this._pointDrags = new Map();
       this.rows.forEach((row, i) => {
         const res = this.results[i];
         const e = this.els.get(row.id);
@@ -1121,6 +1182,13 @@
         if (GRAPHABLE.has(res.kind) && !row.hidden) {
           const item = { ...res, color: this.shown(row.color), rowId: row.id, label: this._speakLabel(row, i) };
           if (row.table && res.kind === 'points' && Array.isArray(res.columns)) item.series = this._tableSeries(row, res);
+          if (res.kind === 'point') {
+            const drag = this._pointDragTargets(row, sliders);
+            if (drag) {
+              item.drag = drag;
+              this._pointDrags.set(row.id, drag);
+            }
+          }
           items.push(item);
         }
       });

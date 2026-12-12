@@ -47,7 +47,7 @@ Inkwell is a Manifest V3 Chrome extension for notes, drawings, stickies and a De
 - **Quick calc** (the calculator icon in the header, or Ctrl+Alt+C) is a scratch calculator that isn't saved to your notes. Press **✓ Save** to keep it.
 - Plain math shows its answer (`1348 - 4` = 1344). Click the answer to copy it.
 - Anything with `x` is graphed: `x^2 - 3`, `y = sin(x)`, `f(x) = x^2/4`. `x = 2` draws a vertical line and `(1, 2)` plots a point.
-- Variables and sliders: `a = 3` gets a slider. If you use an undefined letter, an **add slider** button appears for it. Press ▶ to play a slider (the value moves back and forth and everything that uses it follows); click the numbers at its ends to set its limits and step (`0 ≤ n ≤ 10`, step 1).
+- Variables and sliders: `a = 3` gets a slider. If you use an undefined letter, an **add slider** button appears for it. Press ▶ to play a slider (the value moves back and forth and everything that uses it follows); click the numbers at its ends to set its limits and step (`0 ≤ n ≤ 10`, step 1). A point like `(a, b)` whose coordinates are sliders has a soft ring: drag it on the graph and the sliders follow (`(a, a^2)` slides along its curve).
 - Define your own functions and reuse them: `g(t) = 2t` then `g(4)`
 - Textbook notation: `sin^2(x)`, `cos^-1(x)` (arccos), `log_2(8)`, `atan2(y, x)`, and the degree sign (`sin(30°)`, also `60 deg`).
 - Implicit multiplication (`2x`, `3(x+1)`, `2pi`), `|x|`, `5!`, `%`, and functions such as `sin cos tan asin acos atan sqrt cbrt ln log exp abs floor ceil round min max mod gcd lcm nCr nPr`, plus statistics of the numbers you give (`mean(2,4,9)`, `median`, `stdev`, `stdevp`, `variance`).

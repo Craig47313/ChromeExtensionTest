@@ -5,6 +5,28 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: drag a point whose coordinates are sliders (Inkwell 1.46.0)
+
+- A point row like `(a, b)`, where a and b are sliders, can be dragged on the graph and the sliders follow. `(c, c^2)` moves c only, so
+  the point slides along y = x². A soft ring marks the points that can be dragged. A slider with its own step snaps to it; otherwise
+  values round to the graph's grid (0.1 at the default zoom). A fixed point like `(3, 1)` still pans the view.
+- Files:
+  - `calc.js`: `pointParts`, `plainName`, `update` (slider map, `item.drag`, `_pointDrags`), `_pointDragTargets`, `_dragSliders`,
+    `_dragPoint` (`point` flag).
+  - `lib/graph.js`: `_dragTargetAt`, `_move`, `_drawPoint` ring.
+  - `tests/e2e/calc.e2e.js` (+1, and a `screenOf` helper).
+  - `manifest.json` 1.46.0, `README.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/PLAN.md`.
+- Verified:
+  - Unit tests 171 pass.
+  - e2e `calc.e2e`: all passed. The new test grabs (1, 2) and drops it at (3, −1) (a = 3, b = −1), drags (c, c²) to x = 2, snaps to
+    step 1, checks that a fixed point pans the view, and checks the save.
+  - `AXE_PATH=… node tests/e2e/run.js table.e2e graphkeys stats a11y resize`: all passed (6 files with ptable).
+  - Screenshot check of the rings in light and dark.
+- Not verified: dragging with touch on a real touchscreen (pointer events, same as the table points of 1.34.0).
+- Not done:
+  - Coordinates like `2a + 1` don't drag (see DECISIONS).
+  - The graph's keyboard mode can't move a point; the sliders themselves are the keyboard route.
+
 ## 2026-12-12: slider play and limits (Inkwell 1.45.0)
 
 - Sliders get a ▶ button: the value moves to one end of the range and back (5 s per crossing) and every row that uses it follows,

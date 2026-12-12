@@ -2,6 +2,13 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Draggable points: only coordinates that are a slider's bare variable (1.46.0)
+
+- Chosen: `(a, b)`, `(a, 3)`, `(a, a^2)` drag; the coordinate must be the variable itself. Cheap to detect from the row text, predictable,
+  and covers the common Desmos use (a point you move by hand, and a point riding a curve).
+- Rejected for now: solving `(2a + 1, b)` for a (needs a re-evaluation per pointer move, and a non-linear coordinate has 0 or several
+  answers); dragging points of a list `(L, M)` (a table column already does that with "drag points").
+
 ## Slider play: bounce, one shared frame loop, not saved while playing (1.45.0)
 
 - Chosen: ▶ moves the value across the range and back (5 s per crossing), like Desmos's default "oscillate" mode. All playing sliders share

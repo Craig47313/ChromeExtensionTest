@@ -91,6 +91,16 @@ holds an API key.
     grid (2·CELL) as while panning. Measured (headless, 1000×640): `a` playing under `y = sum_{n=1}^{60} sin(n a x)/n`, `x^2 + a y^2 = 9`,
     `sin(a x y) = 0.5`: frame median 16.7 ms, p95 33 ms (66.7 / 100 ms before the coarse grid); light rows 60 fps.
   - Known: a playing slider changes its row's text every frame, so an Undo toast offered meanwhile refuses ("changed since").
+- **Points that drag their sliders** (1.46.0; `pointParts`, `plainName`, `_pointDragTargets`, `_dragSliders` in calc.js; `item.drag` in
+  graph.js). `update()` maps slider names to rows (`kind: 'slider'`). A `kind: 'point'` row whose text is `(X, Y)` (split at the top-level
+  comma by `pointParts`) gets `item.drag = { x: sliderRowId|null, y: … }` when X or Y is just a slider's variable (`plainName`: spaces
+  dropped, `x1` = `x_1`); `(a, a)` moves a by x only. Also kept in `this._pointDrags` (row id → targets). Expressions like `2a` or `a + 1`
+  don't drag (would need solving for a).
+  - graph.js: `_dragTargetAt` returns `{ rowId, point: true }` within 11 px of such a point (table points within 9 px, as before); `_move`
+    sends `onPointDrag({ …, point: true, x, y, stepX, stepY })`; `_drawPoint` draws a 11 px ring at 28 % opacity round a draggable point.
+  - calc.js `_dragPoint` → `_dragSliders`: each target slider gets the pointer's x or y, on the slider's own step from its min (or 0) if it
+    has one, else `stepText(v, step)` (the graph grid step, 0.1 at 40 px per unit). A playing slider being dragged stops. Limits don't
+    clamp (the slider widens). `update()` per move; saved by `onPointDragEnd` → `onChange`.
 - **Undo after a delete** (1.44.0; `CalcEditor._undoable(message, before, focusId)`): `deleteRow` (when the row had text or a table) and
   `clear()` (when any row had content) keep the old `this.rows` array (`before`; rows are replaced, never mutated in place, so the old
   objects are intact) and call `onNotice(message, { action: 'Undo', onAction })`; app.js's `toast(text, { action, onAction })` shows the
