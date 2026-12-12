@@ -5,7 +5,21 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
-## 2026-12-12: parser audit fixes (Inkwell 1.38.0)
+## 2026-12-12: import a data file into a table (Inkwell 1.39.0)
+
+- Drop a `.csv`, `.tsv` or `.txt` file on the calculator: onto a typed table cell it fills from there (like a paste), anywhere else (rows or
+  graph) it makes a new table. Note menu → **Import table from a file…** does the same with a file chooser (the keyboard route). Read
+  locally with `file.text()`; nothing uploaded. Excel's byte order mark is stripped; a header line is skipped; 2 MB / 5000-line cap; a toast
+  says "Table filled: 3 lines, 2 columns" or why nothing happened. From the new next-round plan in the session report.
+- Files: `calc.js` (`MAX_IMPORT`, `onNotice` option, `importTable`, `importFile`, `_listenForFileDrops`), `app.js` (`onNotice: toast`,
+  `importTableFile`, two menu entries), `app.css` (`.calc-pane.file-over`), `tests/e2e/table.e2e.js` (+1: drop on the last row → new table
+  x₂/y₂ with BOM and header; drop a .tsv on a cell → fills from it and adds y₃; a .png on the graph → notice only; menu + file chooser →
+  x₄/y₄; saved), `manifest.json` 1.39.0, `README.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/PLAN.md`.
+- Verified: unit tests 166 pass; `AXE_PATH=… node tests/e2e/run.js table.e2e calc.e2e notes a11y`: all passed.
+- Not verified: a real drag from the desktop (Finder/Explorer) into the Chrome side panel; the test dispatches `DragEvent`s with a
+  `DataTransfer` built in the page, which exercises the same handlers but not the OS drag source. Whether Chrome lets a side panel receive a
+  file drop at all was not checked on a real profile.
+
 
 - Ran ~150 typed expressions through `InkMath` (script in the session scratchpad, not in the repo) and fixed what read wrongly:
   - `sin 2x`, `sin 2πx`, `ln 3x`, `cos ωt` were sin(2)·x etc. Now the bare argument of trig/log/exp runs on over the plain product

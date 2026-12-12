@@ -2,7 +2,17 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
-## A bracket-less trig/log argument runs on over the plain product (1.38.0)
+## Data files: drop anywhere on the calculator, or the note menu (1.39.0)
+
+- **Decision:** a `.csv`/`.tsv`/`.txt` dropped on a typed table cell fills from that cell (same as a paste); dropped anywhere else in the
+  calculator pane (rows or graph) it makes a new table. A menu item does the same for keyboard users. Column names stay x_k, y_k; a header
+  line in the file is skipped, not used as names.
+- **Why:** drop targets that only cover the rows would let a file dropped on the graph replace the app with the file. Reusing `_pasteBlock`
+  keeps one parser for pasted and dropped data (separators, decimal commas, header skip, 5000-line cap).
+- **Rejected:** naming columns from the file's header (`time`, `height`) — table columns must be subscripted names the parser reads as
+  lists, and renaming is one click; replacing a table's contents on drop (loses typed data silently); reading `.xlsx` (needs a zip/XML parser
+  in the extension; export as CSV instead).
+
 
 - **Decision:** `sin 2x` = sin(2x), `ln 3x` = ln(3x), `cos 60°` = cos(60°). For `RUN_ON` functions the bare argument takes the following
   numbers and plain names; it stops at operators, brackets and other functions (`sin x cos x` = sin(x)·cos(x)). `sqrt` is excluded.

@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.38.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.39.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -154,6 +154,16 @@ holds an API key.
   `.bad` on the cell or header the error names. Paste (`_pasteBlock`, on any cell): text with a tab or newline is split into a grid (separator: tab, else `;`, else
   `,`, else spaces; with tab or `;`, `1,5` becomes `1.5`), written from that cell down/right, adding columns (`_freeColumnName`: next unused `y_k`) and lines;
   at most 5000 lines; a first line with words over all-numeric lines is skipped when pasting at line 0. A single value pastes normally. Table rows have no MathQuill: `_mountMq`, `_unmountMq`, `_pushText` return early; `focusRow` focuses the first cell.
+- **Data files** (1.39.0): `CalcEditor.importFile(file, at?)` → `importTable(text, at?)` → `_pasteBlock`. Accepted: name ending `.csv .tsv .txt .dat`
+  or a `text/*` type; at most `MAX_IMPORT` = 2 MB (else a notice). A leading U+FEFF (Excel's byte order mark) is stripped; text with no digit is
+  refused ("No numbers in that file"). With `at = { row, line, col }` it fills that table from the cell; without, `addTable()` makes a new one
+  (x_k, y_k with the first free k) and fills from (0, 0), so a header line is skipped. Notices go through the new constructor option `onNotice`
+  (app.js passes `toast`): "Table filled: N lines, M columns". Two ways in: (1) `_listenForFileDrops(zone)`, zone = `.calc-pane` (rows **and**
+  graph, so a file dropped on the graph can't open in place of the app); `dragover` with `Files` adds `.file-over` (dashed accent outline in
+  app.css); `drop` is a capture listener (so MathQuill never sees it) and targets `.calc-table tbody input[data-line]:not([readonly])` if the file
+  landed on a typed cell, else a new table. (2) Note menu → "Import table from a file…" (`importTableFile` in app.js: a temporary
+  `<input type=file accept=".csv,.tsv,.txt,.dat,…">`), the keyboard route; it always makes a new table. The file is read with `file.text()`
+  in the page; nothing is uploaded or stored apart from the cells.
 - **Formula columns** (1.28.0): a column may have `formula: 'x_1^2'` (new optional field in the saved column, next to `name` and `cells`; absent for
   typed columns; older versions ignore it and show the column's old cells). Header typed `y_2 = x_1^2` → `{ name: 'y_2', formula: 'x_1^2' }`; a header
   that isn't a name (`x_1^2`, `2x1 + 1`) → `{ name: '', formula }` (unnamed: plotted, not usable by other rows); a bare name clears the formula, and the

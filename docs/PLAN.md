@@ -7,23 +7,25 @@ Last updated: 2026-12-12.
 
 ## Now
 
-1. **Heavy equations off the main thread** (next-round item 2).
+1. **Heavy equations off the main thread** (item 1 below).
 
-## Next round (rough priority; also in the session report artifact)
+## Next round (from the session report of 2026-12-12; rough priority)
 
-1. ~~Points of interest round 3~~ done in 1.32.0.
-2. Heavy equations off the main thread: contour + points of interest in a Worker (`sin(x y) = 0.5` costs ~40 ms per search today).
-3. ~~Save the graph as an image~~: download existed; copy as image added in 1.33.0. SVG not planned.
-4. ~~Tables: per-column colours, lines between points, drag a plotted point to edit its cell.~~ Done in 1.34.0.
-5. Fits: ~~a restricted range `y_1 ~ m x_1 + b {x_1 < 10}`~~ done in 1.37.0; weights deferred (no clear notation, see DECISIONS).
-6. ~~Keyboard / screen reader access to the graph~~ done in 1.35.0 (trace, points of interest, live region). Left: hearing it with a real screen reader.
-7. ~~Small parser gaps~~: `log_{x+1}(8)` done in 1.35.0; `random()` / `randint()` with a reroll button done in 1.36.0; `typeset()` for `=` and `{ }` dropped (unused by the app).
-   A parser audit (~150 typed expressions) gave 1.38.0: `sin 2x`, `cos 60°`, `2E3`, `10⁻²`, `1½`, `round(-2.5)`, `2\pi r` in the editor.
-8. Timecheck 0.8.4: check Chrome's prompt for the two new host permissions on a real profile updated from 0.8.3 (**needs a person**).
-9. Store listing prep for Inkwell and Timecheck (screenshots, descriptions). **Needs the user's go-ahead** before anything is published.
+1. Heavy equations off the main thread: contour + points of interest in a Worker (`sin(x y) = 0.5` costs ~40 ms per search today).
+2. Trace along an equation's curve from the keyboard (today ← → on an equation steps its points of interest only).
+3. ~~Drop a .csv file onto a table~~ done in 1.39.0 (also a note-menu item).
+4. Audio trace: tones whose pitch follows y while tracing with the keyboard. Off by default.
+5. Weighted fits: waiting on a notation (see DECISIONS, "2026-12-12: fits over part of the data; no weights yet").
+6. Hear the graph with a real screen reader (NVDA / VoiceOver). **Needs a person.**
+7. Timecheck 0.8.4: check Chrome's prompt for the two new host permissions on a real profile updated from 0.8.3 (**needs a person**).
+8. Store listing prep for Inkwell and Timecheck. **Needs the user's go-ahead** before anything is published.
+
+Earlier round (all done or moved above): points of interest round 3 (1.32), copy graph as image (1.33), table colours/lines/drag (1.34),
+graph from the keyboard (1.35), small parser gaps (1.35, 1.36, 1.38), fit over part of the data (1.37).
 
 ## Done this session (2026-12-12), newest first
 
+- 1.39.0: drop a .csv / .tsv / .txt file on the calculator, or Import table from a file… in the note menu.
 - 1.38.0: parser audit fixes: `sin 2x` = sin(2x), `cos 60°` = 0.5, `2E3`, superscripts and `½`, `round(-2.5)` = −3; rows like `2 pi r` no longer open blank in the editor.
 - 1.37.0: fit over part of the data, `y_1 ~ m x_1 + b {x_1 < 10}` ("4 of 6 points").
 - 1.36.0: `random()`, `randint()` with a 🎲 reroll button (seeded per row, stable while typing).

@@ -41,6 +41,7 @@
   }
 
   // How a table's y column is drawn (saved on the column only when it differs from the default).
+  const MAX_IMPORT = 2 * 1024 * 1024; // bytes; _pasteBlock reads at most 5000 lines anyway
   const STYLES = [
     ['points', 'Points'],
     ['lines', 'Line'],
@@ -81,10 +82,11 @@
   }
 
   class CalcEditor {
-    constructor({ rowsEl, canvas, graphEl, onChange, onTypesetChange }) {
+    constructor({ rowsEl, canvas, graphEl, onChange, onTypesetChange, onNotice }) {
       this.rowsEl = rowsEl;
       this.graphEl = graphEl;
       this.onChange = onChange || (() => {});
+      this.onNotice = onNotice || (() => {});
       this.onTypesetChange = onTypesetChange || (() => {});
       this.rows = [];
       this.settings = { ...DEFAULT_SETTINGS };
@@ -117,6 +119,67 @@
         el('button', { class: 'chip calc-add-table', title: 'Add a table of values (x₁, y₁ columns you can plot and use as lists)', onclick: () => this.addTable(), html: `${InkIcons.svg('plus', 14)}<span>Table</span>` }),
       ]);
       rowsEl.after(this.footEl);
+      this._listenForFileDrops(rowsEl.closest('.calc-pane') || rowsEl.parentElement || rowsEl); // the graph too: a file dropped there must not open in place of the app
+    }
+
+    // ---------- importing data files ----------
+
+    // Fill a table from the text of a .csv / .tsv / .txt file (read locally; nothing leaves the machine). With `at` ({ row, line, col })
+    // the values go in from that cell, as a paste would; without it a new table is added. Returns the row, or null for an unusable file.
+    importTable(text, at) {
+      const body = String(text || '').replace(/^\uFEFF/, ''); // a byte order mark from Excel
+      if (!/[0-9]/.test(body)) {
+        this.onNotice('No numbers in that file');
+        return null;
+      }
+      const row = at && at.row && at.row.table ? at.row : this.addTable();
+      this._pasteBlock(row, at && at.row ? at.line : 0, at && at.row ? at.col : 0, body);
+      const lines = row.table.cols.reduce((n, c) => Math.max(n, c.cells.filter((v) => String(v).trim()).length), 0);
+      this.onNotice(`Table filled: ${lines} line${lines === 1 ? '' : 's'}, ${row.table.cols.length} columns`);
+      return row;
+    }
+
+    // Read a dropped or chosen file and import it. Text files only, at most MAX_IMPORT bytes.
+    async importFile(file, at) {
+      if (!file) return null;
+      if (!/\.(csv|tsv|txt|dat)$/i.test(file.name || '') && !/^text\//.test(file.type || '')) {
+        this.onNotice('Drop a .csv, .tsv or .txt file of numbers');
+        return null;
+      }
+      if (file.size > MAX_IMPORT) {
+        this.onNotice('That file is too big for a table (over 2 MB)');
+        return null;
+      }
+      return this.importTable(await file.text(), at);
+    }
+
+    // Drop a data file anywhere on the calculator (rows or graph): onto a table cell it fills from that cell, elsewhere it makes a new table.
+    _listenForFileDrops(zone) {
+      const hasFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+      zone.addEventListener('dragover', (e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        zone.classList.add('file-over');
+      });
+      zone.addEventListener('dragleave', (e) => {
+        if (!zone.contains(e.relatedTarget)) zone.classList.remove('file-over');
+      });
+      zone.addEventListener(
+        'drop',
+        (e) => {
+          zone.classList.remove('file-over');
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          e.stopPropagation(); // not into the MathQuill field underneath
+          const cell = e.target.closest && e.target.closest('.calc-table tbody input[data-line]:not([readonly])'); // a computed cell: a new table
+          const rowEl = cell && cell.closest('.calc-row');
+          const row = rowEl && this.rows.find((r) => r.id === rowEl.dataset.id && r.table);
+          const at = row ? { row, line: Number(cell.dataset.line), col: Number(cell.dataset.col) } : null;
+          this.importFile(e.dataTransfer.files[0], at);
+        },
+        true
+      );
     }
 
     // Typeset rows on or off (a setting). Rows keep their plain text either way.

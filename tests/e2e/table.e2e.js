@@ -265,4 +265,53 @@ module.exports = {
     assert.deepEqual(errors, []);
     await ctx.close();
   },
+
+  async 'a data file dropped on the rows makes a table; dropped on a cell it fills from there; the menu imports one too'() {
+    const { ctx, page, errors } = await openInkwell();
+    const id = await openCalc(page, [{ text: 'table', table: { cols: [{ name: 'x_1', cells: ['1', '2'] }, { name: 'y_1', cells: ['5', '6'] }] } }, { text: 'mean(y_2)' }]);
+    const drop = (sel, name, text, type = 'text/csv') =>
+      page.$eval(sel, (target, [name, text, type]) => {
+        const dt = new DataTransfer();
+        dt.items.add(new File([text], name, { type }));
+        target.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+        target.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      }, [name, text, type]);
+    const toastText = () => page.$eval('#toast', (t) => t.textContent);
+    const tables = () =>
+      page.$$eval('.calc-table', (ts) =>
+        ts.map((t) => [[...t.querySelectorAll('thead input')].map((i) => i.value).join(','), ...[...t.querySelectorAll('tbody tr')].map((r) => [...r.querySelectorAll('input')].map((i) => i.value).join('|'))])
+      );
+
+    // onto the empty last row: a new table, header skipped, a byte order mark from Excel ignored
+    await drop('#calcRows .calc-row:last-child', 'spring.csv', '﻿load,stretch\n0,1.2\n1,3.4\n2,5.1\n');
+    await until(async () => (await tables()).length === 2);
+    assert.deepEqual((await tables())[1], ['x₂,y₂', '0|1.2', '1|3.4', '2|5.1', '|'], 'a new table x₂, y₂ with the three lines');
+    assert.equal(await toastText(), 'Table filled: 3 lines, 2 columns');
+    assert.match((await extra(page))[1], /3\.2/, 'mean(y_2) uses it');
+
+    // onto a cell of the first table: from that cell on, like a paste
+    await drop('.calc-table tbody input[data-line="1"][data-col="1"]', 'more.tsv', '7\t70\n8\t80\n', '');
+    await page.waitForTimeout(300);
+    assert.deepEqual((await tables())[0], ['x₁,y₁,y₃', '1|5|', '2|7|70', '|8|80', '||'], 'filled from line 2, column 2; a column added (y₂ is taken)');
+
+    // not a text file: nothing happens but a note
+    await drop('#graphCanvas', 'photo.png', 'PNG…', 'image/png'); // the graph is part of the drop zone too
+    await page.waitForTimeout(200);
+    assert.equal(await toastText(), 'Drop a .csv, .tsv or .txt file of numbers');
+    assert.equal((await tables()).length, 2);
+
+    // the note menu: Import table from a file…
+    await page.click('#noteMenuBtn');
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('text=Import table from a file…')]);
+    await chooser.setFiles({ name: 'tides.txt', mimeType: 'text/plain', buffer: Buffer.from('1 0.5\n2 0.9\n') });
+    await until(async () => (await tables()).length === 3);
+    assert.deepEqual((await tables())[2], ['x₄,y₄', '1|0.5', '2|0.9', '|'], 'space separated values; x₄, y₄ as y₃ is taken');
+
+    // saved with the note
+    await page.waitForTimeout(900);
+    const saved = await page.evaluate(async (id) => (await Store.get(id)).calc.rows.filter((r) => r.table).map((r) => r.table.cols.map((c) => c.name).join(',')), id);
+    assert.deepEqual(saved, ['x_1,y_1,y_3', 'x_2,y_2', 'x_4,y_4']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
 };

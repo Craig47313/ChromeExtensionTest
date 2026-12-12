@@ -2052,6 +2052,7 @@
       canvas: $('#graphCanvas'),
       graphEl: $('#calcGraph'),
       onChange: scheduleSave,
+      onNotice: (text) => toast(text),
       onTypesetChange: async (on) => {
         state.settings = await Store.setSettings({ typesetMath: on });
         calc.setTypeset(state.settings.typesetMath !== false);
@@ -2333,6 +2334,17 @@
     }
   }
 
+  // A .csv / .tsv / .txt file chosen from disk becomes a new table (the keyboard way to do what dropping a file on the rows does).
+  function importTableFile() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.csv,.tsv,.txt,.dat,text/csv,text/plain,text/tab-separated-values';
+    input.addEventListener('change', () => {
+      if (input.files && input.files[0]) calc.importFile(input.files[0]);
+    });
+    input.click();
+  }
+
   $('#noteMenuBtn').addEventListener('click', (e) => {
     const note = currentNote();
     if (!note) return;
@@ -2348,6 +2360,7 @@
         { icon: 'download', label: labels[0], run: exportCurrent },
         { icon: 'copy', label: labels[1], run: copyCurrent },
         note.type === 'calc' && { icon: 'image', label: 'Copy graph as image', run: copyGraphImage },
+        note.type === 'calc' && { icon: 'upload', label: 'Import table from a file…', run: importTableFile },
         '-',
         { icon: 'clear-canvas', label: 'Clear quick calc', danger: true, run: clearScratch },
       ]);
@@ -2357,6 +2370,7 @@
       { icon: 'download', label: labels[0], run: exportCurrent },
       { icon: 'copy', label: labels[1], run: copyCurrent },
       note.type === 'calc' && { icon: 'image', label: 'Copy graph as image', run: copyGraphImage },
+      note.type === 'calc' && { icon: 'upload', label: 'Import table from a file…', run: importTableFile },
       note.type === 'calc' && { icon: 'clear-canvas', label: 'Clear all expressions', run: () => calc.clear() },
       { icon: 'plus', label: 'Duplicate', run: duplicateCurrent },
       tc.ok && { icon: 'plus', label: 'Add to Timecheck queue', run: addToTimecheck },
