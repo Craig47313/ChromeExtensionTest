@@ -635,3 +635,49 @@ test('least-squares line: slope, intercept and corr of two lists', () => {
   assert.match(v('slope(X, [1, 2])').message, /same length/);
   assert.match(v('slope(1, 2)').message, /two lists/);
 });
+
+test('gamma is accurate: whole numbers exact, others to about 1e-14, poles undefined', () => {
+  for (const [z, want] of [[1, 1], [2, 1], [5, 24], [6, 120], [10, 362880]]) assert.equal(one(`gamma(${z})`).value, want, `gamma(${z})`);
+  const rel = (z, want) => assert.ok(Math.abs(one(`gamma(${z})`).value / want - 1) < 1e-13, `gamma(${z})`);
+  rel(0.5, Math.sqrt(Math.PI));
+  rel(1.5, Math.sqrt(Math.PI) / 2);
+  rel(5.5, 52.34277778455352);
+  rel(0.1, 9.513507698668732);
+  rel(-0.5, -2 * Math.sqrt(Math.PI));
+  rel(-2.5, -0.9453087204829419);
+  assert.ok(Number.isNaN(one('gamma(0)').value) && Number.isNaN(one('gamma(-3)').value));
+  assert.equal(one('gamma(172)').value, Infinity);
+  near(one('0.5!').value, Math.sqrt(Math.PI) / 2, 1e-14); // x! for a fraction is gamma(x + 1)
+});
+
+test('powers on function names and logarithm bases, the way a textbook writes them', () => {
+  near(one('sin^2(0.5)').value, Math.sin(0.5) ** 2);
+  near(one('sin^2 0.5').value, Math.sin(0.5) ** 2, 1e-15);
+  near(one('2sin^2(1)').value, 2 * Math.sin(1) ** 2);
+  near(one('sinh^3(2)').value, Math.sinh(2) ** 3);
+  near(one('ln^2(e)').value, 1);
+  near(one('sin^2(x) + cos^2(x)').fn(1.234), 1, 1e-12, 'a graph');
+  near(one('cos^-1(0.5)').value, Math.PI / 3, 1e-12); // an exponent of -1 on sin, cos, tan is the inverse function
+  near(one('tan^(-1)(1)').value, Math.PI / 4, 1e-12);
+  assert.match(one('sec^-1(2)').message, /1\/sec/);
+  assert.match(one('sin^2').message, /needs something to work on/);
+  near(one('log_2(8)').value, 3, 1e-12);
+  near(one('log_10(1000)').value, 3, 1e-12);
+  near(one('log_2 8').value, 3, 1e-12);
+  near(M.evaluate([{ text: 'b = 3' }, { text: 'log_b(81)' }])[1].value, 4, 1e-12);
+  assert.match(one('log_ab(2)').message, /can’t be a logarithm base/);
+  near(one('atan2(1, -1)').value, (3 * Math.PI) / 4, 1e-12);
+  near(one('d/dx sin^2(x)').fn(0.7), Math.sin(1.4), 1e-9, 'the derivative of sin² is sin 2x');
+});
+
+test('powers of functions and log bases round-trip through the editor LaTeX', () => {
+  assert.equal(M.toLatex('sin^2(x)'), '\\sin^{2}\\left(x\\right)');
+  assert.equal(M.toLatex('sin(x)^2'), '\\sin^{2}\\left(x\\right)');
+  assert.equal(M.toLatex('log_2(8)'), '\\log_{2}\\left(8\\right)');
+  assert.equal(M.toLatex('sin(x)^(-1)'), '\\sin\\left(x\\right)^{-1}', 'the reciprocal is not written sin^-1 (that means arcsin)');
+  for (const text of ['sin^2(x)', 'ln^2(x)', 'sin(x)^(x+1)', 'sin(x)^cos(x)', 'log_2(8)', 'log(8, x+1)', 'sin(x)^(-1)', '2sin^2(x)cos(x)']) {
+    const back = M.fromLatex(M.toLatex(text));
+    near(one(back).fn ? one(back).fn(0.7) : one(back).value, one(text).fn ? one(text).fn(0.7) : one(text).value, 1e-12, `${text} → ${back}`);
+  }
+  assert.ok(M.typeset('sin^2(x)').includes('<msup>'), 'typeset as sin²(x)');
+});

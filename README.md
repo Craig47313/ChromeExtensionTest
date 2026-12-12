@@ -42,6 +42,7 @@ Inkwell is a Manifest V3 Chrome extension for notes, drawings, stickies and a De
 - Anything with `x` is graphed: `x^2 - 3`, `y = sin(x)`, `f(x) = x^2/4`. `x = 2` draws a vertical line and `(1, 2)` plots a point.
 - Variables and sliders: `a = 3` gets a slider. If you use an undefined letter, an **add slider** button appears for it.
 - Define your own functions and reuse them: `g(t) = 2t` then `g(4)`
+- Textbook notation: `sin^2(x)`, `cos^-1(x)` (arccos), `log_2(8)`, `atan2(y, x)`.
 - Implicit multiplication (`2x`, `3(x+1)`, `2pi`), `|x|`, `5!`, `%`, and functions such as `sin cos tan asin acos atan sqrt cbrt ln log exp abs floor ceil round min max mod gcd lcm nCr nPr`, plus statistics of the numbers you give (`mean(2,4,9)`, `median`, `stdev`, `stdevp`, `variance`).
 - **Lists** like Desmos: `L = [1, 2, 3]`, ranges `[1...10]` and `[2, 4...20]`, `L[2]` (numbered from 1), filters `L[L>2]`, comprehensions `[n^2 for n = [1...5]]`, a least-squares line (`slope`, `intercept`, `corr` of two lists), maths on whole lists (`L^2 + 1`, `sqrt(L)`), `total mean median stdev min max length sort reverse join` of a list, and scatter plots `(L, M)`.
 - Drag to pan and scroll to zoom. Hover over a curve to see coordinates. Click a row's color dot to hide that curve, or right-click it to change the color.

@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.18.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.19.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -80,6 +80,16 @@ holds an API key.
 - LaTeX: `toLatex` renders `\left\{...\right\}`; `fromLatex` maps `\left\{`/`\right\}`/`\{`/`\}` to `{`/`}` (they used to become parentheses). Typing `{` in the
   editor shows a brace pair; you must leave an exponent first (right arrow), or the braces go into the exponent (same as Desmos).
 - Not done: open/closed end markers, restrictions on vertical lines (`x=3{y>0}`), points, or sliders, piecewise `{x<0: ..., x>=0: ...}`, and a restriction inside a derivative.
+
+### Textbook function notation
+
+- **Powers on function names:** `parseTokens` `primary()`: a one-argument builtin followed by `^` reads the exponent with `unary()` then the argument (`functionArgument`: `(x)` or the next factor), so
+  `sin^2(x)`, `sin^2 x`, `ln^2(e)`, `sinh^3(2x)` mean `(sin(x))^2` etc. (AST: a `bin ^` over a `call`). An exponent of exactly -1 on `sin cos tan` is the inverse (`INVERSES` -> `asin acos atan`);
+  on other functions it's an error telling the user to write `1/f(x)`. `powerOfFunction(n)` makes `toML`/`toLatexNode` write the power on the word (`\sin^{2}\left(x\right)`), except a power of -1
+  (that would read back as arcsin, so `sin(x)^(-1)` stays `\sin\left(x\right)^{-1}`).
+- **Log bases:** `log_2(8)`, `log_10(x)`, `log_b(x)` (the tokenizer already yields one `log_2` id). Base = digits or one letter, else an error. AST is `call log [arg, base]`; `toLatexNode` writes `\log_{2}\left(8\right)` for a whole-number
+  or one-letter base, and `fromLatex` gives back `log(8, 2)`.
+- `atan2(y, x)` is the tokenizer rewriting `atan2(` to `atan(` (atan already takes two arguments). Typing in the editor: after `^` press Right to leave the exponent box (as in Desmos).
 
 ### Lists and statistics (`[1, 2, 3]`, `[1...10]`, `L[2]`, `mean(L)`, `(L, M)`)
 

@@ -436,6 +436,32 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'powers on function names and log bases typed the textbook way: sin^2(x), cos^-1, log_2(8)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['']);
+    const keys = async (list) => {
+      for (const k of list) {
+        if (k === 'Right' || k === 'Enter') await page.keyboard.press(k === 'Right' ? 'ArrowRight' : 'Enter');
+        else await page.keyboard.type(k);
+      }
+    };
+    await page.click(`${row(1)} .row-mq`, { position: { x: 4, y: 12 } });
+    await keys(['sin', '^', '2', 'Right', '(x)', 'Enter']);
+    await keys(['cos', '^', '-1', 'Right', '(0.5)', 'Enter']);
+    await keys(['log', '_', '2', 'Right', '(8)']);
+    await page.waitForTimeout(400);
+    assert.equal(await text(page, 1), 'sin^2(x)');
+    assert.equal(await text(page, 2), 'cos^(-1)(0.5)');
+    assert.match(await text(page, 3), /^log(_2\(8\)|\(8, ?2\))$/);
+    const out = await extra(page);
+    assert.match(out[1], /1\.047/, 'cos^-1(0.5) is arccos');
+    assert.match(out[2], /= ?3\b/, 'log base 2 of 8');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
+    assert.ok(await page.$(`${row(1)} .mq-supsub`), 'the exponent sits on the word, like sin²(x)');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'statistics words (mean, median, stdev) typed in the editor evaluate'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['']);

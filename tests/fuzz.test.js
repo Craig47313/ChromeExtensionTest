@@ -7,7 +7,7 @@ const M = require('../lib/mathlib.js');
 let seed = 12345;
 const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 const pick = (a) => a[Math.floor(rnd() * a.length)];
-const ATOMS = ['x', 'y', 't', 'theta', 'a', 'n', '1', '2', '0', '3.5', 'pi', 'e', 'inf', 'sin', 'cos', 'sqrt', 'abs', 'ln', 'log', 'sum', 'prod', 'int', 'diff', 'd/dx', 'f', 'g', 'mass', 'Fe', 'r', 's', 'L', 'total', 'sort', 'length', 'mean', 'join', 'for'];
+const ATOMS = ['x', 'y', 't', 'theta', 'a', 'n', '1', '2', '0', '3.5', 'pi', 'e', 'inf', 'sin', 'cos', 'sqrt', 'abs', 'ln', 'log', 'sum', 'prod', 'int', 'diff', 'd/dx', 'f', 'g', 'mass', 'Fe', 'r', 's', 'L', 'total', 'sort', 'length', 'mean', 'join', 'for', 'log_2', 'atan2', 'sin^2'];
 const OPS = ['+', '-', '*', '/', '^', '=', '<', '>', '<=', '>=', '!=', ',', '(', ')', '{', '}', ' ', '!', "'", '|', '_', '%', 'θ', '∑', '√', '∫', '\\', '..', '[', ']', '[', ']', '...', 'L=['];
 const row = () => {
   let s = '';

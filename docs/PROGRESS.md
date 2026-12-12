@@ -5,11 +5,22 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: sin^2(x), cos^-1, log_2(8), atan2, and an accurate gamma (Inkwell 1.19.0)
+
+- **Found by probing ~50 things a student types** (script run ad hoc; not committed): `sin^2(x)`, `sin^2 x`, `cos^-1(x)` and `log_2(8)` all errored ("Undefined variable sin"), `atan2(1,1)` was read as a point, and `gamma(5)` gave 23.9999981
+  (the Lanczos coefficients were only good to about 1e-8, so `gamma(1)` was 0.9999999905).
+- **Fixes:** see ARCHITECTURE "Textbook function notation". `gamma` is now exact for whole numbers and Stirling-with-shift otherwise (relative error under 1e-13 in the tests); poles at 0, -1, -2... are NaN (they used to be Infinity or garbage like -2.5e16).
+- **Verified:** unit tests 134 pass (new: gamma accuracy, function powers/log bases, LaTeX round trips); `calc.e2e.js` passes with `sin^2(x)`, `cos^-1(0.5)`, `log_2(8)` typed in MathQuill; fuzz at 3 more seeds x 6000 rounds clean (atoms now include `log_2 atan2 sin^2`).
+- **Not done / known:** `7 mod 3` infix (Desmos doesn't have it either), `5 choose 2` (word form; `nCr(5,2)` works), `log_{x+1}(8)` (only simple bases; use `log(8, x+1)`).
+
+---
+
 ## 2026-12-12: slope / intercept / corr of two lists (Inkwell 1.18.0)
 
 - `lib/mathlib.js` `fit()` + three raw builtins; `calc.js` `autoOperatorNames`; README; manifest 1.18.0. Hand-checked against the normal equations for X = 1..5, Y = [2.1, 3.9, 6.2, 7.8, 10.1] (slope 1.99, intercept 0.05, r = 19.9 / sqrt(10 x 39.708)).
 - Verified: unit tests 131 pass (new `least-squares line` test). Eyeballed a screenshot of a calculator note with lists, a scatter plot, a filter, a comprehension and a mean line in light and dark (looked right; screenshots not kept).
-- Not verified: the e2e suite after this change; typing these words in MathQuill (same autoOperatorNames path as `mean`, which is covered).
+- Full e2e after this change (and the comprehension one): `node tests/e2e/run.js` all 12 files passed.
+- Not verified: typing these words in MathQuill (same autoOperatorNames path as `mean`, which is covered).
 
 ---
 
