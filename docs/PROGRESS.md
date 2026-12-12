@@ -5,6 +5,13 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: LaTeX \binom and floor/ceiling brackets (Inkwell 1.21.0)
+
+- Found by probing 30 typical editor LaTeX strings through `fromLatex` + `evaluate`: everything worked except `\binom{5}{2}` (left as `\binom(5)(2)`) and `\lfloor x\rfloor` / `\lceil x\rceil` (became `lfloor xrfloor`). Fixed in `lib/mathlib.js` `fromLatex`.
+- Verified: unit tests pass (new `editor LaTeX for binomials and floor / ceiling brackets`). Not verified: whether MathQuill itself emits these when typing (it does for `\binom` via `choose` in current builds as far as I know; not tested in the browser).
+
+---
+
 ## 2026-12-12: the degree sign (Inkwell 1.20.0)
 
 - `30°`, `sin(30°)` and `60 deg` errored ("Unexpected °"). Now `°` -> `deg`, a constant that is 1 in degree mode and π/180 in radian mode (so `sin(30°)` = 0.5 either way). Chosen over "always π/180" because in degree mode that gives a tiny angle (see DECISIONS).

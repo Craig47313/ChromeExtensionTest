@@ -694,3 +694,12 @@ test('the degree sign: sin(30°) is 0.5 in radian and in degree mode', () => {
   assert.equal(M.fromLatex('\\sin\\left(30°\\right)'), 'sin(30°)');
   assert.ok(M.typeset('30°').includes('°'));
 });
+
+test('editor LaTeX for binomials and floor / ceiling brackets', () => {
+  const val = (latex) => M.evaluate([{ text: M.fromLatex(latex) }])[0].value;
+  assert.equal(val('\\binom{5}{2}'), 10);
+  assert.equal(val('\\dbinom{6}{3}'), 20);
+  assert.equal(val('\\left\\lfloor 2.5\\right\\rfloor'), 2);
+  assert.equal(val('\\lfloor -1.5\\rfloor'), -2);
+  assert.equal(val('\\left\\lceil 2.1\\right\\rceil+1'), 4);
+});
