@@ -5,6 +5,22 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: the gate covers other domains of a gated site (Timecheck 0.8.4)
+
+- Pen test against the default site list, by domain: `youtube-nocookie.com/embed/<id>` (a full-page player for any video) and `youtubekids.com` were open
+  while youtube.com was gated, and a list with only `twitter.com` left `x.com` open (or the reverse). Now `P.SITE_ALIASES` / `P.gateHosts` add those
+  hosts to the gate with their site; `P.matchSite` maps them back, so the gate page names youtube.com and passes work.
+- Found on the way: a redirect rule for a host without host permission is accepted but never fires. `timecheck/manifest.json` `host_permissions` gains
+  `*://*.youtube-nocookie.com/*` and `*://*.youtubekids.com/*`; Settings → Save also requests aliases of newly added sites (`today.js`).
+  The `key` is unchanged.
+- Files: `timecheck/lib/planner.js`, `timecheck/planner-bg.js` (`syncGuardNow`, `gateOpenTabs`), `timecheck/today.js`, `timecheck/manifest.json` (0.8.4),
+  `timecheck/tests/planner.test.js`, `tests/e2e/allow.e2e.js` (new test).
+- Verified: unit tests 151 pass; `node tests/e2e/run.js allow` 2/2 in real Chromium (nocookie and kids redirect to the gate showing youtube.com; x.com
+  gated; a pass for listed x.com lets x.com through while twitter.com stays gated; with only twitter.com listed, x.com is gated).
+- Not verified: Chrome's behaviour when updating an installed Timecheck that gains host permissions (it normally disables the extension until the user
+  accepts; Timecheck isn't published, so no installs are affected yet). Other alternate hosts for the defaults were reasoned about, not tried
+  (the network here blocks them): `fb.watch`, `redd.it`, `instagr.am`, `t.co` redirect to the gated host; fxtwitter/vxtwitter-style front ends redirect browsers to x.com.
+
 ## 2026-12-12: regression rows, y₁ ~ m x₁ + b (Inkwell 1.26.0)
 
 - `data ~ model` fits the model's undefined names by least squares: `y_1 ~ m x_1 + b` shows m, b and r², draws the line, and other rows can use m and b.

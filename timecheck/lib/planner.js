@@ -659,8 +659,27 @@
     }
   }
 
+  // Other domains that show a gated site's content as a whole page: the gate covers them with the site. Only domains that serve
+  // the content themselves (a shortener that redirects lands on the gated host and is caught there). twitter.com now redirects to
+  // x.com, so a list with only one of them would leave the other open.
+  const SITE_ALIASES = {
+    'youtube.com': ['youtube-nocookie.com', 'youtubekids.com'], // youtube-nocookie.com/embed/<id> plays any video full page
+    'x.com': ['twitter.com'],
+    'twitter.com': ['x.com'],
+  };
+
+  // Every host the gate blocks for `sites` (the gated ones): the sites, plus their aliases that aren't in `listed` (the user's whole
+  // site list) themselves. A listed alias keeps its own entry and its own pass: a pass for x.com isn't undone by twitter.com's alias.
+  function gateHosts(sites, listed = sites) {
+    const out = [...sites];
+    for (const s of sites) for (const a of SITE_ALIASES[s] || []) if (!listed.includes(a) && !out.includes(a)) out.push(a);
+    return out;
+  }
+
+  // The listed site a host belongs to: itself or a subdomain of it, else one whose alias it is (youtube-nocookie.com → youtube.com).
   function matchSite(host, sites) {
-    return sites.find((s) => host === s || host.endsWith(`.${s}`)) || null;
+    const on = (h, s) => h === s || h.endsWith(`.${s}`);
+    return sites.find((s) => on(host, s)) || sites.find((s) => (SITE_ALIASES[s] || []).some((a) => on(host, a))) || null;
   }
 
   const STRICT_SENTENCES = [
@@ -960,7 +979,7 @@
     escapeRe: esc, siteRegex, taskEffort, breakUsed, breakStatus, validCode, hashCode, makeOffCode, checkOffCode, OFF_CHOICES, offWindow,
     actKey, activityStats, ago, suggest, syncActivities, addReflection,
     parseAllow, allowRegex, allowedBy, mergeAllow, setActivityAllow,
-    taskMinutes, focusEndsAt, badgeFor, layoutDay, nextUp, queueRows, queueIds, orderFor, moveId, nextOrder, domainOf, matchSite,
+    taskMinutes, focusEndsAt, badgeFor, layoutDay, nextUp, queueRows, queueIds, orderFor, moveId, nextOrder, domainOf, matchSite, gateHosts, SITE_ALIASES,
     blockLetter, isSchoolDay, dayInfo, expandRange, dateRanges, isFreeBlock, blockAt, nextLetterDate, parseSchedule, formatSchedule,
     weekStats,
     makeBackup, parseBackup, restoreBackup,

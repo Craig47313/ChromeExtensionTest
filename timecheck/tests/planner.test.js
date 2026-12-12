@@ -35,6 +35,15 @@ test('site matching', () => {
   assert.equal(P.matchSite(P.domainOf('https://www.youtube.com/watch?v=1'), P.DEFAULT_SITES), 'youtube.com');
   assert.equal(P.matchSite(P.domainOf('https://m.youtube.com/'), P.DEFAULT_SITES), 'youtube.com');
   assert.equal(P.matchSite('notyoutube.com', P.DEFAULT_SITES), null);
+  // aliases: another domain that shows the same content belongs to the listed site
+  assert.equal(P.matchSite(P.domainOf('https://www.youtube-nocookie.com/embed/abc'), P.DEFAULT_SITES), 'youtube.com');
+  assert.equal(P.matchSite('youtubekids.com', ['reddit.com', 'youtube.com']), 'youtube.com');
+  assert.equal(P.matchSite('x.com', ['twitter.com']), 'twitter.com');
+  assert.equal(P.matchSite('x.com', ['twitter.com', 'x.com']), 'x.com', 'a listed site is itself, not an alias');
+  assert.deepEqual(P.gateHosts(['youtube.com', 'reddit.com']), ['youtube.com', 'reddit.com', 'youtube-nocookie.com', 'youtubekids.com']);
+  assert.deepEqual(P.gateHosts(['twitter.com']), ['twitter.com', 'x.com']);
+  assert.deepEqual(P.gateHosts(['twitter.com'], ['twitter.com', 'x.com']), ['twitter.com'], 'x.com is listed (and has a pass): its own entry decides');
+  assert.deepEqual(P.gateHosts([]), []);
 });
 
 test('schedule lays tasks end to end', () => {

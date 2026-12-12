@@ -68,4 +68,32 @@ module.exports = {
     assert.deepEqual(errors, []);
     await ctx.close();
   },
+
+  async 'other domains with the same content are gated with their site; a pass for a listed alias still works'() {
+    const { ctx, page, id, errors } = await openTimecheck({ width: 420 });
+    await page.evaluate(() => InkPlan.setSettings({ guardMode: 'always', alarmSound: false, sites: ['youtube.com', 'twitter.com', 'x.com'] }));
+    await page.evaluate(() => chrome.runtime.sendMessage({ type: 'plan:guard-state' }).catch(() => {}));
+    const visit = async (url) => {
+      const p = await ctx.newPage();
+      await p.goto(url, { timeout: 8000 }).catch(() => {});
+      const gated = p.url().startsWith(`chrome-extension://${id}/guard.html`);
+      const site = gated ? await p.waitForSelector('#site').then((e) => e.textContent()) : null;
+      await p.close();
+      return { gated, site };
+    };
+    await until(async () => (await visit('https://www.youtube.com/')).gated, { what: 'the gate is on' });
+    assert.deepEqual(await visit('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'), { gated: true, site: 'youtube.com' }, 'the embed player is YouTube');
+    assert.deepEqual(await visit('https://www.youtubekids.com/'), { gated: true, site: 'youtube.com' });
+    assert.deepEqual(await visit('https://x.com/home'), { gated: true, site: 'x.com' });
+    // a pass for x.com: x.com opens, twitter.com (listed on its own) stays gated
+    const res = await page.evaluate(() => chrome.runtime.sendMessage({ type: 'plan:pass', site: 'x.com', minutes: 5, reason: 'test' }));
+    assert.equal(res && res.ok, true, JSON.stringify(res));
+    await until(async () => !(await visit('https://x.com/home')).gated, { what: 'the pass for x.com' });
+    assert.equal((await visit('https://twitter.com/home')).gated, true);
+    // with only twitter.com listed, x.com is gated as its alias
+    await page.evaluate(() => InkPlan.setSettings({ sites: ['twitter.com'] }));
+    await until(async () => (await visit('https://x.com/explore')).gated, { what: 'x.com gated through twitter.com' });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
 };

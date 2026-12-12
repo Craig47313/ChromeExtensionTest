@@ -510,8 +510,8 @@
     lastSites = sites;
     lastAllow = allow;
 
-    // One small regex per site: a single alternation of every site blows RE2's memory limit.
-    const addRules = sites.map((site, i) => ({
+    // One small regex per host (each site and its aliases, P.gateHosts): a single alternation of every site blows RE2's memory limit.
+    const addRules = P.gateHosts(sites, settings.sites).map((site, i) => ({
       id: GUARD_RULE_BASE + i,
       priority: 1,
       action: { type: 'redirect', redirect: { regexSubstitution: `${chrome.runtime.getURL('guard.html')}#\\0` } },
@@ -547,7 +547,7 @@
 
   // `allow`: pages the running block may open; a tab already on one stays where it is.
   async function gateOpenTabs(sites, allow = lastAllow) {
-    const patterns = sites.map((s) => `*://*.${s}/*`);
+    const patterns = P.gateHosts(sites, (await P.getSettings()).sites).map((s) => `*://*.${s}/*`);
     const tabs = await chrome.tabs.query({ url: patterns }).catch(() => []);
     for (const tab of tabs) {
       if (tab.url && !tab.url.startsWith(chrome.runtime.getURL('')) && !P.allowedBy(allow, tab.url)) {

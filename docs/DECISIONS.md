@@ -106,3 +106,15 @@ danger reds too. Rejected: only darkening the dark green (then the accent fails 
   (non-deterministic results that change on every keystroke).
 - **`mx_1` splits to `m·x_1`:** MathQuill writes "m x₁" as `mx_{1}`, which the tokenizer used to take as one name. Desmos treats multi-letter names
   as products unless defined; we now do the same for subscripted words (whole word kept when defined, or for internal `el_`/`fm_`/`log_` names).
+
+## 2026-12-12: the gate knows a few alias domains; they are in host_permissions
+
+- **Chosen:** a small fixed map `SITE_ALIASES` (youtube.com → youtube-nocookie.com, youtubekids.com; x.com ↔ twitter.com), gated together with their
+  site, sharing its passes; the two YouTube aliases added to `host_permissions` so the redirect works without asking.
+- **Why:** these serve the same content as a page of their own; a gate that misses them is easy to get round. A redirect needs host access, and
+  an optional permission can only be requested on a user gesture.
+- **Rejected:** a long alias list (alternate front ends come and go, and most redirect browsers to the real site anyway); adding aliases as visible
+  entries in the user's site list (clutters it, and removing youtube.com would leave its aliases behind); asking for `*://*/*` up front (a much
+  broader permission warning for every user). Cost: an installed copy that updates to this version will ask the user to accept the new hosts
+  (no published installs yet).
+

@@ -17,11 +17,11 @@ Last updated: 2026-12-12.
 - Histograms / box plots of a list.
 - Tables: column formulas (`y_1 = x_1^2` header); per-column colours.
 - Fits: residuals as a list (Desmos e₁), parameter uncertainty, a starting-frequency guess for `a sin(b x_1 + c)`.
-- Timecheck: pen test of the gate against the default site list (see PROGRESS 2026-12-0x "Not verified / left").
 - Store listing prep for Inkwell and Timecheck (screenshots, descriptions). Needs the user's go-ahead before anything is published.
 
 ## Done this session (2026-12-12), newest first
 
+- Timecheck 0.8.4: the gate covers youtube-nocookie.com, youtubekids.com and x.com/twitter.com with their site (needed host permissions).
 - 1.26.0: regression rows `y_1 ~ m x_1 + b` (exact for linear models, Levenberg–Marquardt otherwise), `mx_1` reads as m·x_1, faster list maths,
   paste a spreadsheet block into a table.
 - 1.25.0: calculator tables (`+ Table`; columns are lists, plotted as points). Error-text contrast fixed on the way.

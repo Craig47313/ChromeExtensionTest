@@ -9,7 +9,7 @@ Two separate Chrome MV3 extensions plus shared code:
 | Path | What it is |
 | --- | --- |
 | repo root (`manifest.json`, version 1.26.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
-| `timecheck/` (`manifest.json`, version 0.8.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
+| `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
 | `Test Real App/` | Old standalone periodic-table page from before Inkwell. Not loaded by either extension. Leave alone |
@@ -310,7 +310,15 @@ finished?" prompt belongs to the block `advancedFocus`), `inkwellPending`, `inkw
 into the query/fragment/user info. Before 2026-12-07 the pattern was `([^/]*\.)?site([:/?#].*)?`, which let `https://reddit.com./` and `https://me@reddit.com/` past
 the gate and `https://other.com?.desmos.com/` through an allowed site. Verified in real Chromium (`allow.e2e.js`).
 
-`declarativeNetRequest` dynamic rules: one **redirect** rule per gated site (priority 1, ids from `GUARD_RULE_BASE` 1001)
+**Aliases** (`P.SITE_ALIASES`, `P.gateHosts(sites, listed)` in `lib/planner.js`): other domains that show a gated site's content as a whole page are gated
+with it: `youtube.com` → `youtube-nocookie.com` (its `/embed/<id>` plays any video full page), `youtubekids.com`; `x.com` ↔ `twitter.com` (twitter.com
+redirects to x.com, so a list with only one left the other open). An alias that is itself on the user's list (`listed`) keeps its own rule and its own
+pass. `P.matchSite(host, sites)` maps an alias host to its listed site, so the gate page says "youtube.com" and a pass is for youtube.com.
+**A redirect rule only fires on hosts the extension may access**: the default sites and the two YouTube aliases are in `host_permissions`
+(manifest); for a site the user adds, Settings → Save requests `*://*.<host>/*` for it and its aliases (`optional_host_permissions` is `*://*/*`).
+Found 2026-12-12: rules for hosts without permission are accepted by `updateDynamicRules` but never redirect.
+
+`declarativeNetRequest` dynamic rules: one **redirect** rule per gated host (the sites and their aliases; priority 1, ids from `GUARD_RULE_BASE` 1001)
 to `guard.html#<url>`, and one **allow** rule per allowed page (priority 2, ids from `ALLOW_RULE_BASE` 1501). Rules are
 rebuilt when the key `JSON.stringify([sites, allowValues])` changes. `lastSites` / `lastAllow` track what is active so
 `gateOpenTabs` only sends tabs on *newly* gated sites to the gate and never a tab already on an allowed page. Allowed
@@ -381,3 +389,4 @@ The message type is checked, the name in `hello` is never used or shown, and not
 `reddit.com\@evil.com`, `youtube.com.`, subdomains. Not caught, by design (the gate works on domains): other domains that show the same content (translate.goog proxies,
 web.archive.org copies, alternate front ends like fixupx.com or vxtwitter.com, link shorteners that don't redirect through the gated host), and iframes (rules are `main_frame` only).
 Shorteners that do redirect (`youtu.be`) land on the gated host and are caught there. Add such domains to the user's site list if needed.
+Since 2026-12-12 `youtube-nocookie.com`, `youtubekids.com` and x.com/twitter.com are covered by aliases (above); `allow.e2e.js` checks them.

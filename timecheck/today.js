@@ -2390,7 +2390,8 @@
     if (e.submitter && e.submitter.value === 'save') {
       const added = cleanSites($('#settingsForm').sites.value).filter((d) => !state.settings.sites.includes(d));
       const wantTabs = $('#settingsForm').placement.value === 'newtab';
-      const origins = added.map((d) => `*://*.${d}/*`);
+      // with their aliases (P.gateHosts): the gate's redirect only works on hosts Timecheck may access
+      const origins = P.gateHosts(added, cleanSites($('#settingsForm').sites.value)).map((d) => `*://*.${d}/*`);
       if (added.length || wantTabs) {
         chrome.permissions
           .request({ ...(origins.length ? { origins } : {}), ...(wantTabs ? { permissions: ['tabs'] } : {}) })
