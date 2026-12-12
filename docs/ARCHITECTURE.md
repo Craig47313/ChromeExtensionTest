@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.17.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.18.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -106,6 +106,7 @@ holds an API key.
   instead of being multiplied. `walk`/`subst` bind `v` in `body` like a sum's variable; `compile` evaluates the body once per item (shares the `__work` budget with sums); the result must be numbers. A row may contain the `=` inside brackets
   (`hasEqualsOutsideBrackets` replaces the old `includes('=')` checks in `parseRow` and `typesetPlain`). `toLatexNode` writes `\left[body\operatorname{for}n=L\right]`; `fromLatex` turns `\operatorname{for}` into ` for `.
   In the editor, `^` opens an exponent box: press Right to leave it before typing `for` (as in Desmos). `for` is in `calc.js` `autoOperatorNames`.
+- **Fit:** `slope(X, Y)`, `intercept(X, Y)`, `corr(X, Y)` (raw builtins over `fit()`: least squares, Pearson r; errors for unequal lengths, < 2 points, all-equal x). Draw the line with `y = slope(X, Y) x + intercept(X, Y)`.
 - **Not done:** `random`, `sort` by another list, lists in restrictions, tables, regression, histograms.
   (User functions already work on lists: `f(x) = x^2 + 1` then `f(L)` is `[2, 5, 10]`, because the body's operators broadcast.)
 

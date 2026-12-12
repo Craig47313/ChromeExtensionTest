@@ -5,6 +5,14 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: slope / intercept / corr of two lists (Inkwell 1.18.0)
+
+- `lib/mathlib.js` `fit()` + three raw builtins; `calc.js` `autoOperatorNames`; README; manifest 1.18.0. Hand-checked against the normal equations for X = 1..5, Y = [2.1, 3.9, 6.2, 7.8, 10.1] (slope 1.99, intercept 0.05, r = 19.9 / sqrt(10 x 39.708)).
+- Verified: unit tests 131 pass (new `least-squares line` test). Eyeballed a screenshot of a calculator note with lists, a scatter plot, a filter, a comprehension and a mean line in light and dark (looked right; screenshots not kept).
+- Not verified: the e2e suite after this change; typing these words in MathQuill (same autoOperatorNames path as `mean`, which is covered).
+
+---
+
 ## 2026-12-12: list comprehensions `[n^2 for n = [1...5]]` (Inkwell 1.17.0)
 
 - `lib/mathlib.js`: `comp` node (parser in `bracketBody`, walk/subst/simp/derive/compile/toML/toLatexNode), `for` word, `hasEqualsOutsideBrackets`, `fromLatex` keeps spaces around `for`; `calc.js` `autoOperatorNames`; README; manifest 1.17.0.

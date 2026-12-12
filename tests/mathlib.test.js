@@ -620,3 +620,18 @@ test('lists: [body for n = list] makes one item per item', () => {
   }
   assert.ok(M.typeset('[n^2 for n = [1...5]]'), 'it typesets');
 });
+
+test('least-squares line: slope, intercept and corr of two lists', () => {
+  const rows = ['X = [1, 2, 3, 4, 5]', 'Y = [2.1, 3.9, 6.2, 7.8, 10.1]'];
+  const v = (t) => M.evaluate([...rows, t].map((text) => ({ text })))[2];
+  near(v('slope(X, Y)').value, 1.99, 1e-12);
+  near(v('intercept(X, Y)').value, 0.05, 1e-12);
+  near(v('corr(X, Y)').value, 19.9 / Math.sqrt(10 * 39.708), 1e-12);
+  assert.equal(v('y = slope(X, Y) x + intercept(X, Y)').kind, 'graph', 'the fitted line can be drawn');
+  near(v('corr(X, 2X + 1)').value, 1, 1e-12);
+  near(v('corr(X, -X)').value, -1, 1e-12);
+  assert.match(v('slope([1], [2])').message, /at least 2/);
+  assert.match(v('slope([1, 1], [2, 3])').message, /x values are the same/);
+  assert.match(v('slope(X, [1, 2])').message, /same length/);
+  assert.match(v('slope(1, 2)').message, /two lists/);
+});
