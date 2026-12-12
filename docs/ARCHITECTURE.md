@@ -207,6 +207,14 @@ holds an API key.
   landed on a typed cell, else a new table. (2) Note menu → "Import table from a file…" (`importTableFile` in app.js: a temporary
   `<input type=file accept=".csv,.tsv,.txt,.dat,…">`), the keyboard route; it always makes a new table. The file is read with `file.text()`
   in the page; nothing is uploaded or stored apart from the cells.
+- **CSV out** (1.47.0): `CalcEditor.tablesCSV()` → `[{ name, csv }]`, one per table row, and `hasTables()`. Header: column names with
+  `x_1` written `x1` (what the header box accepts back), formula columns as `y2 = x1^2` (or the bare formula when unnamed). Lines: as many
+  as the typed columns have (last non-blank cell); typed cells as typed, formula columns from `results[i].columns[k].values` at full
+  precision (`String(v)`; blank for no number). Only an all-formula table takes its length from the values. RFC 4180 quoting (comma, quote,
+  CR/LF), CRLF line ends. app.js `downloadTablesCSV()` (note menu → "Download table as CSV" / "Download tables as CSV", shown only when
+  the calc has a table) saves each with `download()` as `<title-slug>.csv`, or `<title-slug>-<n>-<names>.csv` for several, prefixed
+  with U+FEFF so Excel reads UTF-8 (`importTable` strips it, so the file imports back). Several tables = several downloads (Chrome may
+  ask once to allow multiple downloads; not checked on a real profile).
 - **Formula columns** (1.28.0): a column may have `formula: 'x_1^2'` (new optional field in the saved column, next to `name` and `cells`; absent for
   typed columns; older versions ignore it and show the column's old cells). Header typed `y_2 = x_1^2` → `{ name: 'y_2', formula: 'x_1^2' }`; a header
   that isn't a name (`x_1^2`, `2x1 + 1`) → `{ name: '', formula }` (unnamed: plotted, not usable by other rows); a bare name clears the formula, and the

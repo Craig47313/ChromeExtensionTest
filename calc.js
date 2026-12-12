@@ -1113,6 +1113,46 @@
       else this._writeComputed(row);
     }
 
+    hasTables() {
+      return this.rows.some((r) => r.table);
+    }
+
+    // Each table as CSV (1.47.0): { name, csv }. Header line: the column names as typed (x1, y2 = x1^2); then one line per
+    // table line: typed cells as typed, worked-out columns at full precision (blank where there is no number). Fields with a
+    // comma, quote or line break are quoted; lines end in CRLF (RFC 4180). name: the column names joined with "-".
+    tablesCSV() {
+      const plain = (t) => t.replace(/\b([A-Za-z])_(\d+)\b/g, '$1$2');
+      const q = (t) => (/[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t);
+      const out = [];
+      this.rows.forEach((row, i) => {
+        if (!row.table) return;
+        const cols = row.table.cols;
+        const res = this.results[i];
+        const vals = cols.map((c, k) => (c.formula && res && res.columns && res.columns[k] && Array.isArray(res.columns[k].values) ? res.columns[k].values : []));
+        let n = 0;
+        cols.forEach((c, k) => {
+          if (c.formula) return;
+          c.cells.forEach((v, l) => String(v).trim() && (n = Math.max(n, l + 1)));
+        });
+        if (cols.every((c) => c.formula)) n = Math.max(0, ...vals.map((v) => v.length));
+        const head = cols.map((c) => q(c.formula ? (c.name ? `${plain(c.name)} = ${plain(c.formula)}` : plain(c.formula)) : plain(c.name)));
+        const lines = [head.join(',')];
+        for (let l = 0; l < n; l++) {
+          lines.push(
+            cols
+              .map((c, k) => {
+                if (!c.formula) return q(String(c.cells[l] ?? '').trim());
+                const v = vals[k][l];
+                return typeof v === 'number' && Number.isFinite(v) ? String(v) : '';
+              })
+              .join(',')
+          );
+        }
+        out.push({ name: cols.map((c) => plain(c.name)).filter(Boolean).join('-') || 'table', csv: `${lines.join('\r\n')}\r\n` });
+      });
+      return out;
+    }
+
     // y_k with the smallest k no table column uses yet (also counting columns about to be added to `extra`).
     _freeColumnName(extra = []) {
       const used = new Set(extra.map((c) => c.name));

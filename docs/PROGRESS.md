@@ -5,6 +5,30 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: download tables as CSV (Inkwell 1.47.0)
+
+- New note-menu item for calculator notes with a table: "Download table as CSV" ("…tables…" for more than one). Each table becomes a
+  file, the other half of 1.39.0's import:
+  - The header line holds the column names as you'd type them (`x1`, `y2 = x1^2 + a`).
+  - Typed cells are written as typed; formula columns are written as their worked-out numbers; blank cells stay blank.
+  - Fields are quoted per RFC 4180, with CRLF line ends and a byte order mark (so Excel reads ₁ and é as UTF-8).
+  - Re-importing the file gives the same numbers: the header is skipped and the BOM stripped.
+- Files:
+  - `calc.js`: `hasTables`, `tablesCSV`.
+  - `app.js`: `downloadTablesCSV`, `tablesItem` in both note menus.
+  - `tests/e2e/table.e2e.js` (+1): records downloads by wrapping `HTMLAnchorElement.prototype.click` and reading the blob bytes. It
+    checks two tables (formula column, blank cell, quoting), the toast, re-import, the singular label, and that the item is absent
+    with no table.
+  - `manifest.json` 1.47.0, `README.md`, `docs/ARCHITECTURE.md` ("CSV out"), `docs/PLAN.md`.
+- Gotcha found in the test: `Response.text()` drops a leading BOM, so the test decodes the bytes with
+  `TextDecoder('utf-8', { ignoreBOM: true })`.
+- Verified:
+  - Unit tests 171 pass.
+  - `AXE_PATH=… node tests/e2e/run.js table.e2e calc.e2e notes a11y`: all passed.
+- Not verified:
+  - A real download to disk in Chrome, and Chrome's "download multiple files" prompt when there are several tables.
+  - Opening the file in Excel or Sheets.
+
 ## 2026-12-12: drag a point whose coordinates are sliders (Inkwell 1.46.0)
 
 - A point row like `(a, b)`, where a and b are sliders, can be dragged on the graph and the sliders follow. `(c, c^2)` moves c only, so

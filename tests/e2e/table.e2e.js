@@ -314,4 +314,59 @@ module.exports = {
     assert.deepEqual(errors, []);
     await ctx.close();
   },
+
+  async 'tables download as CSV files: typed cells as typed, worked-out columns as numbers, and a CSV comes back in the same'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, [
+      { text: '', table: { cols: [{ name: 'x_1', cells: ['1', '2', '3', ''] }, { name: 'y_1', cells: ['2', '', '6.5'] }, { name: 'y_2', formula: 'x_1^2 + a', cells: [] }] } },
+      { text: 'a = 0.5' },
+      { text: '', table: { cols: [{ name: 'x_2', cells: ['a,b', '4'] }, { name: 'y_3', cells: ['say "hi"', '5'] }] } },
+    ]);
+    // record downloads instead of saving them: the blob's text and the file name
+    await page.evaluate(() => {
+      window.__downloads = [];
+      const click = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () {
+        if (!this.download) return click.call(this);
+        // the bytes as they are: Response.text() would drop the byte order mark
+        const decode = (b) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(b);
+        window.__downloads.push(fetch(this.href).then((r) => r.arrayBuffer()).then((b) => ({ name: this.download, text: decode(b) })));
+      };
+    });
+    await page.click('#noteMenuBtn');
+    await page.click('text=Download tables as CSV');
+    const files = await page.evaluate(() => Promise.all(window.__downloads));
+    assert.deepEqual(files.map((f) => f.name), ['Table-test-1-x1-y1-y2.csv', 'Table-test-2-x2-y3.csv']);
+    assert.equal(files[0].text, '﻿x1,y1,y2 = x1^2 + a\r\n1,2,1.5\r\n2,,4.5\r\n3,6.5,9.5\r\n', 'a blank cell stays blank; the formula column is worked out');
+    assert.equal(files[1].text, '﻿x2,y3\r\n"a,b","say ""hi"""\r\n4,5\r\n', 'quoted where needed');
+    assert.equal(await page.$eval('#toast span', (s) => s.textContent), '2 tables saved as CSV files');
+
+    // the first file, imported again, gives the same numbers (the header line is skipped)
+    await page.evaluate((text) => {
+      const zone = document.querySelector('.calc-pane');
+      const dt = new DataTransfer();
+      dt.items.add(new File([text], 'back.csv', { type: 'text/csv' }));
+      zone.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    }, files[0].text);
+    await page.waitForTimeout(400);
+    const tables = await page.$$eval('.calc-table', (ts) => ts.map((t) => [...t.querySelectorAll('tbody tr')].map((r) => [...r.querySelectorAll('input.tbl-cell')].map((i) => i.value))));
+    assert.deepEqual(tables[2].slice(0, 3), [['1', '2', '1.5'], ['2', '', '4.5'], ['3', '6.5', '9.5']]);
+
+    // one table: singular wording; no table: no item
+    await page.evaluate(async () => {
+      const n = Store.createNote({ type: 'calc', title: 'One', calc: { v: 2, rows: [{ text: '', table: { cols: [{ name: 'x_1', cells: ['1'] }, { name: 'y_1', cells: ['2'] }] } }] } });
+      await Store.put(n);
+      await Store.requestOpen(n.id);
+    });
+    await page.waitForTimeout(600);
+    await page.click('#noteMenuBtn');
+    assert.ok(await page.$('text=Download table as CSV'));
+    await page.keyboard.press('Escape');
+    await openCalc(page, [{ text: 'y = x' }]);
+    await page.click('#noteMenuBtn');
+    assert.equal(await page.$('text=/Download tables? as CSV/'), null);
+    await page.keyboard.press('Escape');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
 };

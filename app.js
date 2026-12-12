@@ -2349,9 +2349,20 @@
     input.click();
   }
 
+  // Note menu → Download table(s) as CSV: one file per table, with a byte order mark so Excel reads it as UTF-8. (1.47.0)
+  function downloadTablesCSV() {
+    const tables = calc ? calc.tablesCSV() : [];
+    if (!tables.length) return;
+    const note = currentNote();
+    const base = slugify((note && note.title) || 'table');
+    tables.forEach((t, i) => download(tables.length === 1 ? `${base}.csv` : `${base}-${i + 1}-${t.name}.csv`, `\ufeff${t.csv}`, 'text/csv'));
+    toast(tables.length === 1 ? 'Table saved as a CSV file' : `${tables.length} tables saved as CSV files`);
+  }
+
   $('#noteMenuBtn').addEventListener('click', (e) => {
     const note = currentNote();
     if (!note) return;
+    const tablesItem = note.type === 'calc' && calc && calc.hasTables() && { icon: 'download', label: calc.rows.filter((r) => r.table).length > 1 ? 'Download tables as CSV' : 'Download table as CSV', run: downloadTablesCSV };
     const labels = {
       text: ['Download as Markdown', 'Copy as Markdown'],
       drawing: ['Download as PNG', 'Copy as image'],
@@ -2365,6 +2376,7 @@
         { icon: 'copy', label: labels[1], run: copyCurrent },
         note.type === 'calc' && { icon: 'image', label: 'Copy graph as image', run: copyGraphImage },
         note.type === 'calc' && { icon: 'upload', label: 'Import table from a file…', run: importTableFile },
+        tablesItem,
         '-',
         { icon: 'clear-canvas', label: 'Clear quick calc', danger: true, run: clearScratch },
       ]);
@@ -2375,6 +2387,7 @@
       { icon: 'copy', label: labels[1], run: copyCurrent },
       note.type === 'calc' && { icon: 'image', label: 'Copy graph as image', run: copyGraphImage },
       note.type === 'calc' && { icon: 'upload', label: 'Import table from a file…', run: importTableFile },
+      tablesItem,
       note.type === 'calc' && { icon: 'clear-canvas', label: 'Clear all expressions', run: () => calc.clear() },
       { icon: 'plus', label: 'Duplicate', run: duplicateCurrent },
       tc.ok && { icon: 'plus', label: 'Add to Timecheck queue', run: addToTimecheck },
