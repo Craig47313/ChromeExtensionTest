@@ -467,6 +467,7 @@ module.exports = {
     await line('L=[1...5]');
     await line('L[2]+total(L)');
     await line('(L,L^2)');
+    await line('L[L>3]');
     await page.waitForTimeout(500);
     assert.equal(await text(page, 1), 'L=[1...5]');
     assert.equal(await text(page, 2), 'L[2]+total(L)');
@@ -474,6 +475,8 @@ module.exports = {
     const out = await extra(page);
     assert.match(out[0], /\[1, 2, 3, 4, 5\]/);
     assert.match(out[1], /17/);
+    assert.equal(await text(page, 4), 'L[L>3]');
+    assert.match(out[3], /\[4, 5\]/, 'a filter typed in the editor');
     assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
     // the dots are drawn at (1, 1), (2, 4) and (3, 9) in the row's colour (the default view is 40 px per unit)
     const pixel = (wx, wy) =>

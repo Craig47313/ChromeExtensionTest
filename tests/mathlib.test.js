@@ -580,3 +580,21 @@ test('lists round-trip through the editor LaTeX', () => {
   assert.equal(M.format([1, 2.5, -3]), '[1, 2.5, −3]');
   assert.match(M.format(Array.from({ length: 20 }, (_, k) => k)), /… \(20 items\)\]$/);
 });
+
+test('lists: L[L > 2] keeps the items where the test holds', () => {
+  const rows = ['L = [5, 1, 8, 3, 9]', 'M = [1, 2, 3, 4, 5]'];
+  const v = (t) => M.evaluate([...rows, t].map((text) => ({ text })))[2];
+  assert.deepEqual(v('L[L > 3]').value, [5, 8, 9]);
+  assert.deepEqual(v('L[L <= 3]').value, [1, 3]);
+  assert.deepEqual(v('L[L != 8]').value, [5, 1, 3, 9]);
+  assert.deepEqual(v('L[L ≥ 8]').value, [8, 9], 'the ≥ sign works too');
+  assert.deepEqual(v('L[M > 3]').value, [3, 9], 'the test can be about another list as long as L');
+  assert.equal(v('total(L[L > 3])').value, 22);
+  assert.deepEqual(v('L[L > L[1]]').value, [8, 9]);
+  assert.deepEqual(v('L[M > 9]').value, []);
+  assert.match(v('L[2 > 1]').message, /about the list itself/);
+  for (const text of ['L[L > 3]', 'L[L <= 3]', 'L[M != 2]']) {
+    const back = M.fromLatex(M.toLatex(text));
+    assert.deepEqual(v(back).value, v(text).value, `${text} → ${back}`);
+  }
+});

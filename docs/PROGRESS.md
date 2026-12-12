@@ -5,6 +5,14 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: list filters `L[L > 2]` (Inkwell 1.16.0, same version)
+
+- `lib/mathlib.js`: comparison tokens in the tokenizer (`< > <= >= !=`, and `≤ ≥ ≠` normalised), `{t:'filter'}` inside `[ ]`, `FILTER_OPS`, typeset/LaTeX for it. Docs: ARCHITECTURE "Filtering", README.
+- Verified: `node --test tests/*.test.js timecheck/tests/planner.test.js` 129 pass (new `lists: L[L > 2] keeps the items where the test holds`, incl. LaTeX round trip); calculator fuzz at 3 more seeds x 6000 rounds clean.
+- E2E: `node tests/e2e/run.js calc` passes with a filter typed in MathQuill (`L[L>3]` → `[4, 5]`). Not run: the other e2e files after this small change (CI does).
+
+---
+
 ## 2026-12-12: lists in the calculator (Inkwell 1.16.0)
 
 - **What:** list values (`[1, 2, 3]`, `[1...10]`, `[2, 4...20]`, `L[2]`, `L[1...3]`), whole-list arithmetic and functions, `total product length sort reverse join`, `mean/median/min/max/stdev…` of a list,

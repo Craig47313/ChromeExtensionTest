@@ -100,7 +100,9 @@ holds an API key.
 - **A list is not a curve:** `scalar(body, scope)` in `evaluate` probes graph / function / implicit rows once (x = 0.5) and throws "A list can't be drawn as a curve…" if they give a list.
 - **Editor:** `toLatexNode` writes `\left[1,2,3\right]`, `\left[1...5\right]`, `L\left[2\right]`; `fromLatex` now keeps `\left[ \right]` as `[ ]` (they used to become parentheses) and reads `\ldots`/`\dots`/`\cdots` as `...`.
   The `toML` forms are `[ … ]` with `…` for ranges. MathQuill auto-closes `[`.
-- **Not done:** filtering (`L[L > 2]`), list comprehension (`[n^2 for n = ...]`), `random`, `sort` by another list, lists in restrictions, tables, regression, histograms.
+- **Filtering:** `L[L > 2]` (also `< <= >= !=` and `≤ ≥ ≠`): the tokenizer emits comparison tokens, `bracketBody` (non-literal) turns `expr <op> expr` into `{t:'filter', a, op, b}` and `compile` of `index` keeps the
+  items whose test (zipped, `FILTER_OPS`) holds. The tested side must be a list as long as the indexed one (`L[L>2]`, `L[M>3]`), else "has to be about the list itself". Round-trips as `L\left[L>3\right]`.
+- **Not done:** list comprehension (`[n^2 for n = ...]`), `random`, `sort` by another list, lists in restrictions, tables, regression, histograms.
   (User functions already work on lists: `f(x) = x^2 + 1` then `f(L)` is `[2, 5, 10]`, because the body's operators broadcast.)
 
 ### Sums and products (`sum`, `prod`; AST node `{ t: 'sum', op: '+'|'*', body, v, lo, hi }`)
