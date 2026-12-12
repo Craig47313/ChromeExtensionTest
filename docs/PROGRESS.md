@@ -10,6 +10,7 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 - Found by probing ~95 typed inputs through `evaluate`: `log10(1000)` gave 1000 and `log2(8)` gave 2.41 (read as log times a number), `5 choose 2` / `7 mod 3` errored, `nthroot` did not exist, and `\sqrt[n]{x}` from the editor gave NaN for negative x. All fixed in `lib/mathlib.js` (details: ARCHITECTURE "Word operators and glued log bases").
 - Files: `lib/mathlib.js`, `tests/mathlib.test.js` (new test), `tests/e2e/calc.e2e.js` (new scenario typing all five in the editor), manifest 1.23.0, docs.
 - Verified: `node --test tests/*.test.js timecheck/tests/planner.test.js` 144 pass; `node tests/e2e/run.js calc` all pass.
+- Same day: the typeset (MathML) row now writes `log(8, 2)` as log with a subscript 2 (it used to show `log(8, 2)`); asserted in the same unit test.
 - Not done: `50% of 80`, `random()`, `log_{x+1}(8)`; `1 000` (space as thousands separator) still reads as 1 times 000 = 0.
 
 ## 2026-12-12: points of interest for implicit and parametric curves (Inkwell 1.22.0)

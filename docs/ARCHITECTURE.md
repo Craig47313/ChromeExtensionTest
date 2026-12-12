@@ -101,7 +101,7 @@ holds an API key.
   chain works (`7 mod 3 mod 2`). `mod(7, 3)` / `2 mod(7, 3)` (comma in the group) stay calls. Tokens carry `w` (the word as typed, `choose` aliases to `nCr`);
   a processed or rejected word gets `w: 'x'` so the loop terminates.
 - `log2(8)`, `log10(x)`, `log2 8`: the tokenizer turns `log<digits>` (not followed by a letter/digit/dot) into the id `log_<digits>`, the same path as `log_2`. `log` base 10 and base 2 use
-  `Math.log10` / `Math.log2` (exact 3 for `log10(1000)`).
+  `Math.log10` / `Math.log2` (exact 3 for `log10(1000)`). A two-argument `log` typesets with the base as a subscript (`<msub>` in `toML`), like the LaTeX `\\log_{2}`.
 - `nthroot(n, x)`: real odd root of a negative (`nthroot(3, -8)` = -2), else `x^(1/n)`. The editor's `\sqrt[n]{x}` maps to it (was `(x)^(1/n)`), and it typesets back as `\sqrt[n]{x}` / `<mroot>`.
 
 ### Lists and statistics (`[1, 2, 3]`, `[1...10]`, `L[2]`, `mean(L)`, `(L, M)`)

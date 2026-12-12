@@ -714,6 +714,7 @@ test('log2 / log10 glued bases, nthroot, and the words mod and choose between tw
   assert.ok(Number.isNaN(value('nthroot(2, -4)')) || value('nthroot(2, -4)') === null);
   assert.equal(M.evaluate([{ text: M.fromLatex('\\sqrt[5]{-32}') }])[0].value, -2);
   assert.equal(M.toLatex('nthroot(4, x+1)'), '\\sqrt[4]{x+1}');
+  assert.ok(M.typeset('log2(8)').includes('<msub><mi mathvariant="normal">log</mi><mn>2</mn></msub>'), 'the base is a subscript in the typeset row');
   assert.equal(value('7 mod 3'), 1);
   assert.equal(value('-7 mod 3'), 2, 'the minus belongs to the 7');
   assert.equal(value('2-7 mod 3'), 1);
