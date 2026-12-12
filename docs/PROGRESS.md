@@ -5,7 +5,18 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
-## 2026-12-12: the keyboard trace follows an equation's curve (Inkwell 1.40.0)
+## 2026-12-12: redraws reuse sampled curves (Inkwell 1.41.0)
+
+- First step of next-round item 1 (heavy equations). Measured before changing anything: every pointer move over the graph re-renders,
+  and every render resampled every function, contour, shaded region and t-curve. `GraphView._memo` now keeps those per item for the
+  current view and size. Hover redraw with four heavy rows: median 24 ms → 1.4 ms (max 52 → 5). Panning unchanged (13 ms median).
+- Found: the real freeze is the POI search after a pan or zoom settles (277 ms for those rows; the 60-term sum graph alone 115 ms).
+  That is the next step (a Worker).
+- Files: `lib/graph.js` (`_memos`, `_memo`, `_drawCurve`, `_drawImplicit`, `_drawRegion`, `_paramPoints` → `_sampleParam`),
+  `manifest.json` 1.41.0, `docs/ARCHITECTURE.md` (new section), `docs/PLAN.md`.
+- Verified: unit tests 166 pass; e2e `calc.e2e graphkeys stats fit table.e2e resize draw`: all passed (8 files with ptable). Timing probes
+  (`perf-hover.js`, `perf-pan2.js`, `perf-poi.js`) are in the session scratchpad, not the repo; numbers are from headless Chromium here.
+
 
 - ← → on an equation now walk along its curve by the minor grid step (was: jump between its points of interest), stopping at each of its
   points of interest on the way. ↓ onto an equation starts at its point nearest the last trace position. Goes round closed curves and

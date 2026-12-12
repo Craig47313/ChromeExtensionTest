@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.40.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.41.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -310,6 +310,17 @@ holds an API key.
 - Tests: `tests/mathlib.test.js` "statistics: …" (quartiles worked by hand incl. odd count, quantile, bins incl. 0.3/0.1, default width, NaN left
   out, too many bars, not inside an expression, box plot stats/whiskers/outlier, placement, bad height); `tests/e2e/stats.e2e.js` (row numbers,
   IQR row, reveal moves the view to 50–140, bar pixel in the row colour, nothing above the bars, click on a bar / in the box picks the row).
+
+### Redraw cache (`GraphView._memo`, 1.41.0)
+
+- `_memo(item, name, extra, compute)` keeps one value per item and name in `this._memos` (a `WeakMap` item → `Map`), keyed by
+  `view.cx, cy, sx, sy, width, height` + `extra`. Used for: `_drawCurve` (`'curve'`: a `Float64Array` of y per pixel column −1…width+1),
+  `_drawImplicit` (`'contour'`, extra `nx×ny`), `_drawRegion` (`'region'`, extra `nx×ny`), `_paramPoints` (`'param'`, via `_sampleParam`).
+  Items are new objects on every `setItems`, so edits, sliders and reroll invalidate by identity; a view or size change by key.
+- Effect (probe in the session scratchpad, `sin(x y) = 0.5`, `x^2 + y^2 < 9`, a 60-term `sum`, a Lissajous curve, 1100×760): a hover
+  redraw went from a median 24 ms to 1.4 ms. Panning still resamples every frame (13 ms median, with the 2× coarser drag grid).
+- The POI search is not part of this cache (it has its own `_poiDirty`); it is the remaining cost: 277 ms once after a pan for the rows
+  above (115 ms of it the `sum` graph alone).
 
 ### Graph keyboard and screen-reader access (1.35.0; `_key`, `_kbd*`, `announce`, `_drawKbd` in `lib/graph.js`)
 

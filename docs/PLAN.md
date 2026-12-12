@@ -25,6 +25,7 @@ graph from the keyboard (1.35), small parser gaps (1.35, 1.36, 1.38), fit over p
 
 ## Done this session (2026-12-12), newest first
 
+- 1.41.0: graph redraws (hover, keyboard trace, selection) reuse the sampled curves: 24 ms → 1.4 ms with heavy rows.
 - 1.40.0: ← → follow an equation's curve (round a circle, straight through crossings), stopping at its points of interest.
 - 1.39.0: drop a .csv / .tsv / .txt file on the calculator, or Import table from a file… in the note menu.
 - 1.38.0: parser audit fixes: `sin 2x` = sin(2x), `cos 60°` = 0.5, `2E3`, superscripts and `½`, `round(-2.5)` = −3; rows like `2 pi r` no longer open blank in the editor.
