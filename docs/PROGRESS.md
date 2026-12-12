@@ -15,6 +15,7 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
   (`sum(5)` says "total needs a list").
 - **Verified:** `node --test tests/*.test.js timecheck/tests/planner.test.js` all pass (4 new mathlib tests; the calculator fuzz now includes `[ ] ... L= total sort length mean join`, also run at 6 other seeds x 6000 rounds, 0 failures);
   `node tests/e2e/run.js calc` passes including two new scenarios (typing `L=[1...5]`, `L[2]+total(L)`, `(L,L^2)` in MathQuill and reading the three dots off the canvas; an off-screen scatter plot is brought into view).
+- **Full e2e after the change:** `AXE_PATH=... node tests/e2e/run.js` all 12 files passed (a11y, activities, advance, allow, breaks, calc, draw, link, notes, ptable, queue, resize).
 - **Not verified:** CI for this commit; looks of the dots in dark mode beyond the row colour (same colour logic as other curves); very long lists (10,000 items) in the UI.
 - **Left:** filtering `L[L > 2]`, comprehensions, lists in restrictions, histograms / tables / regression.
 
