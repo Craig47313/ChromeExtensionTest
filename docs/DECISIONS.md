@@ -161,3 +161,14 @@ danger reds too. Rejected: only darkening the dark green (then the accent fails 
   most fitting tools for least squares, so numbers can be compared.
 - **Rejected:** 95% confidence intervals (need the t distribution and a choice of level users rarely know they made); bootstrap (slow, random).
 
+
+## 2026-12-12: points of interest round 2 — one dot per place, touches, level points
+
+- **One dot per place with every name** (`(0, 2)  maximum, y-intercept`) instead of first-found-wins. Rejected: a priority order between kinds
+  (any order hides something true: the top of a circle is both), and separate stacked dots (they cover each other and the click picks one at random).
+- **Level points of equations** (top/bottom) only, not leftmost/rightmost points: "maximum/minimum" means largest/smallest y everywhere else in the
+  calculator. Classification from y'' = −Fxx/Fy; singular points (vanishing gradient compared with 3 px away) are skipped rather than guessed.
+- **Touches** are accepted only when the curves come within 0.05 px after refining. A near miss of a few pixels gets no dot: a dot claims the
+  curves meet. For two equations the touch is refined with Newton on (F, Fx·Hy − Fy·Hx) because (F, H) has a singular Jacobian at a tangency.
+- **No search while the view is moving:** equations can take ~40 ms (contour grid); the previous points are kept during drag/zoom and the search
+  runs once it settles. Rejected: a coarser grid while moving (points would jump between two answers).

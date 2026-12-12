@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.30.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.31.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -321,12 +321,41 @@ holds an API key.
 
 #### Points of interest for implicit and parametric curves (`GraphView._computePOIs`, `lib/graph.js`)
 
-- Same marker kinds and labels as for functions (`zero`, `y-intercept`, `intersection`); no new UI. Capped with the rest at 400 POIs.
-- Implicit rows with rel `=` only (inequalities have none): x-intercepts from `F(x, 0)`, y-intercepts from `F(0, y)`, both via local `scan(grid, h, found)`
-  (sign change, bisection, pole rejection). Intersections with a function graph `g`: roots of `F(x, g(x))`. Implicit x implicit intersections: for each pair, the contour segments of the first (`InkContour.segments`, 120x120 grid over the view) are tested for a sign change of the second, then refined with 6 Newton steps on (F, G); parallel gradients (same curve, tangent touch) are skipped, so touching circles get no dot.
-- Param rows (incl. polar): sample 800 t values over the row's range and bisect sign changes of x(t) and y(t) for axis crossings.
-- Unit tests: `tests/graph-poi.test.js` (node test with a stubbed canvas / ResizeObserver / window): circle gives exactly 4 axis points, circle x line
-  gives (+-sqrt2, +-sqrt2), ellipse via `(2cos(t), 3sin(t))`, inequality gives none. Eyeballed in a screenshot (light scheme only).
+- Same marker kinds and labels as for functions (`zero`, `y-intercept`, `intersection`, `max`, `min`); no new UI. Capped with the rest at 400 POIs.
+- **One dot per place** (1.31.0): `add(x, y, kind, owners)` merges a point within 3 px of one already found: the old point gains the
+  kind in `p.kinds` and the owners in `p.owners`; `p.kind` stays the first kind found (it is part of `p.key`, used for pinning). The
+  hover/pinned tag lists every kind, `(0, 2)  maximum, y-intercept`. Before 1.31.0 the second point was simply dropped.
+- Shared helpers inside `_computePOIs`: `grad(F, x, y)` (central differences, step 1e-7 × view span), `pxDist(F, x, y)` = |F| / |∇F|
+  in screen units (distance to the curve F = 0 in pixels), `newton2(P, Q, x, y)` (Newton on two equations, central-difference
+  Jacobian with step 1e-5 × span, ≤ 10 steps, null when the Jacobian is singular), `touches(grid, vals, h, found, px)` (local
+  minimum of |h| on the grid without a sign change, refined with `golden`, kept when `px(t, h(t)) < 0.05` pixels), `segsOf(c)`
+  (contour segments of an equation, `InkContour.segments` on a 120×120 grid, cached per call).
+- Implicit rows with rel `=` only (inequalities have none):
+  - **Top and bottom** (1.31.0): along each contour segment, ∂F/∂x changing sign marks a level point; `newton2(F, Fx)` refines it.
+    Kept when |Fx| < 1e-5 |Fy|, the point is within 0.01 px of the curve, and |∇F| there is more than 0.1 × the larger |∇F| 3 px
+    above or below (a singular point such as the folium's corner or a lemniscate's centre has a vanishing gradient: skipped). y'' = −Fxx / Fy
+    picks `max` (y'' < 0) or `min`; |y''| × span < 1e-6 (flat, inflection) is skipped.
+  - x-intercepts from `F(x, 0)`, y-intercepts from `F(0, y)` via local `scan(grid, h, found)` (sign change, bisection, pole rejection),
+    plus `touches` for tangency to an axis.
+  - Crossings with `x = c` rows (`vline`, 1.31.0): `scan` and `touches` on `F(c, y)`.
+  - With a function graph `g`: roots and touches of `F(x, g(x))`.
+  - Implicit × implicit: for each contour segment of the first, a sign change of the second H → `newton2(F, H)`; kept if it lands
+    within 2 segment lengths and both residuals are < 1e-6 (1 + |x| + |y|). Otherwise, if the segment start is within 1.5 px of H,
+    a **touch** (1.31.0) is tried: `newton2(F, Fx·Hy − Fy·Hx)` (on F with parallel gradients), kept within 0.01 px of F and 0.05 px of H.
+    Two circles touching at (1.2, 1.6) get a dot; concentric circles never do (the cross product vanishes everywhere, singular Jacobian).
+- Function × function (1.31.0): touches of fi − fj too (`y = x^2` and `y = 2x - 1` at (1, 1)); same 0.05 px rule as touching zeros.
+- Param rows (incl. polar): sample 800 t values over the row's range and bisect sign changes of x(t) and y(t) for axis crossings;
+  top and bottom (1.31.0) where y(t) turns round on the grid, refined with `golden`.
+- Order matters only for the label order and `p.kind`: function points, then function × function, then per equation (top/bottom,
+  axes, x = c, functions), then equation × equation, then param rows.
+- Cost: the contour grid is the main cost (14,641 evaluations per equation); 3–12 ms for typical equations, about 40 ms for
+  `sin(x y) = 0.5` (node, this container). `_visiblePOIs` therefore keeps the previous points while a drag or wheel zoom is moving
+  the view (`dragging.moved` or `_zooming`) and searches again on the render after it settles (`_up` and the 160 ms zoom timer
+  both request one). Points found before the move are in world coordinates, so they stay on their curves.
+- Unit tests: `tests/graph-poi.test.js` (node test with a stubbed canvas / ResizeObserver / window): circle gives exactly 4 points (top
+  and bottom merged with the y-intercepts), circle x line gives (±√2, ±√2), ellipse via `(2cos(t), 3sin(t))`, inequality gives none,
+  level points of `y^2 = x^3 - x` and the folium (none at its corner), touches (tangent line, tangent `x + y = 2√2`, two circles,
+  `x = 2` merged with the zero there), and a near miss (`y = 2x - 1.5`, 20 px away) gives none.
 
 ### Periodic table (`lib/ptable.js`, `lib/elements.js`)
 

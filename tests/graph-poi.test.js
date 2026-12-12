@@ -29,9 +29,9 @@ function pois(texts) {
   const items = M.evaluate(texts.map((text) => ({ text }))).map((r, i) => ({ ...r, rowId: `r${i}`, color: '#000' }));
   g.setItems(items);
   g._computePOIs();
-  return g.pois.map((p) => ({ x: +p.x.toFixed(4), y: +p.y.toFixed(4), kind: p.kind }));
+  return g.pois.map((p) => ({ x: +p.x.toFixed(4), y: +p.y.toFixed(4), kind: p.kind, kinds: p.kinds, owners: p.owners }));
 }
-const has = (list, x, y, kind) => list.some((p) => Math.abs(p.x - x) < 1e-3 && Math.abs(p.y - y) < 1e-3 && (!kind || p.kind === kind));
+const has = (list, x, y, kind) => list.some((p) => Math.abs(p.x - x) < 1e-3 && Math.abs(p.y - y) < 1e-3 && (!kind || p.kinds.includes(kind)));
 
 test('a function: zeros and extremum (unchanged behaviour)', () => {
   const p = pois(['y = x^2 - 4']);
@@ -76,4 +76,34 @@ test('two equations cross where the curves meet: circle and circle, circle and h
 test('the same equation twice has no intersections to mark', () => {
   const p = pois(['x^2 + y^2 = 4', 'x^2 + y^2 = 4']);
   assert.equal(p.filter((q) => q.kind === 'intersection').length, 0);
+});
+
+test('equations: the top and bottom of a curve are its maximum and minimum', () => {
+  const c = pois(['x^2 + y^2 = 4']);
+  assert.ok(has(c, 0, 2, 'max') && has(c, 0, -2, 'min'), 'top and bottom of the circle');
+  assert.deepEqual(c.find((q) => q.x === 0 && q.y === 2).kinds, ['max', 'y-intercept'], 'one dot with both names');
+  const cubic = pois(['y^2 = x^3 - x']);
+  const x = -1 / Math.sqrt(3);
+  const y = Math.sqrt(x ** 3 - x);
+  assert.ok(has(cubic, x, y, 'max') && has(cubic, x, -y, 'min'));
+  // the folium's corner is where two branches cross: no maximum or minimum there, but the top of its loop is one
+  const folium = pois(['x^3 + y^3 = 3x y']);
+  assert.ok(!folium.some((q) => q.x === 0 && q.y === 0 && (q.kinds.includes('max') || q.kinds.includes('min'))));
+  assert.ok(has(folium, Math.cbrt(2), Math.cbrt(4), 'max'));
+  // the same for a curve given by t
+  const e = pois(['(2cos(t), 3sin(t))']);
+  assert.ok(has(e, 0, 3, 'max') && has(e, 0, -3, 'min'));
+});
+
+test('curves that touch without crossing meet at a point too', () => {
+  assert.ok(has(pois(['y = x^2', 'y = 2x - 1']), 1, 1, 'intersection'), 'a tangent line');
+  assert.ok(has(pois(['x^2 + y^2 = 4', 'x + y = 2.8284271247461903']), Math.SQRT2, Math.SQRT2, 'intersection'), 'a circle and its tangent');
+  assert.ok(has(pois(['x^2 + y^2 = 4', '(x - 3)^2 + (y - 4)^2 = 9']), 1.2, 1.6, 'intersection'), 'two circles touching');
+  const v = pois(['x^2 + y^2 = 4', 'x = 2']);
+  const p = v.find((q) => q.x === 2 && q.y === 0);
+  assert.deepEqual([p.kinds, p.owners], [['zero', 'intersection'], ['r0', 'r1']], 'a vertical tangent, merged with the zero there');
+  const w = pois(['x^2 + y^2 = 4', 'x = 1']);
+  assert.ok(has(w, 1, Math.sqrt(3), 'intersection') && has(w, 1, -Math.sqrt(3), 'intersection'), 'an equation crossing x = 1');
+  // close but apart: no point
+  assert.ok(!pois(['y = x^2', 'y = 2x - 1.5']).some((q) => q.kinds.includes('intersection')));
 });

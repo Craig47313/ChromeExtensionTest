@@ -282,8 +282,8 @@ module.exports = {
     // x = y^2 (row 3) opens sideways
     assert.ok((await onCurve(3, 4, 2)) && (await onCurve(3, 4, -2)) && (await onCurve(3, 1, 1)), 'x = y^2 passes through (4, 2), (4, -2) and (1, 1)');
     assert.equal(await onCurve(3, -2, 0.5), false, 'and not on the left');
-    // sin(x) = cos(y) (row 5): x = pi/2, y = 0 is a solution
-    assert.ok(await onCurve(5, Math.PI / 2, 0), 'sin(x) = cos(y) passes through (pi/2, 0)');
+    // sin(x) = cos(y) (row 5): the line y = x - pi/2 is part of it (probed off (pi/2, 0), where it touches the x-axis and has a dot)
+    assert.ok(await onCurve(5, Math.PI / 2 + 0.5, 0.5), 'sin(x) = cos(y) passes through (pi/2 + 0.5, 0.5)');
 
     // the equation that needs r offers a slider, and once it exists the curve appears
     await page.waitForSelector('#calcRows .calc-row.error .row-sliders');
@@ -386,7 +386,8 @@ module.exports = {
     assert.equal(await page.$$eval('#calcRows .row-icon.graphable', (r) => r.length), 3, 'each curve has its colour dot');
     // cardioid r = 1 + cos(theta): (2, 0) on the right and nothing left of its cusp (the circle, drawn later, covers (0, 1))
     assert.ok(await onCurve(1, 2 * Math.cos(0.1) ** 2, 2 * Math.cos(0.1) * Math.sin(0.1)), 'the cardioid reaches the point at theta = 0.1, next to (2, 0)');
-    assert.ok(await onCurve(1, 0.75, 1.299), 'and (0.75, 1.30) at theta = pi/3');
+    // (its top at theta = pi/3 carries a maximum dot, so probe theta = 1.2)
+    assert.ok(await onCurve(1, (1 + Math.cos(1.2)) * Math.cos(1.2), (1 + Math.cos(1.2)) * Math.sin(1.2)), 'and the point at theta = 1.2');
     assert.equal(await onCurve(1, -1.5, 0), false, 'but nothing to the left of its cusp');
     // the unit circle from (cos t, sin t), all the way round
     for (const [x, y] of [0.3, 1.9, 3.5, 5.1].map((a) => [Math.cos(a), Math.sin(a)])) assert.ok(await onCurve(2, x, y), `the circle passes through (${x.toFixed(2)}, ${y.toFixed(2)})`);

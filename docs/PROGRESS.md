@@ -5,6 +5,29 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: points of interest round 2 (Inkwell 1.31.0)
+
+- Equations (`x^2 + y^2 = 4`, `y^2 = x^3 - x`, the folium) get **maximum / minimum dots at their top and bottom** (level points: ∂F/∂x = 0
+  along the contour, Newton on (F, Fx), y'' = −Fxx/Fy). Singular points are skipped. Curves given by t get them too (y(t) turning round).
+- **Tangent touches** count as intersections: function × function (`y = x^2` and `y = 2x - 1`), equation × function, equation × `x = c`,
+  equation × equation (two circles touching at (1.2, 1.6), via Newton on (F, Fx·Hy − Fy·Hx)). Touching an axis (`sin(x) = cos(y)` at (π/2, 0)) is a zero.
+- Equations crossing `x = c` rows get intersection dots (they had none).
+- **One dot per place**: points within 3 px merge; the label lists every name (`maximum, y-intercept`) and the dot belongs to every curve it
+  came from. Rounding noise below 1e-12 × the view span is shown as 0 (was `−1.11 × 10⁻¹⁶`).
+- Pinned labels of nearby points no longer overlap (`_tag` tries below and to the left; `placed` list per frame).
+- Points are not searched again while a drag or wheel zoom moves the view (kept from before, recomputed when it settles): equations can cost ~40 ms.
+- Files: `lib/graph.js` (`_computePOIs` helpers `grad`, `pxDist`, `newton2`, `touches`, `segsOf`; `add` merging; `_visiblePOIs`; `_drawPOIs`;
+  `_tag`), `tests/graph-poi.test.js` (+2 tests, helper reads `kinds`), `tests/e2e/calc.e2e.js` (two curve probes moved off points that now
+  carry a dot), `manifest.json` 1.31.0, `README.md`, `docs/ARCHITECTURE.md` (POI section rewritten), `docs/DECISIONS.md`, `docs/PLAN.md`.
+- Verified: unit tests 157 pass (`node --test tests/*.test.js timecheck/tests/planner.test.js`); e2e `calc a11y` all passed (with AXE_PATH);
+  probe of 20 curves (circle, ellipse, nodal cubic, folium, lemniscate, sin(x)+cos(y)=0.5, touching pairs) all correct by hand;
+  screenshots light and dark of two touching circles and a tangent line with pinned labels.
+- Before this change the full e2e suite (15 files) passed on 7e023cf.
+- Not verified: very steep or nearly flat equations at extreme zoom (the 1e-5 / 0.1 thresholds were tuned on curves of size ~1–10 at 40 px/unit);
+  the cost on slow machines (measured 3–12 ms per equation here, 40 ms for `sin(x y) = 0.5`).
+- Known limits: leftmost/rightmost points are not marked; self-intersections of one equation are not marked (only axis crossings there);
+  param × anything intersections are still not searched.
+
 ## 2026-12-12: fitted values show ± their standard error (Inkwell 1.30.0)
 
 - The fit card shows `m = 3.31429 ± 0.6`: one standard error from s²(JᵀJ)⁻¹ at the solution (Jacobian by central differences). Hidden for exact
