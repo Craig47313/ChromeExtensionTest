@@ -81,6 +81,12 @@ holds an API key.
   editor shows a brace pair; you must leave an exponent first (right arrow), or the braces go into the exponent (same as Desmos).
 - Not done: open/closed end markers, restrictions on vertical lines (`x=3{y>0}`), points, or sliders, piecewise `{x<0: ..., x>=0: ...}`, and a restriction inside a derivative.
 
+### Statistics builtins (`mean median stdev stdevp variance`)
+
+Variadic entries in `BUILTINS` (`lib/mathlib.js`), so they need no parser support: `mean(2,4,9)`, `median(...)`, `stdev` (sample, n-1; needs at least 2 numbers), `stdevp` (population, n),
+`variance` (sample; at least 2). They are also in `calc.js` `autoOperatorNames` so the editor types them as upright words. Helpers `mean(v)` / `squares(v)` sit above `gcd`. There are no list values
+(`[1,2,3]`, `L[2]`): the arguments are always separate numbers; real lists would need array-aware `compile` ops and a list result kind.
+
 ### Sums and products (`sum`, `prod`; AST node `{ t: 'sum', op: '+'|'*', body, v, lo, hi }`)
 
 - Text form `sum(body, n, lo, hi)` / `prod(...)` (like `int(f, x, a, b)`): `parseTokens` builds the node, `SPECIAL` now includes both words so a bare `sum` is a clear error

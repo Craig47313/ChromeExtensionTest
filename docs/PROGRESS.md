@@ -5,6 +5,17 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: calculator statistics words (Inkwell 1.15.0)
+
+- **What:** `mean`, `median`, `stdev` (sample), `stdevp` (population), `variance` as variadic builtins in `lib/mathlib.js`; added to `calc.js` `autoOperatorNames`; README line; manifest 1.15.0.
+  Chosen over real lists (see `docs/ARCHITECTURE.md` "Statistics builtins") because they need no new value type or parser syntax and cover the common stats-class use.
+- **Verified:** `node --test tests/*.test.js timecheck/tests/planner.test.js` 124 pass (new unit test `statistics of the numbers given`); `node tests/e2e/run.js calc` 11/11 including the new
+  `statistics words (mean, median, stdev) typed in the editor evaluate` (MathQuill typing, Enter between rows).
+- **Not verified:** CI run of this commit.
+- **Left:** real list values (`[1,2,3]`, indexing, elementwise maths, `sort`, `(L1, L2)` point plots) if wanted.
+
+---
+
 ## 2026-12-07: axe audit also covers the task dialog and the blocks editor
 
 - `tests/e2e/a11y.e2e.js` now opens `#taskDialog` (via the `button.icon-btn[title="Edit"]` on a list row) and `#blocksDialog` (`today.html#blocks`) and runs axe on each, light and dark. No violations, so no product change.

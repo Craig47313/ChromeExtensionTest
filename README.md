@@ -42,7 +42,7 @@ Inkwell is a Manifest V3 Chrome extension for notes, drawings, stickies and a De
 - Anything with `x` is graphed: `x^2 - 3`, `y = sin(x)`, `f(x) = x^2/4`. `x = 2` draws a vertical line and `(1, 2)` plots a point.
 - Variables and sliders: `a = 3` gets a slider. If you use an undefined letter, an **add slider** button appears for it.
 - Define your own functions and reuse them: `g(t) = 2t` then `g(4)`
-- Implicit multiplication (`2x`, `3(x+1)`, `2pi`), `|x|`, `5!`, `%`, and functions such as `sin cos tan asin acos atan sqrt cbrt ln log exp abs floor ceil round min max mod gcd lcm nCr nPr`.
+- Implicit multiplication (`2x`, `3(x+1)`, `2pi`), `|x|`, `5!`, `%`, and functions such as `sin cos tan asin acos atan sqrt cbrt ln log exp abs floor ceil round min max mod gcd lcm nCr nPr`, plus statistics of the numbers you give (`mean(2,4,9)`, `median`, `stdev`, `stdevp`, `variance`).
 - Drag to pan and scroll to zoom. Hover over a curve to see coordinates. Click a row's color dot to hide that curve, or right-click it to change the color.
 - **Derivatives:** `d/dx x^2`, `d/dx sin(2x)`, `diff(x^3, x)`, or `f'(x)` / `f''(x)` for a function you defined. They're exact (product, quotient, chain and power rules; degrees mode is respected), graphed like any curve, and the row shows the derivative it worked out (`d/dx x^3` shows `3x²`). `d/dx` takes the whole product after it, so `d/dx 5x` is 5; use brackets for quotients, `d/dx (1/x)`.
 - **Integrals:** `int(x^2, x, 0, 1)` or `int_0^1 x^2 dx` (also `∫`, `integral`). Bounds can be `inf` or `∞`, and a bound can be `x`, so `F(x) = int(sin(t), t, 0, x)` draws the area function. Computed numerically (adaptive Gauss–Kronrod).
