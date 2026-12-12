@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.22.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.23.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -93,6 +93,16 @@ holds an API key.
   `deg` is therefore reserved. `varML`/`latexVar` write it as `°`.
 - `fromLatex` also reads `\\binom{a}{b}` as `nCr(a, b)` and `\\lfloor … \\rfloor` / `\\lceil … \\rceil` (with or without `\\left`/`\\right`) as `floor(…)` / `ceil(…)`; the `left`/`right` delimiter branch now falls back to `LATEX_WORDS`.
 - `atan2(y, x)` is the tokenizer rewriting `atan2(` to `atan(` (atan already takes two arguments). Typing in the editor: after `^` press Right to leave the exponent box (as in Desmos).
+
+### Word operators and glued log bases (`tokenize`, `infixWords` in `mathlib.js`)
+
+- `7 mod 3`, `5 choose 2`: after tokenizing, `infixWords(toks)` rewrites `A mod B` / `A choose B` into `mod(A, B)` / `nCr(A, B)`. Operands: one number or name
+  (`-` allowed before the right one), a bracketed group, or a call like `sin(x)`. A leading `-7` on the left belongs to the 7 (`-7 mod 3` = 2). Left-to-right
+  chain works (`7 mod 3 mod 2`). `mod(7, 3)` / `2 mod(7, 3)` (comma in the group) stay calls. Tokens carry `w` (the word as typed, `choose` aliases to `nCr`);
+  a processed or rejected word gets `w: 'x'` so the loop terminates.
+- `log2(8)`, `log10(x)`, `log2 8`: the tokenizer turns `log<digits>` (not followed by a letter/digit/dot) into the id `log_<digits>`, the same path as `log_2`. `log` base 10 and base 2 use
+  `Math.log10` / `Math.log2` (exact 3 for `log10(1000)`).
+- `nthroot(n, x)`: real odd root of a negative (`nthroot(3, -8)` = -2), else `x^(1/n)`. The editor's `\sqrt[n]{x}` maps to it (was `(x)^(1/n)`), and it typesets back as `\sqrt[n]{x}` / `<mroot>`.
 
 ### Lists and statistics (`[1, 2, 3]`, `[1...10]`, `L[2]`, `mean(L)`, `(L, M)`)
 
@@ -265,7 +275,7 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
 ## Testing
 
 - Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js` (math engine, contour, crop, drawing ops, shared drift, periodic
-  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 143 tests at last run.
+  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 144 tests at last run.
 - E2E: `node tests/e2e/run.js [filter ...]` (any number of name filters; the summary lists the files it ran. Until 2026-12-06 only the first
   filter was read, so a multi-filter run silently ran just one file). `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions

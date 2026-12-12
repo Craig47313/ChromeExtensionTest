@@ -462,6 +462,26 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'infix words and glued log bases typed in the editor: 7 mod 3, 5 choose 2, log2(8), log10(1000), nthroot'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['']);
+    await page.click(`${row(1)} .row-mq`, { position: { x: 4, y: 12 } });
+    for (const t of ['7 mod 3', '5 choose 2', 'log2(8)', 'log10(1000)', 'nthroot(3,27)']) {
+      await page.keyboard.type(t);
+      await page.keyboard.press('Enter');
+    }
+    await page.waitForTimeout(500);
+    const out = await extra(page);
+    assert.match(out[0], /= ?1\b/, '7 mod 3');
+    assert.match(out[1], /= ?10\b/, '5 choose 2');
+    assert.match(out[2], /= ?3\b/, 'log2(8)');
+    assert.match(out[3], /= ?3\b/, 'log10(1000)');
+    assert.match(out[4], /= ?3\b/, 'nthroot(3, 27)');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'statistics words (mean, median, stdev) typed in the editor evaluate'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['']);

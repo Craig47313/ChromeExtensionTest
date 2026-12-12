@@ -5,6 +5,13 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: infix mod / choose, log2 / log10, nthroot (Inkwell 1.23.0)
+
+- Found by probing ~95 typed inputs through `evaluate`: `log10(1000)` gave 1000 and `log2(8)` gave 2.41 (read as log times a number), `5 choose 2` / `7 mod 3` errored, `nthroot` did not exist, and `\sqrt[n]{x}` from the editor gave NaN for negative x. All fixed in `lib/mathlib.js` (details: ARCHITECTURE "Word operators and glued log bases").
+- Files: `lib/mathlib.js`, `tests/mathlib.test.js` (new test), `tests/e2e/calc.e2e.js` (new scenario typing all five in the editor), manifest 1.23.0, docs.
+- Verified: `node --test tests/*.test.js timecheck/tests/planner.test.js` 144 pass; `node tests/e2e/run.js calc` all pass.
+- Not done: `50% of 80`, `random()`, `log_{x+1}(8)`; `1 000` (space as thousands separator) still reads as 1 times 000 = 0.
+
 ## 2026-12-12: points of interest for implicit and parametric curves (Inkwell 1.22.0)
 
 - Before, only function graphs `y = f(x)` got dots at zeros / extrema / intersections; circles, ellipses, polar and parametric curves got none. `lib/graph.js` `_computePOIs()` now also finds axis intercepts of `=` implicit rows, their intersections with function graphs, and axis crossings of param/polar rows (details in ARCHITECTURE, "Points of interest for implicit and parametric curves").

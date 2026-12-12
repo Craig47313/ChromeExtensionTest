@@ -703,3 +703,24 @@ test('editor LaTeX for binomials and floor / ceiling brackets', () => {
   assert.equal(val('\\lfloor -1.5\\rfloor'), -2);
   assert.equal(val('\\left\\lceil 2.1\\right\\rceil+1'), 4);
 });
+
+test('log2 / log10 glued bases, nthroot, and the words mod and choose between two numbers', () => {
+  assert.equal(value('log10(1000)'), 3);
+  assert.equal(value('log2(8)'), 3);
+  assert.equal(value('log2 8'), 3);
+  assert.equal(value('log 100'), 2);
+  assert.equal(value('nthroot(3, 27)'), 3);
+  assert.equal(value('nthroot(3, -8)'), -2);
+  assert.ok(Number.isNaN(value('nthroot(2, -4)')) || value('nthroot(2, -4)') === null);
+  assert.equal(M.evaluate([{ text: M.fromLatex('\\sqrt[5]{-32}') }])[0].value, -2);
+  assert.equal(M.toLatex('nthroot(4, x+1)'), '\\sqrt[4]{x+1}');
+  assert.equal(value('7 mod 3'), 1);
+  assert.equal(value('-7 mod 3'), 2, 'the minus belongs to the 7');
+  assert.equal(value('2-7 mod 3'), 1);
+  assert.equal(value('(2+5) mod 4'), 3);
+  assert.equal(value('7 mod 3 mod 2'), 1);
+  assert.equal(value('mod(7, 3)'), 1);
+  assert.equal(value('5 choose 2'), 10);
+  assert.equal(value('10 choose 3 + 1'), 121);
+  assert.equal(one('2 mod').kind, 'error');
+});
