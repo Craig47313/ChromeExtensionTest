@@ -5,6 +5,27 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: fits, round 2: periodic models, residuals, fit-to-data; `a sin` no longer arcsin (Inkwell 1.27.0)
+
+- **Periodic fits.** `y_1 ~ a sin(b x_1 + c) + d` only fitted when b happened to be near the plain LM starts (b = 4 or 0.02: R² 0.05 / 0.01).
+  Now a least-squares periodogram (`periodogramPeaks`) gives starting frequencies for the unknown that sets each sin/cos rate; each start holds the
+  frequency while fitting the rest, then frees it. Two frequencies get different peaks; ½× and 2× are tried when nothing fits (`cos(b x)²`).
+  Early exits keep a 2000-point noisy fit at ~85 ms (it was ~950 ms with every start run). Details: ARCHITECTURE "Periodic models".
+- **Plain values.** Fits that were right but odd (a = −2.5, b = −0.5, c = 49.27) are rewritten to the same curve with plain values (2.5, 0.5, 1)
+  by `tidyPeriodic`: sign flips and whole/half periods, each kept only if the model is unchanged on the data and at 8 points between and beyond it.
+- **Residuals.** A "residuals" button under a fit adds `e_1 = y_1 - (model)` below it (`InkMath.residualText`, `addResiduals`).
+- **Fit to data.** A graph control (`data-graph=fit`, shown only when there are data points) frames all points (`Graph.fitPoints`).
+- **Bug found while testing:** typing `a sin(…)` in the editor gave `asin(…)` = arcsin (`fromLatex` glued `a` + `sin`; MathQuill also drew it as
+  one name because `asin acos atan` were in `autoOperatorNames`). Affected any `a sin`, `a cos`, `a tan` typed in the editor, fits included. Fixed in
+  both places; stored text `asin(x)` still means arcsin.
+- Files: `lib/mathlib.js`, `calc.js`, `lib/graph.js`, `app.css` (`.fit-resid`), `manifest.json` (1.27.0), `tests/mathlib.test.js` (+2 tests, more
+  `fromLatex` cases), `tests/e2e/fit.e2e.js` (+1 test, typed in the editor), README, ARCHITECTURE, DECISIONS, PLAN.
+- Verified: unit tests 153 pass; fuzz clean; `node tests/e2e/run.js calc table a11y resize fit` all pass except see below; screenshots
+  (a 12-month temperature table, light and dark) checked by eye: sine through the points, `a sin` typeset with a gap, view framed.
+- Note: the first run of `calc` failed "polar … theta" because `fromLatex` then also spaced `2\sin` → `2 sin`; narrowed to letters and subscripts,
+  then `calc` and `fit` passed.
+- Not verified: periodograms of very uneven x spacing beyond the 60-point random case; fits with more than 6 unknowns skip the tidy step.
+
 ## 2026-12-12: the gate covers other domains of a gated site (Timecheck 0.8.4)
 
 - Pen test against the default site list, by domain: `youtube-nocookie.com/embed/<id>` (a full-page player for any video) and `youtubekids.com` were open

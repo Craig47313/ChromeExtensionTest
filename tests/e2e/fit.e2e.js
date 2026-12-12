@@ -75,6 +75,7 @@ module.exports = {
   async 'the ? panel’s fitting example brings a table of sample data with it'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, [{ text: '' }]);
+    assert.equal(await page.isVisible('#calcGraph .graph-ctl button[data-graph=fit]'), false, 'no data, no fit-to-data button');
     await page.click('#calcGraph .graph-ctl button[data-graph=help]');
     await page.click('.calc-help .help-ex:has-text("y_1 ~ a e^(k x_1)")');
     await page.waitForTimeout(400);
@@ -87,6 +88,48 @@ module.exports = {
     await page.waitForTimeout(300);
     assert.equal(await page.$$eval('.calc-table', (t) => t.length), 1);
     assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no errors (each fit has its own unknowns)');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
+  async 'a sine typed in the editor fits (a sin is not arcsin); residuals button; fit-to-data button'() {
+    const { ctx, page, errors } = await openInkwell();
+    const xs = Array.from({ length: 24 }, (_, i) => i);
+    const ys = xs.map((x) => (2.5 * Math.sin(0.5 * x + 1) + 4).toFixed(4));
+    await openCalc(page, [{ text: 'table', table: { cols: [{ name: 'x_1', cells: xs.map(String) }, { name: 'y_1', cells: ys }] } }, { text: '' }]);
+    await page.click(`${row(2)} .row-mq`, { position: { x: 4, y: 12 } });
+    // typed as one word: the editor must not join a and sin into asin (arcsin)
+    await page.keyboard.type('y1~asin(bx1+c'); // a digit after a letter is a subscript, and the editor leaves it by itself
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('+d');
+    await page.waitForTimeout(400);
+    assert.equal(await text(page, 2), 'y_1~ a sin(bx_1+c)+d');
+    const fit = (await extra(page))[1];
+    for (const want of [/a = 2\.5\b/, /b = 0\.5\b/, /c = 1\b/, /d = 4\b/, /R² = 1\b/]) assert.match(fit, want, fit);
+
+    // the data run to x = 23, y up to 6.5: off the default view until the fit-to-data button frames them
+    assert.equal(await page.isVisible('#calcGraph .graph-ctl button[data-graph=fit]'), true, 'shown: the graph has data points');
+    await page.click('#calcGraph .graph-ctl button[data-graph=fit]');
+    await page.click('#calcGraph .graph-ctl button[data-graph=settings]');
+    await page.waitForTimeout(300);
+    const range = await page.$$eval('.gs-num', (i) => Object.fromEntries(i.map((n) => [n.dataset.key, Number(n.value)])));
+    // x from 0 to 23 and y from 1.5 to 6.5, with 15% margins
+    assert.ok(Math.abs(range.xmin + 3.45) < 0.01 && Math.abs(range.xmax - 26.45) < 0.01, JSON.stringify(range));
+    assert.ok(range.ymin < 1.5 && range.ymin > 0.5 && range.ymax > 6.5 && range.ymax < 7.5, JSON.stringify(range));
+    await page.click('#calcGraph .graph-ctl button[data-graph=settings]');
+
+    await page.click(`${row(2)} .fit-resid`);
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 3), 'e_1 = y_1 - (a sin(bx_1+c)+d)');
+    const list = (await extra(page))[2];
+    assert.match(list, /^= ?\[/, 'the residuals are a list');
+    const nums = list.replace(/\(\d+ items\)/, '').replace(/[−–]/g, '-').match(/-?\d+(\.\d+)?(e-?\d+)?/g).map(Number);
+    assert.ok(nums.length >= 10 && nums.every((v) => Math.abs(v) < 1e-3), `the data were rounded to 4 places, so residuals are tiny: ${list}`);
+    // a second click picks the next free name
+    await page.click(`${row(2)} .fit-resid`);
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 3), 'e_2 = y_1 - (a sin(bx_1+c)+d)', 'inserted right under the fit');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
     assert.deepEqual(errors, []);
     await ctx.close();
   },

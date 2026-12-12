@@ -218,6 +218,11 @@ test('fromLatex: what the editor holds becomes the row text', () => {
   assert.equal(f('\\int_{0}^{1}x^{2}dx'), 'int(x^2, x, 0, 1)');
   assert.equal(f('\\int_{-\\infty}^{\\infty}e^{-x^{2}}dx'), 'int(e^(-x^2), x, -inf, inf)');
   assert.equal(f('y=\\frac{x^{2}}{4}'), 'y=x^2/4');
+  // a letter before \sin stays apart: "asin" would be arcsin
+  assert.equal(f('a\\sin\\left(bx+c\\right)+d'), 'a sin(bx+c)+d');
+  assert.equal(f('x_{1}\\cos x'), 'x_1 cos x');
+  assert.equal(f('\\arcsin\\left(x\\right)'), 'arcsin(x)');
+  assert.equal(M.evaluate([{ text: 'a = 2' }, { text: f('a\\sin\\left(0\\right)+a') }])[1].value, 2);
 });
 
 test('fromLatex text evaluates like the plain text it came from', () => {
@@ -820,6 +825,40 @@ test('regression: blank cells are skipped, a transformed left side fits without 
   assert.equal(M.fromLatex('y_{1}\\sim mx_{1}+b'), 'y_1~ mx_1+b');
   assert.equal(M.toLatex('y_1 ~ m x_1 + b'), 'y_{1}\\sim mx_{1}+b');
   assert.match(M.typeset('y_1 ~ m x_1 + b'), /<mo>∼<\/mo>/);
+});
+
+test('regression: periodic models get their frequency from the data and come out in plain form', () => {
+  const r = (n, step) => Array.from({ length: n }, (_, i) => i * step);
+  const check = (xs, f, model, want, opts) => {
+    const ys = xs.map((x) => +f(x).toFixed(6));
+    const res = M.evaluate([{ table: { cols: [{ name: 'x_1', cells: xs.map(String) }, { name: 'y_1', cells: ys.map(String) }] } }, { text: model }], opts)[1];
+    assert.notEqual(res.kind, 'error', `${model}: ${res.message}`);
+    const got = fitParams(res);
+    for (const [k, v] of Object.entries(want)) near(got[k], v, 1e-4, `${model}: ${k} = ${got[k]}`);
+    assert.ok(res.regression.r2 > 0.99999, `${model}: R² ${res.regression.r2}`);
+  };
+  // these failed before the periodogram start (R² 0.05 and 0.01): b = 4 and b = 0.02 are far from the plain starts
+  check(r(40, 0.25), (x) => 3 * Math.sin(4 * x + 0.5) + 1, 'y_1 ~ a sin(b x_1 + c) + d', { a: 3, b: 4, c: 0.5, d: 1 });
+  check(r(30, 10), (x) => 10 * Math.cos(0.02 * x) + 50, 'y_1 ~ a cos(b x_1) + d', { a: 10, b: 0.02, d: 50 });
+  // fitted fine before but as a = −2.5, b = −0.5, c = 49.27: the same curve, tidied to plain values
+  check(r(24, 1), (x) => 2.5 * Math.sin(0.5 * x + 1) + 4, 'y_1 ~ a sin(b x_1 + c) + d', { a: 2.5, b: 0.5, c: 1, d: 4 });
+  check(r(12, 1).map((x) => x + 1), (x) => 15 + 10 * Math.sin((Math.PI / 6) * (x - 4)), 'y_1 ~ a sin(b (x_1 - c)) + d', { a: 10, b: Math.PI / 6, c: 4, d: 15 });
+  // a period instead of a frequency, degrees, two frequencies, a squared cosine (turns twice as fast as b)
+  check(r(30, 0.5), (x) => 2 * Math.cos((2 * Math.PI * (x - 1.1)) / 3.7) + 0.5, 'y_1 ~ a cos(2 pi (x_1 - c) / p) + d', { a: 2, c: 1.1, p: 3.7, d: 0.5 });
+  check(r(36, 10), (x) => 4 * Math.sin(((3 * x + 20) * Math.PI) / 180) + 1, 'y_1 ~ a sin(b x_1 + c) + d', { a: 4, b: 3, c: 20, d: 1 }, { angle: 'deg' });
+  check(r(80, 0.1), (x) => 2 * Math.sin(3 * x) + 0.5 * Math.sin(11 * x), 'y_1 ~ a sin(b x_1) + c sin(d x_1)', { a: 2, b: 3, c: 0.5, d: 11 });
+  check(r(25, 1), (x) => 3 * Math.cos(0.8 * x) ** 2, 'y_1 ~ a cos(b x_1)^2', { a: 3, b: 0.8 });
+});
+
+test('regression: residualText turns a fit row into data − model', () => {
+  assert.equal(M.residualText('y_1 ~ m x_1 + b'), 'y_1 - (m x_1 + b)');
+  assert.equal(M.residualText('y_1~ mx_1+b'), 'y_1 - (mx_1+b)', 'as the editor writes it');
+  assert.equal(M.residualText('ln(y_1) ~ k x_1 + c'), '(ln(y_1)) - (k x_1 + c)');
+  assert.equal(M.residualText('y_1 ∼ a'), 'y_1 - a');
+  assert.equal(M.residualText('y_1 = 2'), null);
+  assert.equal(M.residualText('y_1 ~ ~ x'), null);
+  const [, , e] = fitTable([1, 2, 3, 4, 5], [2.1, 3.9, 6.2, 7.8, 10.1], ['y_1 ~ m x_1 + b', `e_1 = ${M.residualText('y_1 ~ m x_1 + b')}`]);
+  [0.06, -0.13, 0.18, -0.21, 0.1].forEach((v, k) => near(e.value[k], v, 1e-12));
 });
 
 test('regression: clear messages for what can’t be fitted', () => {

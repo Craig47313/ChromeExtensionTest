@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.26.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.27.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -130,7 +130,7 @@ holds an API key.
 - Tests: `tests/mathlib.test.js` "tables: ..."; `tests/e2e/table.e2e.js` (type, plot pixel check, error cell, add/remove column, rename, saved + reopened,
   paste of a tab-separated block with a header and a decimal comma, blank cells, one-column table); the a11y audit's calculator note includes a table with a bad cell.
 
-### Regression rows (`y_1 ~ m x_1 + b`; `splitTilde`, `regress`, `getFit`, `levenbergMarquardt`, `leastSquares` in `mathlib.js`; `_fitEl`, `addExample` in `calc.js`)
+### Regression rows (`y_1 ~ m x_1 + b`; `splitTilde`, `regress`, `getFit`, `levenbergMarquardt`, `leastSquares`, `periodogramPeaks`, `residualText` in `mathlib.js`; `_fitEl`, `addResiduals`, `addExample` in `calc.js`)
 
 - Syntax: `data ~ model`, one `~` outside brackets (`splitTilde`, checked in `parseRow` before `=`/`<`; no `=` allowed, no `{ }` restriction).
   Parsed to `{ kind: 'regression', lhs, rhs }`. The editor: MathQuill types `~` as `\sim` (a binary operator); `fromLatex` maps `\sim` → `~`
@@ -147,7 +147,28 @@ holds an API key.
   must agree with the affine prediction to 1e-9 relative), it is solved by Householder QR least squares (`leastSquares`, rank-deficient columns get 0):
   exact for lines, polynomials, `a sin(x_1) + b`. Otherwise `levenbergMarquardt` (central-difference Jacobian, Marquardt diagonal damping, λ starts
   1e-3, ≤200 iterations, stops at relative gain ≤ 1e-10) from starts all-1, 0.5, −1, 0.1, 3, keeping the lowest cost; stops early once cost ≤ 1e-4 ×
-  total sum of squares (R² ≥ 0.9999). After solving, a value with |v| ≤ 1e-9·max|θ| that doesn't change the cost is set to 0 (round-off in exact fits).
+  total sum of squares (R² ≥ 0.9999). After solving, `snapTiny`: a value with |v| ≤ 1e-9·max|θ| that doesn't change the cost is set to 0 (round-off in exact fits).
+- **Periodic models** (since 1.27.0; `trigArgs` = arguments of `sin cos tan sec csc cot` (`TRIG_CALLS`) that contain an unknown). LM from the plain
+  starts misses most frequencies (before this, `a sin(b x_1 + c) + d` on data with b = 4 or b = 0.02 gave R² 0.05 / 0.01). Only when the left side is
+  plain data and the model reads one list (`xname`) and no `x`:
+  - `frequencyGuess()`: `periodogramPeaks(xs, ys)` (module level): least-squares periodogram, for ω on a grid from π/range to π/median gap
+    (≤ 2000 steps, ~5 per cycle-over-range; ≤ 400 points used, evenly subsampled), fit y ≈ A sin ωx + B cos ωx + C and score the explained sum of
+    squares; returns the top 3 local maxima. Times 180/π in degree mode.
+  - For each trig argument, the first unknown that changes how fast it turns with x (`rateWith(j, v)`: |d arg/dx| at the middle of the data by central
+    difference, other unknowns 1) is that argument's frequency unknown. rate(2) = 2·rate(1) → value = ω / rate(1) (`b x`); rate(1) = 2·rate(2) →
+    value = rate(1) / ω (`2π x / p`); otherwise a log scan of 81 values 1e-4…1e4, nearest within ×1.5.
+  - `frequencyStarts(guess, mult)`: one start per peak (all frequency unknowns on it); with two or more frequency unknowns, first the assignments of
+    different peaks to them (≤ 6, `a sin(b x) + c sin(d x)`). Each start first fits the other unknowns with the frequencies held (a sub-LM over the
+    free ones), then a full LM: without the hold, LM from amplitude 1 and phase 1 walks off a correct frequency.
+  - Order and early exits: frequency starts until one explains 99% (cost ≤ 0.01 × SStot); the plain starts only if none explains 95%; if still under
+    90%, the frequency starts again with ω × ½ and × 2 (`a cos(b x)^2` turns twice as fast as b). 2000 noisy points: ~85 ms (was ~950 ms with every start run).
+  - `tidyPeriodic(θ)` (nonlinear fits with a trig argument, ≤ 6 unknowns, `modelAt` available): rewrites θ to an equal model with plainer values.
+    Moves: negate any subset of unknowns; for each unknown inside a trig argument, replace it by ±v or ±v + P/2 reduced into (−P/2, P/2], with any
+    subset of the others negated, P ∈ {2π (360 in degrees), 2π/|θᵢ|, 2π·|θᵢ|}. A move is kept only if the model is the same at 8 probe x values
+    (between and beyond the data, so a data-only alias of the frequency is rejected) and every residual matches (1e-9 relative), and it is better:
+    fewer negative values outside trig arguments (amplitudes, offsets), then fewer negatives, then smaller Σ|v|. Flips, then period moves, then flips.
+    Example: a = −2.5, b = −0.5, c = 49.27 → a = 2.5, b = 0.5, c = 1.
+  - `snapTiny` and `tidyPeriodic` run inside the memo (`memoFit(key, () => …)`), so they cost nothing on later evaluations.
 - **Memo** (`FIT_MEMO`, module level, 24 entries LRU): θ and the linear flag keyed by `fitKey` = angle unit + JSON of lhs/rhs ASTs + the value of
   every name the row reads, transitively through user functions (their AST and restriction). Typing in another row doesn't refit; a 4-unknown sine
   fit to 200 points takes ~60–80 ms the first time (measured in node), ~3 ms from the memo. `zipN` got 1- and 2-argument fast paths for this
@@ -159,13 +180,24 @@ holds an API key.
 - **Tokenizer change that came with it** (`splitIdent`): a word with a subscript whose head is more than one letter and not a known name splits
   before the last letter: `mx_1` → `m·x_1` (MathQuill gives `mx_{1}` for "m x₁"). Kept whole: known names (`mass_1` from a table), heads `el`, `fm`,
   and known heads (`log_2`).
-- UI: `_fitEl` shows `.row-fit` with one `.fit-item` per unknown (`InkMath.format(value, 6)`) and `r²` (a line: linear with ≤ 2 unknowns) or `R²`
-  (anything else); title says how many points. Fitted values used in other rows are exact, not the 6-digit display.
+- UI: `_fitEl(reg, row)` shows `.row-fit` with one `.fit-item` per unknown (`InkMath.format(value, 6)`) and `r²` (a line: linear with ≤ 2 unknowns) or `R²`
+  (anything else); title says how many points. Fitted values used in other rows are exact, not the 6-digit display. Then a `.chip.fit-resid`
+  button "residuals" → `addResiduals(row)`: inserts under the fit the row `e_k = ` + `InkMath.residualText(row.text)` (`y_1 ~ m x_1 + b` →
+  `y_1 - (m x_1 + b)`; a side that isn't one name or number is bracketed), k = first `e_k` not in any row text or table column. It is an ordinary
+  list row (not a magic name like Desmos' e₁): editing the fit row doesn't change it. Plot with `(x_1, e_1)`.
+- **Typing `a sin` in the editor** (fixed 1.27.0): `fromLatex` joined `a\sin` into `asin` = arcsin, and MathQuill's `autoOperatorNames` had
+  `asin acos atan`, so it drew "asin" as one name. Now `fromLatex` puts a space before a `LATEX_FUNCS` name that follows a letter or a subscript
+  (`a sin(…)`, `x_1 cos x`; `2sin x` unchanged), and `asin acos atan` are out of `autoOperatorNames` (typed `asin` is a·sin; the inverse is
+  `arcsin` or `sin^-1`). Plain text `asin(x)` still parses as arcsin, and `toLatex` writes it `\arcsin`, so stored notes are unchanged.
 - Help: section "Fitting a table (adds sample data)". `addExample(text)` adds a table x_1/y_1 with sample data (6 points, roughly exponential) when
   the example uses `x_1` and `y_1` and no table or row defines them, then the row.
-- Tests: `tests/mathlib.test.js` "regression: ..." (4 tests: hand-checked line + r², exact quadratic, exponential/power by LM, blank cells, `ln(y_1)`,
-  `mx_1`, messages); `tests/e2e/fit.e2e.js` (typing `y1~mx1→+b` under a table, values shown, line pixel, `m*10`, refit on cell edit; help example
-  brings a table); a11y audit's calculator note has a fit row.
+- Tests: `tests/mathlib.test.js` "regression: ..." (6 tests: hand-checked line + r², exact quadratic, exponential/power by LM, blank cells, `ln(y_1)`,
+  `mx_1`, messages; periodic models: b = 4, b = 0.02, tidy to plain values, `b (x_1 − c)`, a period `p`, degrees, two frequencies, `cos²`;
+  `residualText`); "fromLatex: …" has the `a\sin` cases; `tests/e2e/fit.e2e.js` (typing `y1~mx1→+b` under a table, values shown, line pixel,
+  `m*10`, refit on cell edit; help example brings a table; `y1~asin(bx1+c→+d` typed in the editor fits a sine, fit-to-data button frames the data,
+  residuals button adds e_1 then e_2); a11y audit's calculator note has a fit row.
+  Probe scripts used while building this (not in the repo): data sets tides / fast / slow / temp / noisy / damped / deg / period / nonunif / big2000 /
+  sum2 / tan / cos2 / exp / logistic, all fit to R² ≥ 0.988 (the noisy ones at their noise floor).
 
 ### The ? help panel (`CalcEditor._buildHelp`, `toggleHelp` in `calc.js`; `InkMath.EXAMPLES`)
 
@@ -189,7 +221,9 @@ holds an API key.
 - **Results:** `L = [..]` is a `def` row showing the list; a bare list expression is `kind:'value'` with an array (`format()` prints `[1, 2.5, −3]`, at most 12 items then `… (n items)`; copy gives `1, 2, 3`).
   `(L, M)` (a tuple of lists, or a number and a list) is `kind:'points'` with `points: [[x, y], …]`; lengths must match. `lib/graph.js` `_drawPoints` draws plain 4 px dots (5.5 px when selected, off-screen skipped,
   no tags), `_curveAt` selects the nearest dot, `calc.js` `GRAPHABLE` includes `points`. `Graph.revealPoints(items)` is called from `calc.js update()` when the set of scatter plots changes
-  and none of their dots is on screen: it zooms to fit them (+15% margin); otherwise the user's view is left alone.
+  and none of their dots is on screen: it calls `fitPoints(items)` (zoom to the dots + 15% margin per axis); otherwise the user's view is left alone.
+  **Fit to data** (1.27.0): graph control `button[data-graph=fit]` (icon `maximize`, `calc.js` `this.fitBtn`) calls `graph.fitPoints()` over all
+  `points` and `point` items; it is `hidden` unless `graph.hasDataPoints()` (set in `update()` after `setItems`). Home still means the default view.
 - **A list is not a curve:** `scalar(body, scope)` in `evaluate` probes graph / function / implicit rows once (x = 0.5) and throws "A list can't be drawn as a curve…" if they give a list.
 - **Editor:** `toLatexNode` writes `\left[1,2,3\right]`, `\left[1...5\right]`, `L\left[2\right]`; `fromLatex` now keeps `\left[ \right]` as `[ ]` (they used to become parentheses) and reads `\ldots`/`\dots`/`\cdots` as `...`.
   The `toML` forms are `[ … ]` with `…` for ranges. MathQuill auto-closes `[`.
@@ -353,7 +387,7 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
 ## Testing
 
 - Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js` (math engine, contour, crop, drawing ops, shared drift, periodic
-  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 151 tests at last run.
+  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 153 tests at last run.
 - E2E: `node tests/e2e/run.js [filter ...]` (any number of name filters; the summary lists the files it ran. Until 2026-12-06 only the first
   filter was read, so a multi-filter run silently ran just one file). `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions

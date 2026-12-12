@@ -604,6 +604,7 @@ body.calc-resizing .calc-graph canvas { pointer-events: none; }
 .fit-item { padding: 2px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-2); color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fit-item i { font-family: "STIX Two Math", "Cambria Math", "Times New Roman", serif; font-size: 16px; }
 .fit-r2 { color: var(--muted); }
+.fit-resid { height: auto; padding: 2px 9px; }
 .ap-check { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 12px; font-size: 13px; line-height: 1.4; cursor: pointer; }
 .ap-check input { margin-top: 3px; accent-color: var(--accent); }
 

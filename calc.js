@@ -382,7 +382,8 @@
         supSubsRequireOperand: true,
         charsThatBreakOutOfSupSub: '+-=<>', // x^2+1: the + leaves the exponent
         autoCommands: 'pi tau phi theta sqrt int infty sum prod', // typing int gives ∫ with boxes for its limits
-        autoOperatorNames: 'sin cos tan sec csc cot asin acos atan arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join for slope intercept corr mass protons neutrons abundance halflife molar density radius',
+        // no asin/acos/atan: typing "a sin" would join into one name, read as arcsin. Typed "asin" is a·sin; arcsin or sin^-1 for the inverse.
+        autoOperatorNames: 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join for slope intercept corr mass protons neutrons abundance halflife molar density radius',
         handlers: {
           edit: () => {
             // Only what is typed in the focused row counts: loading and re-laying-out the editor must not rewrite stored text.
@@ -643,6 +644,7 @@
         if (GRAPHABLE.has(res.kind) && !row.hidden) items.push({ ...res, color: this.shown(row.color), rowId: row.id });
       });
       this.graph.setItems(items);
+      if (this.fitBtn) this.fitBtn.hidden = !this.graph.hasDataPoints();
       // a scatter plot that starts entirely off screen (data like (L, M) with big numbers): bring it into view once
       const key = items.filter((i) => i.kind === 'points').map((i) => `${i.rowId}:${i.points.length}:${i.points[0]}`).join('|');
       if (key && key !== this._pointsKey) this.graph.revealPoints(items.filter((i) => i.kind === 'points'));
@@ -673,7 +675,7 @@
       }
 
       extra.textContent = '';
-      if (res.regression) extra.appendChild(this._fitEl(res.regression));
+      if (res.regression) extra.appendChild(this._fitEl(res.regression, row));
       if (res.symbolic && res.kind !== 'error') extra.appendChild(el('div', { class: 'row-sym', title: 'The derivative, worked out', html: `<span class="eq">=</span>${InkMath.toMathML(res.symbolic)}` }));
       if (res.kind === 'value' || (res.kind === 'def' && res.value !== undefined)) {
         const val = el('span', { class: 'val' }, InkMath.format(res.value));
@@ -702,8 +704,9 @@
       }
     }
 
-    // A regression row's result: the fitted values (6 significant figures; other rows use them exactly) and r².
-    _fitEl(reg) {
+    // A regression row's result: the fitted values (6 significant figures; other rows use them exactly), r², and a button
+    // that adds the residuals (data − model) as a list row under it.
+    _fitEl(reg, row) {
       const wrap = el('div', { class: 'row-fit', title: `Least-squares fit to ${reg.points} data point${reg.points === 1 ? '' : 's'}` });
       for (const { name, value } of reg.params) wrap.append(el('span', { class: 'fit-item' }, [el('i', {}, showName(name)), ` = ${InkMath.format(value, 6)}`]), ' ');
       if (Number.isFinite(reg.r2)) {
@@ -711,7 +714,27 @@
         const simple = reg.linear && reg.params.length <= 2;
         wrap.appendChild(el('span', { class: 'fit-item fit-r2' }, [el('i', {}, simple ? 'r' : 'R'), `² = ${InkMath.format(reg.r2, 4)}`]));
       }
+      if (row && InkMath.residualText(row.text)) {
+        wrap.append(
+          ' ',
+          el('button', { class: 'chip fit-resid', title: 'Add a row with the residuals (data − model, one per data point)', onclick: () => this.addResiduals(row) }, 'residuals'),
+        );
+      }
       return wrap;
+    }
+
+    // A row "e_k = data − (model)" under a regression row; k is the first e_k no row or table column uses.
+    addResiduals(row) {
+      const text = InkMath.residualText(row.text);
+      if (!text) return;
+      const used = new Set();
+      for (const r of this.rows) {
+        for (const m of (r.text || '').matchAll(/\be_\d+/g)) used.add(m[0]);
+        if (r.table) for (const c of r.table.cols) used.add(c.name);
+      }
+      let k = 1;
+      while (used.has(`e_${k}`)) k++;
+      this.insertRow(this.rows.indexOf(row) + 1, `e_${k} = ${text}`);
     }
 
     _slider(row, res) {
@@ -750,6 +773,10 @@
         btn('out', 'Zoom out', 'minus', () => this.graph.zoom(1 / 1.5)),
         btn('home', 'Default view (double-click graph)', 'home', () => this.graph.home())
       );
+      // shown when the graph has data points (a table, a list of points)
+      this.fitBtn = btn('fit', 'Fit the view to the data', 'maximize', () => this.graph.fitPoints());
+      this.fitBtn.hidden = true;
+      ctl.appendChild(this.fitBtn);
 
       const check = (key, label) => {
         const box = el('input', { type: 'checkbox', onchange: (e) => this._set({ [key]: e.target.checked }) });

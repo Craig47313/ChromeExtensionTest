@@ -118,3 +118,23 @@ danger reds too. Rejected: only darkening the dark green (then the accent fails 
   broader permission warning for every user). Cost: an installed copy that updates to this version will ask the user to accept the new hosts
   (no published installs yet).
 
+## 2026-12-12: periodic fits start from a periodogram; results tidied only when provably the same curve
+
+- **Chosen:** a least-squares periodogram of the data gives up to 3 frequencies; the unknown that sets a sin/cos rate is mapped to each (measured
+  numerically, so `b x`, `2π x/p` and other forms work) and LM starts there, with the frequency held for a first pass.
+- **Rejected:** a blind grid of starting values for every unknown (slow: dozens of LM runs on a long table, and still misses fast frequencies);
+  recognising model shapes by pattern (`a sin(b x + c) + d` only) — users write `sin(2π(x − c)/p)`, `cos(w x)`, damped waves.
+- **Tidy:** rewrite θ by sign flips and whole/half periods only when the model is equal on the data AND at probe points off the data. A data-only
+  check would accept frequency aliases (b + 2π for integer x) that draw a different curve. Fewer negative amplitudes/offsets beats fewer negative
+  phases (a = 8.05, c = −2.23 rather than a = −8.05, c = 0.91).
+
+## 2026-12-12: residuals are an ordinary row; asin no longer an editor operator name
+
+- **Residuals:** the button inserts `e_k = data - (model)` as a normal row, rather than a hidden variable e₁ that every fit defines (Desmos). A
+  visible row explains itself, can be edited or deleted, and can't collide with a name the user has. Cost: it doesn't follow later edits of the fit row.
+- **asin/acos/atan:** removed from MathQuill `autoOperatorNames` and `fromLatex` spaces a function name after a letter. "a sin" (amplitude × sine)
+  is far more common in a graphing calculator than typing "asin" for arcsin; `arcsin` and `sin^-1` remain. Plain-text `asin` keeps its meaning so
+  saved notes don't change.
+- **Fit to data** is its own button, not a second meaning of Home: Home stays predictable (the default view), and the button only appears when
+  there are points to frame.
+
