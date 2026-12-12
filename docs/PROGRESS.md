@@ -10,7 +10,7 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 - Before, only function graphs `y = f(x)` got dots at zeros / extrema / intersections; circles, ellipses, polar and parametric curves got none. `lib/graph.js` `_computePOIs()` now also finds axis intercepts of `=` implicit rows, their intersections with function graphs, and axis crossings of param/polar rows (details in ARCHITECTURE, "Points of interest for implicit and parametric curves").
 - Files: `lib/graph.js`, new `tests/graph-poi.test.js`, `manifest.json` (1.22.0), docs.
 - Verified: `node --test tests/*.test.js timecheck/tests/planner.test.js` -> 141 pass (5 new). Screenshot with `x^2+y^2=9`, `y=x+1`, `(4cos(t),2sin(t))`, `r=2+2cos(theta)` shows dots at the expected axis crossings and the line/circle intersections. Not verified: dark scheme visually, performance with many rows beyond the 400 cap.
-- Not done: implicit x implicit intersections, tangent/extrema points of implicit curves.
+- Follow-up same day (still 1.22.0): implicit x implicit intersections added (circle x circle, circle x hyperbola; 2 more tests in `tests/graph-poi.test.js`, 143 unit tests). Not done: tangent touches, extrema of implicit curves.
 - e2e: the new grey POI dots sit on axis crossings, which broke pixel probes in `tests/e2e/calc.e2e.js` (circle at (1, 0), cardioid (2, 0), `r = 2 sin(theta)` at (0, 2)) and a click on (-1, 0) that now picks the POI instead of the row. Tests now probe points a little round the curve (angle 0.3, 1.9 ...) and click off-axis. Full `node tests/e2e/run.js` (with AXE_PATH) passes.
 
 ## 2026-12-12: LaTeX \binom and floor/ceiling brackets (Inkwell 1.21.0)

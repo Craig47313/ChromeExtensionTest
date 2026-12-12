@@ -163,7 +163,7 @@ holds an API key.
 
 - Same marker kinds and labels as for functions (`zero`, `y-intercept`, `intersection`); no new UI. Capped with the rest at 400 POIs.
 - Implicit rows with rel `=` only (inequalities have none): x-intercepts from `F(x, 0)`, y-intercepts from `F(0, y)`, both via local `scan(grid, h, found)`
-  (sign change, bisection, pole rejection). Intersections with a function graph `g`: roots of `F(x, g(x))`. Implicit x implicit intersections are NOT computed.
+  (sign change, bisection, pole rejection). Intersections with a function graph `g`: roots of `F(x, g(x))`. Implicit x implicit intersections: for each pair, the contour segments of the first (`InkContour.segments`, 120x120 grid over the view) are tested for a sign change of the second, then refined with 6 Newton steps on (F, G); parallel gradients (same curve, tangent touch) are skipped, so touching circles get no dot.
 - Param rows (incl. polar): sample 800 t values over the row's range and bisect sign changes of x(t) and y(t) for axis crossings.
 - Unit tests: `tests/graph-poi.test.js` (node test with a stubbed canvas / ResizeObserver / window): circle gives exactly 4 axis points, circle x line
   gives (+-sqrt2, +-sqrt2), ellipse via `(2cos(t), 3sin(t))`, inequality gives none. Eyeballed in a screenshot (light scheme only).
@@ -265,7 +265,7 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
 ## Testing
 
 - Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js` (math engine, contour, crop, drawing ops, shared drift, periodic
-  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 141 tests at last run.
+  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 143 tests at last run.
 - E2E: `node tests/e2e/run.js [filter ...]` (any number of name filters; the summary lists the files it ran. Until 2026-12-06 only the first
   filter was read, so a multi-filter run silently ran just one file). `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions

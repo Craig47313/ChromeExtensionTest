@@ -61,3 +61,19 @@ test('a curve given by t: where it crosses the axes', () => {
 test('regions (inequalities) have no points of interest', () => {
   assert.deepEqual(pois(['x^2 + y^2 < 4']), []);
 });
+
+test('two equations cross where the curves meet: circle and circle, circle and hyperbola', () => {
+  const p = pois(['x^2 + y^2 = 4', '(x - 2)^2 + y^2 = 4']);
+  const r = Math.sqrt(3);
+  assert.ok(has(p, 1, r, 'intersection') && has(p, 1, -r, 'intersection'));
+  assert.equal(p.filter((q) => q.kind === 'intersection').length, 2);
+  const q = pois(['x^2 + y^2 = 4', 'x^2 - y^2 = 1']);
+  const x = Math.sqrt(2.5);
+  const y = Math.sqrt(1.5);
+  for (const sx of [1, -1]) for (const sy of [1, -1]) assert.ok(has(q, sx * x, sy * y, 'intersection'), `(${sx * x}, ${sy * y})`);
+});
+
+test('the same equation twice has no intersections to mark', () => {
+  const p = pois(['x^2 + y^2 = 4', 'x^2 + y^2 = 4']);
+  assert.equal(p.filter((q) => q.kind === 'intersection').length, 0);
+});
