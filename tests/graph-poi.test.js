@@ -107,3 +107,37 @@ test('curves that touch without crossing meet at a point too', () => {
   // close but apart: no point
   assert.ok(!pois(['y = x^2', 'y = 2x - 1.5']).some((q) => q.kinds.includes('intersection')));
 });
+
+test('curves given by t cross functions, equations, x = c and each other', () => {
+  const r3 = Math.sqrt(3) / 2;
+  assert.ok(has(pois(['(cos(t), sin(t))', 'y = 0.5']), r3, 0.5, 'intersection') && has(pois(['(cos(t), sin(t))', 'y = 0.5']), -r3, 0.5, 'intersection'));
+  const x = (-1 + Math.sqrt(17)) / 2;
+  const e = pois(['(2cos(t), 2sin(t))', 'x = y^2']);
+  assert.ok(has(e, x, Math.sqrt(x), 'intersection') && has(e, x, -Math.sqrt(x), 'intersection'), 'a circle by t and a sideways parabola');
+  const v = pois(['(2cos(t), 2sin(t))', 'x = 1']);
+  assert.ok(has(v, 1, Math.sqrt(3), 'intersection') && has(v, 1, -Math.sqrt(3), 'intersection'));
+  const two = pois(['(cos(t), sin(t))', '(cos(t) + 1, sin(t))']);
+  assert.ok(has(two, 0.5, r3, 'intersection') && has(two, 0.5, -r3, 'intersection'), 'two circles by t');
+  assert.equal(two.filter((q) => q.kinds.includes('intersection')).length, 2);
+});
+
+test('a curve that crosses itself gets a dot there; one that only retraces itself does not', () => {
+  const eight = pois(['(sin(2t) + 1, sin(t) + 1)']);
+  assert.ok(has(eight, 1, 1, 'intersection'), 'figure eight');
+  assert.equal(eight.filter((q) => q.kinds.includes('intersection')).length, 1);
+  assert.ok(!pois(['(cos(t), sin(t)) {0 < t < 4π}']).some((q) => q.kinds.includes('intersection')), 'a circle drawn twice');
+  // equations: crossings of their own branches, but not a cusp or an isolated point
+  assert.ok(has(pois(['(x - 1)^2 = (y - 1)^2']), 1, 1, 'intersection'), 'two lines as one equation');
+  assert.ok(has(pois(['x^3 + y^3 = 3x y']), 0, 0, 'intersection'), "the folium's corner");
+  assert.ok(has(pois(['(x^2 + y^2)^2 = 8(x^2 - y^2)']), 0, 0, 'intersection'), "the lemniscate's centre");
+  assert.ok(!pois(['y^2 = x^3']).some((q) => q.kinds.includes('intersection')), 'a cusp is not a crossing');
+  assert.ok(!pois(['x^2 + y^2 = 0']).some((q) => q.kinds.includes('intersection')), 'an isolated point is not a crossing');
+});
+
+test('a curve lying along an axis has no zeros there (was one dot per sample)', () => {
+  assert.deepEqual(pois(['y = 0']).filter((q) => q.kinds.includes('zero')), []);
+  const xy = pois(['x y = 0']);
+  assert.equal(xy.length, 1, 'only the crossing of its two lines');
+  assert.ok(has(xy, 0, 0, 'intersection'));
+  assert.ok(has(pois(['y = 0', 'y = x']), 0, 0, 'intersection'));
+});

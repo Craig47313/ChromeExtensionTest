@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.31.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.32.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -344,12 +344,25 @@ holds an API key.
     a **touch** (1.31.0) is tried: `newton2(F, Fx·Hy − Fy·Hx)` (on F with parallel gradients), kept within 0.01 px of F and 0.05 px of H.
     Two circles touching at (1.2, 1.6) get a dot; concentric circles never do (the cross product vanishes everywhere, singular Jacobian).
 - Function × function (1.31.0): touches of fi − fj too (`y = x^2` and `y = 2x - 1` at (1, 1)); same 0.05 px rule as touching zeros.
-- Param rows (incl. polar): sample 800 t values over the row's range and bisect sign changes of x(t) and y(t) for axis crossings;
-  top and bottom (1.31.0) where y(t) turns round on the grid, refined with `golden`.
+- **Self-crossings of an equation** (1.32.0): a 40×40 grid of F, Fx, Fy over the view; a cell where all three change sign seeds
+  `saddle(x, y, inCell, scale)`: Newton on ∇F = 0 with gradient and Hessian from one 3×3 stencil (step 1e-4 × span), giving up when it
+  leaves the cell or when |F| is not below 1e-3 × the cell's max |F| after 3 steps (critical points off the curve, e.g. the ridges of
+  `sin(x y)`). Kept when |F| ≤ 1e-6 × max |F| 3 px away and Fxx·Fyy − Fxy² < −1e-3 × (Fxx² + Fyy² + Fxy²) (a clear saddle: cusps
+  like `y^2 = x^3` and isolated points like `x^2 + y^2 = 0` are not crossings). Kind `intersection`, owners just that row.
+- `scan` and the function `roots` ignore a run of exact zeros (a curve lying along the line: `y = 0`, `x y = 0` on the axes); before
+  1.32.0 every sample became a dot (up to 200). `touches` needs a strict dip (a constant |h| no longer runs `golden` at every sample).
+- Param rows (incl. polar), `curves` = {p, ts, at, X, Y} with 800 steps over the row's range: bisect sign changes of x(t) and y(t) for
+  axis crossings; top and bottom (1.31.0) where y(t) turns round on the grid, refined with `golden`. Crossings (1.32.0): with function
+  graphs (`y(t) − f(x(t))`), equations (`F(x(t), y(t))`) and `x = c` rows via `scan` + `touches`; with other t-curves and with
+  themselves via `crossCurves(A, B, owners)`: every pair of polyline segments (bounding boxes first, so 640k pairs cost ~15 ms), then
+  Newton on (x₁(t) − x₂(s), y₁(t) − y₂(s)) with derivative steps 1e-3 × the sample step. Rejected when the tangents are within
+  sin⁻¹(1e-4) of parallel (a curve retracing itself, `{0 < t < 4π}`), when it lands more than 4 px from the segment pair, outside
+  the t ranges, or (self) within 2 samples of the same t; the closing point of a closed loop is skipped.
 - Order matters only for the label order and `p.kind`: function points, then function × function, then per equation (top/bottom,
-  axes, x = c, functions), then equation × equation, then param rows.
-- Cost: the contour grid is the main cost (14,641 evaluations per equation); 3–12 ms for typical equations, about 40 ms for
-  `sin(x y) = 0.5` (node, this container). `_visiblePOIs` therefore keeps the previous points while a drag or wheel zoom is moving
+  self-crossings, axes, x = c, functions), then equation × equation, then param rows (their own points, then crossings with
+  functions / equations / x = c), then t-curve × t-curve (self first).
+- Cost: the contour grid is the main cost (14,641 evaluations per equation, ~25k in all for a circle); 4–10 ms for typical
+  equations, about 36 ms / 90k evaluations for `sin(x y) = 0.5`, ~15 ms per pair of t-curves (node, this container). `_visiblePOIs` therefore keeps the previous points while a drag or wheel zoom is moving
   the view (`dragging.moved` or `_zooming`) and searches again on the render after it settles (`_up` and the 160 ms zoom timer
   both request one). Points found before the move are in world coordinates, so they stay on their curves.
 - Unit tests: `tests/graph-poi.test.js` (node test with a stubbed canvas / ResizeObserver / window): circle gives exactly 4 points (top

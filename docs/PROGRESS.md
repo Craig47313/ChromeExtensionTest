@@ -5,6 +5,22 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: points of interest round 3 (Inkwell 1.32.0)
+
+- Curves given by t (parametric and polar) now cross things: function graphs, equations, `x = c` rows, other t-curves and themselves
+  (a figure eight gets a dot where it crosses; a rose `r = sin(3θ)` at the origin). A circle drawn twice (`{0 < t < 4π}`) gets none.
+- Equations that cross themselves get an intersection dot there (`x^2 = y^2`, the folium's corner, the lemniscate's centre, a nodal cubic);
+  cusps and isolated points don't.
+- Fixed (since 1.22): a curve lying along an axis (`y = 0`, `x y = 0`) put a zero dot on every sample, up to 200 dots.
+- Faster: the touch search skipped flat stretches (`sin(x y) = 0.5` did 48k pointless evaluations on each axis); the self-crossing
+  Newton uses one 3×3 stencil per step and gives up early. `sin(x y) = 0.5` costs 36 ms (66 ms in the first draft of this change).
+- Files: `lib/graph.js` (`_computePOIs`: `curves`, `crossCurves`, `saddle`, `scan`/`roots` zero runs, `touches` strict dip, `newton2` `keep`),
+  `tests/graph-poi.test.js` (+3 tests), `manifest.json` 1.32.0, `README.md`, `docs/ARCHITECTURE.md`, `docs/PLAN.md`.
+- Verified: unit tests 160 pass; e2e `calc a11y resize` all passed; probe of 12 equations and 8 t-curves checked by hand (output in
+  this session's scratchpad, not kept).
+- Checked: t-curves with jumps, `(tan(t), t) {-3<t<3}` and `(t, tan(t))` with `y = 1`: no false crossings at the jumps, the two real
+  crossings at −3π/4 and π/4. Not verified: other wild curves; self-crossings at shallow angles below ~2° are missed (Hessian threshold).
+
 ## 2026-12-12: points of interest round 2 (Inkwell 1.31.0)
 
 - Equations (`x^2 + y^2 = 4`, `y^2 = x^3 - x`, the folium) get **maximum / minimum dots at their top and bottom** (level points: ∂F/∂x = 0
