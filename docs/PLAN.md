@@ -7,20 +7,23 @@ Last updated: 2026-12-12.
 
 ## Now
 
-1. **Session report** for the user (an artifact with screenshots: what changed in Inkwell, Timecheck and Onitry this session) and a fresh
-   improvement plan (below, "Next round").
+1. **Points of interest round 3**: curves given by t crossing other curves (param × graph / equation / `x = c` / param) and self-crossings of one equation.
 
-## Queued (rough priority)
+## Next round (rough priority; also in the session report artifact)
 
-- Points of interest: curves given by t crossing other curves (param × graph / equation / param); self-crossings of one equation.
-
-- `log_{x+1}(8)` (a base that is an expression), `random()` (needs a reroll button: values change every evaluation).
-- `typeset()` for rows with `=` and `{ }` (the plain-text mode shows those untypeset).
-- Tables: per-column colours; lines between points.
-- Fits: weights.
-- Store listing prep for Inkwell and Timecheck (screenshots, descriptions). Needs the user's go-ahead before anything is published.
+1. Points of interest round 3 (above).
+2. Heavy equations off the main thread: contour + points of interest in a Worker (`sin(x y) = 0.5` costs ~40 ms per search today).
+3. Save the graph as an image (PNG or SVG of the current view, downloaded locally; no network).
+4. Tables: per-column colours, lines between points, drag a plotted point to edit its cell.
+5. Fits: weights, a restricted range `y_1 ~ m x_1 + b {x_1 < 10}`.
+6. Keyboard / screen reader access to the graph: arrow keys step through points of interest; a text description of each curve.
+7. Small parser gaps: `log_{x+1}(8)` (a base that is an expression), `random()` (needs a reroll button), `typeset()` for `=` and `{ }` rows.
+8. Timecheck 0.8.4: check Chrome's prompt for the two new host permissions on a real profile updated from 0.8.3 (**needs a person**).
+9. Store listing prep for Inkwell and Timecheck (screenshots, descriptions). **Needs the user's go-ahead** before anything is published.
 
 ## Done this session (2026-12-12), newest first
+
+- Session report artifact (screenshots, test results, next-round plan) published privately to the user's claude.ai account.
 
 - 1.31.0: points of interest round 2: top/bottom of equations and t-curves, tangent touches, `x = c` × equation, one dot per place with every name.
 
