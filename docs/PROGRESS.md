@@ -5,7 +5,21 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
-## 2026-12-12: import a data file into a table (Inkwell 1.39.0)
+## 2026-12-12: the keyboard trace follows an equation's curve (Inkwell 1.40.0)
+
+- ← → on an equation now walk along its curve by the minor grid step (was: jump between its points of interest), stopping at each of its
+  points of interest on the way. ↓ onto an equation starts at its point nearest the last trace position. Goes round closed curves and
+  straight through self-crossings (x² = y², a figure eight). Next-round item 2.
+- Fixed on the way (since 1.22): POI keys held only x, so two points of interest of the same kind and rows at the same x (a circle and
+  x² = y² meet at (2.121, ±2.121)) shared a key: pinning one pinned both, and the trace announced the wrong one. Keys now include y.
+- Files: `lib/graph.js` (`_onCurve`, `_crossing`, `_tangent`, `_kbdStartCurve`, `_walkCurve`, `_kbdSpot` / `_kbdStart` / `_key` for
+  implicit, POI key), `app.html` (`#graphKeys` text), `tests/e2e/graphkeys.e2e.js` (first test's equation part rewritten; +1 test),
+  `manifest.json` 1.40.0, `README.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/PLAN.md`.
+- Verified: probes on x² + y² = 9 (40 steps round, every POI once), x² = y² (through the origin both ways), the lemniscate
+  (x²+y²)² = 8(x²−y²) (figure eight through the crossing); unit tests 166 pass; full e2e `AXE_PATH=… node tests/e2e/run.js`: all passed, 16 files, 61 tests.
+- Known: Home/End do nothing on an equation; at a crossing reached by Page Up/Down (no direction yet) the walk leaves along the branch
+  towards (+x, +y); curves whose gradient vanishes along the whole curve (like (x²+y²−1)³ = 0) can't be followed ("can’t be followed").
+
 
 - Drop a `.csv`, `.tsv` or `.txt` file on the calculator: onto a typed table cell it fills from there (like a paste), anywhere else (rows or
   graph) it makes a new table. Note menu → **Import table from a file…** does the same with a file chooser (the keyboard route). Read

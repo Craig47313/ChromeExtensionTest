@@ -2,7 +2,15 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
-## Data files: drop anywhere on the calculator, or the note menu (1.39.0)
+## Keyboard trace on equations: walk the curve with Newton, not the drawn polyline (1.40.0)
+
+- **Decision:** ←/→ on an equation predict a step along the tangent and project back onto F = 0 with Newton (`_walkCurve`), keeping a
+  "→ direction" (`k.tan`) so the walk goes continuously round closed curves and straight through self-crossings.
+- **Why:** points are exact (not the marching-squares chords, which are off by up to a cell), it works off screen (the view follows),
+  and it needs no stitching of the contour segments into ordered polylines (they come unordered from `InkContour.segments`).
+- **Rejected:** stepping along the drawn segments (needs ordering/joining, coarse at a cell of 4 px, breaks at the view edge); "→ always
+  means x increases" (stops dead at the right end of a circle, and makes vertical stretches unreachable).
+
 
 - **Decision:** a `.csv`/`.tsv`/`.txt` dropped on a typed table cell fills from that cell (same as a paste); dropped anywhere else in the
   calculator pane (rows or graph) it makes a new table. A menu item does the same for keyboard users. Column names stay x_k, y_k; a header

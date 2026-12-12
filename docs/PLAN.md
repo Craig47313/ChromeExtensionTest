@@ -12,7 +12,7 @@ Last updated: 2026-12-12.
 ## Next round (from the session report of 2026-12-12; rough priority)
 
 1. Heavy equations off the main thread: contour + points of interest in a Worker (`sin(x y) = 0.5` costs ~40 ms per search today).
-2. Trace along an equation's curve from the keyboard (today ← → on an equation steps its points of interest only).
+2. ~~Trace along an equation's curve from the keyboard~~ done in 1.40.0.
 3. ~~Drop a .csv file onto a table~~ done in 1.39.0 (also a note-menu item).
 4. Audio trace: tones whose pitch follows y while tracing with the keyboard. Off by default.
 5. Weighted fits: waiting on a notation (see DECISIONS, "2026-12-12: fits over part of the data; no weights yet").
@@ -25,6 +25,7 @@ graph from the keyboard (1.35), small parser gaps (1.35, 1.36, 1.38), fit over p
 
 ## Done this session (2026-12-12), newest first
 
+- 1.40.0: ← → follow an equation's curve (round a circle, straight through crossings), stopping at its points of interest.
 - 1.39.0: drop a .csv / .tsv / .txt file on the calculator, or Import table from a file… in the note menu.
 - 1.38.0: parser audit fixes: `sin 2x` = sin(2x), `cos 60°` = 0.5, `2E3`, superscripts and `½`, `round(-2.5)` = −3; rows like `2 pi r` no longer open blank in the editor.
 - 1.37.0: fit over part of the data, `y_1 ~ m x_1 + b {x_1 < 10}` ("4 of 6 points").

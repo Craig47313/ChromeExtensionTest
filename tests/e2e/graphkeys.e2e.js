@@ -49,8 +49,13 @@ module.exports = {
     assert.equal(await press(page, 'Enter'), 'Label hidden');
     assert.equal(await press(page, 'PageUp'), 'intersection with x² + y² = 9, (1.099, −2.791)');
     assert.equal(await press(page, 'ArrowDown'), 'y = 2, graph, 2 of 4. x 1, y 2', '↓ moves to the next curve, keeping x (to the grid)');
-    assert.match(await press(page, 'ArrowDown'), /^x² \+ y² = 9, equation, 3 of 4\. Page Up and Page Down/, 'an equation is stepped by its points');
-    assert.equal(await press(page, 'ArrowRight'), 'zero, (−3, 0)', 'starting from the left');
+    assert.match(await press(page, 'ArrowDown'), /^x² \+ y² = 9, equation, 3 of 4\. x 1\.3\d*, y 2\.6\d*$/, 'an equation starts at its point nearest the trace');
+    assert.match(await press(page, 'ArrowRight'), /^x 1\.7\d*, y 2\.4\d*$/, '→ follows the curve (rightwards from here)');
+    assert.equal(await press(page, 'ArrowRight'), 'intersection with y = 2, (2.236, 2)', 'and stops at each point of interest on the way');
+    assert.equal(await press(page, 'ArrowRight'), 'intersection with y = x² − 4, (2.407, 1.791)');
+    assert.equal(await press(page, 'ArrowLeft'), 'intersection with y = 2, (2.236, 2)', '← goes back the same way');
+    await press(page, 'ArrowLeft');
+    assert.match(await press(page, 'ArrowLeft'), /^x 1\.\d+, y 2\.\d+$/);
     assert.equal(await press(page, 'ArrowDown'), 'table x₁, y₁, points, 4 of 4. y₁, line 1: (1, 5)');
     assert.equal(await press(page, 'End'), 'y₁, line 3: (3, 7)');
     assert.equal(await press(page, 'ArrowRight'), 'Last one. y₁, line 3: (3, 7)');
@@ -89,6 +94,32 @@ module.exports = {
     assert.match(s, /, graph, 1 of 1\. x \d/, s);
     const label = s.split(', graph')[0];
     assert.ok(!/\\|\{|\}/.test(label), `no LaTeX in the label: ${label}`);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
+  async 'an equation is followed along its curve, straight through a crossing and round a circle'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, [{ text: 'x^2 = y^2' }, { text: 'x^2 + y^2 = 1' }]);
+    await page.focus('#graphCanvas');
+    await page.waitForTimeout(80);
+    assert.equal(await press(page, 'ArrowDown'), 'x² = y², equation, 1 of 2. intersection, zero, y-intercept, (0, 0)', 'starting at the crossing, named as its point of interest');
+    assert.match(await press(page, 'ArrowRight'), /^x 0\.4\d*, y 0\.4\d*$/, 'off the crossing along one line');
+    assert.equal(await press(page, 'ArrowRight'), 'intersection with x² + y² = 1, (0.7071, 0.7071)');
+    await press(page, 'ArrowLeft');
+    assert.equal(await press(page, 'ArrowLeft'), 'intersection, zero, y-intercept, (0, 0)', 'back to the crossing');
+    assert.match(await press(page, 'ArrowLeft'), /^x −0\.\d+, y −0\.\d+$/, 'and straight on through it, not round the corner');
+    assert.equal(await press(page, 'ArrowLeft'), 'intersection with x² + y² = 1, (−0.7071, −0.7071)');
+    // the circle, all the way round: every point of interest once, back to the start
+    assert.equal(await press(page, 'ArrowDown'), 'x² + y² = 1, equation, 2 of 2. intersection with x² = y², (−0.7071, −0.7071)');
+    const seen = [];
+    for (let i = 0; i < 40; i++) {
+      const t = await press(page, 'ArrowRight');
+      if (!t.startsWith('x ')) seen.push(t);
+      if (t === 'intersection with x² = y², (−0.7071, −0.7071)') break;
+    }
+    assert.equal(seen.length, 8, `four crossings with the lines and four of zero / y-intercept / top / bottom: ${seen.join(' | ')}`);
+    assert.equal(seen[seen.length - 1], 'intersection with x² = y², (−0.7071, −0.7071)', 'round to the start');
     assert.deepEqual(errors, []);
     await ctx.close();
   },

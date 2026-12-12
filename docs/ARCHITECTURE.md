@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.39.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.40.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -323,20 +323,36 @@ holds an API key.
   `opts.onSelect(rowId, { keyboard: true })`; `CalcEditor` then selects the row without moving focus. ←/→: graph x ± minor grid step
   (`_kbdStep()` = niceStep(90 / sx).step / minor = 0.5 at 40 px/unit, snapped to multiples); vline y ± y step; param t ± niceStep(span/100)
   clamped to [lo, hi]; points/histogram/boxplot step through `_kbdEntries(item)` (table: each y column's lines in turn, labelled by
-  `series[].label`; histogram bars; `BOX_PARTS` min/Q1/median/Q3/max), "First one."/"Last one." at the ends; implicit ←/→ = POI steps.
+  `series[].label`; histogram bars; `BOX_PARTS` min/Q1/median/Q3/max), "First one."/"Last one." at the ends; implicit ←/→ walk along the curve (below).
   Page Up/Down or `[`/`]`: the item's POIs (`this.pois` with the rowId in `owners`, sorted by x then y) strictly after/before the trace
   position (same place = within half a pixel); spoken as kinds + "with <other row label>" for intersections + "(x, y)". Home/End: view
   edges (graph, vline), t range ends, first/last entry. `+`/`=`, `-`/`_`: zoom 1.25 / 0.8 about the trace point (if on screen). `0`: `home()`.
   Shift+arrows: pan a tenth of the view. Enter/Space on a POI toggles `pinned`. Escape stops tracing only when tracing (else it bubbles).
 - A move off screen recentres the view (a graph trace only pans in x and says ", above the view" / ", below the view" for y).
+- **Equations: following the curve** (1.40.0). `_kbdStartCurve(item, from)`: the visible contour (`InkContour.segments` on `_contourGrid()`),
+  the point of it nearest `from` (else the view centre) in screen distance, refined with `_onCurve`; if a POI of the row is within 3 px it
+  starts exactly there (`k.poi`). `k.curve` = on the curve; without it the spot says "not in view. Page Up and Page Down …".
+  `_onCurve(item, x, y)`: ≤16 Newton steps `p -= F ∇F / |∇F|²`, central differences with h = 0.01 px in world units, converged when a
+  step is < 0.001 px; returns `{ x, y, gx, gy }` or null (NaN, zero gradient, no convergence). `_tangent(p, like)`: `(−gy, gx)` turned to
+  agree (screen-metric dot) with `like`, else rightwards (upwards when vertical), scaled to 1 screen px. `k.tan` holds the "→" direction,
+  so → keeps going the same way round a closed curve and ← comes back. `_walkCurve(item, dir)`: step length L = `_kbdStep()` in px
+  (20 px at default zoom); tries L, L/2, 2L: predict along the tangent, project with `_onCurve`, accept if it moved 0.25L–2.5L and
+  forward. Crossings: `_crossing(item, p)` = gradient (per screen px) < 0.2 × the gradient 3 px away; there (and when `_onCurve` fails at
+  the trace point) it starts 2 px on along `k.tan`, so the walk goes straight through the crossing of x² = y² or a figure eight. Stops at
+  the first POI of the row passed on the step (projection in (0, 1], within 4 px of the step line) or within 0.6 L of where it lands,
+  never the POI it is leaving (`k.poi` before the step). Failure: "The curve can’t be followed from here." + the spot. PageUp/Down on an
+  equation still jump POIs (and set `k.curve`, so arrows continue from the POI). Home/End do nothing on equations.
+- POI keys (`add` in `_computePOIs`) are `kind:owners:x,y` (both to 6 significant digits) since 1.40.0; before, only x, so a circle's two
+  crossings with x² = y² at (2.121, ±2.121) shared a key (pinning one pinned both; the trace announced the wrong one).
 - Drawing: `_drawKbd` (only while focused) = ring (r 9) + dot in the item colour and a `_tag` with `spot.tag` (coordinates form), placed
   with the same `this._placed` list as pinned POI labels so they don't overlap.
 - Item names: `CalcEditor.update()` sets `item.label = _speakLabel(row, i)`: `showFormula(row.text)` (x_1 → x₁), `theta` → θ, `pi` → π,
   `^d` → superscript digit, other `^` → " to the power ", `*` → " times ", `-` → `−`; tables "table x₁, y₁"; empty → "row N".
   `mathlib` polar results carry `polar: true` (trace says θ instead of t).
 - The ? panel ends with a "The graph from the keyboard" section (static text).
-- Tests: `tests/e2e/graphkeys.e2e.js` (2 tests: every key against exact spoken strings; empty graph; a typed MathQuill row's label has no LaTeX).
-- Not done: sonification (Desmos "audio trace" tones); tracing along an equation's contour (only its POIs); a text list of all POIs.
+- Tests: `tests/e2e/graphkeys.e2e.js` (3 tests: every key against exact spoken strings; empty graph; a typed MathQuill row's label has
+  no LaTeX; an equation walked through a crossing and round a circle, every POI once).
+- Not done: sonification (Desmos "audio trace" tones); a text list of all POIs.
 
 ### The ? help panel (`CalcEditor._buildHelp`, `toggleHelp` in `calc.js`; `InkMath.EXAMPLES`)
 
