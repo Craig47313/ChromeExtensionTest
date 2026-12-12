@@ -23,6 +23,7 @@ const pixel = (page, wx, wy) =>
     return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
   }, [wx, wy]);
 const isBlue = ([r, g, b]) => b > 150 && r < 120; // the second colour, #2d70b3
+const isGreen = ([r, g, b]) => g > 110 && r < 90 && b < 110; // the third colour, #388c46
 
 module.exports = {
   async 'a table: type values, they are plotted, and other rows use the columns as lists'() {
@@ -61,7 +62,7 @@ module.exports = {
     assert.equal(await page.$$eval('.calc-table thead input', (i) => i.map((x) => x.value).join(',')), 'x₁,y₁,y₂');
     await page.keyboard.type('5');
     await page.waitForTimeout(200);
-    assert.ok(isBlue(await pixel(page, 1, 5)), 'the new column is plotted against x₁ too');
+    assert.ok(isGreen(await pixel(page, 1, 5)), 'the new column is plotted against x₁ too, in the next colour');
     await page.hover('.calc-table thead th:nth-child(3)');
     await page.click('.calc-table thead th:nth-child(3) .tbl-drop');
     assert.equal(await page.$$eval('.calc-table thead input', (i) => i.length), 2);
@@ -197,6 +198,70 @@ module.exports = {
     await page.waitForTimeout(300);
     assert.deepEqual(await column(1), ['', '', '', '', '']);
     assert.equal(await page.$eval('.calc-table tbody input[data-col="1"]', (i) => i.readOnly), false);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+  async 'column colours, a line through the points, and dragging a point on the graph edits its cell (saved)'() {
+    const { ctx, page, errors } = await openInkwell();
+    const id = await openCalc(page, [{ text: 'table', table: { cols: [{ name: 'x_1', cells: ['1', '2', '3'] }, { name: 'y_1', cells: ['1', '2', '3'] }, { name: 'y_2', cells: ['3', '2', '1'] }] } }]);
+    const dots = await page.$$eval('.calc-table .tbl-dot', (d) => d.map((x) => [x.dataset.col, getComputedStyle(x).backgroundColor]));
+    assert.deepEqual(dots.map((d) => d[0]), ['1', '2'], 'a colour dot on each y column, none on x');
+    assert.notEqual(dots[0][1], dots[1][1], 'the two y columns have different colours');
+    const between = await pixel(page, 1.5, 2.5); // on the line from (1, 3) to (2, 2), between the points
+    assert.ok(between[0] > 200 && between[1] > 200 && between[2] > 200, 'points only: nothing between them yet');
+
+    // y₂: a line through its points
+    await page.click('.calc-table .tbl-dot[data-col="2"]');
+    await page.waitForSelector('.tbl-pop');
+    assert.equal(await page.$eval('.tbl-pop .tbl-style[aria-pressed="true"]', (b) => b.dataset.style), 'points');
+    await page.click('.tbl-pop .tbl-style[data-style="lines"]');
+    await page.waitForTimeout(200);
+    const line = await pixel(page, 1.5, 2.5);
+    assert.ok(!(line[0] > 200 && line[1] > 200 && line[2] > 200), `the line is drawn between (1, 3) and (2, 2): ${line}`);
+    assert.ok(await page.$('.calc-table .tbl-dot[data-col="2"].lined'), 'the dot shows it is a line');
+    // a colour of its own
+    await page.click('.tbl-pop .tbl-swatch:nth-child(4)');
+    await page.waitForTimeout(150);
+    assert.equal(await page.$$eval('.tbl-pop .tbl-swatch[aria-pressed="true"]', (b) => b.length), 1);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.$('.tbl-pop'), null, 'Escape closes it');
+
+    // y₁: drag its points
+    await page.click('.calc-table .tbl-dot[data-col="1"]');
+    await page.click('.tbl-pop .tbl-dragopt input');
+    await page.mouse.click(5, 5); // a click outside closes it
+    assert.equal(await page.$('.tbl-pop'), null);
+    const box = await page.$eval('#graphCanvas', (c) => { const r = c.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await page.mouse.move(box.x + 2 * 40, box.y - 2 * 40);
+    await page.waitForTimeout(100);
+    assert.equal(await page.$eval('#graphCanvas', (c) => c.style.cursor), 'grab', 'the cursor says the point can be dragged');
+    await page.mouse.down();
+    await page.mouse.move(box.x + 2.2 * 40, box.y - 2.6 * 40, { steps: 4 });
+    await page.mouse.move(box.x + 2.3 * 40, box.y - 3.2 * 40, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    const cell = (l, c) => page.inputValue(`.calc-table tbody input[data-line="${l}"][data-col="${c}"]`);
+    assert.equal(await cell(1, 1), '3.2', 'y₁ on line 2 follows the drag, on the 0.1 grid');
+    assert.equal(await cell(1, 0), '2.3', 'and so does x₁');
+    assert.equal(await cell(1, 2), '2', 'y₂ is not touched');
+    // a point of a column without dragging pans the graph instead
+    await page.mouse.move(box.x + 3 * 40, box.y - 1 * 40);
+    await page.waitForTimeout(100);
+    assert.notEqual(await page.$eval('#graphCanvas', (c) => c.style.cursor), 'grab');
+
+    // saved with the note
+    await until(async () => {
+      const n = await page.evaluate((id) => Store.get(id), id);
+      const cols = n.calc.rows.find((r) => r.table).table.cols;
+      return cols[1].drag === true && cols[1].cells[1] === '3.2' && cols[0].cells[1] === '2.3' && cols[2].style === 'lines' && /^#[0-9a-f]{6}$/.test(cols[2].color) && !('style' in cols[1]);
+    }, { what: 'the looks and the dragged cells are saved' });
+    await page.reload();
+    await page.waitForTimeout(800);
+    await page.evaluate((id) => Store.requestOpen(id), id);
+    await page.waitForSelector('.calc-table');
+    await page.waitForTimeout(500);
+    assert.ok(await page.$('.calc-table .tbl-dot[data-col="2"].lined'), 'the line style comes back');
+    assert.equal(await cell(1, 1), '3.2');
     assert.deepEqual(errors, []);
     await ctx.close();
   },

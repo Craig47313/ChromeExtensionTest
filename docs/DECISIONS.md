@@ -172,3 +172,17 @@ danger reds too. Rejected: only darkening the dark green (then the accent fails 
   curves meet. For two equations the touch is refined with Newton on (F, Fx·Hy − Fy·Hx) because (F, H) has a singular Jacobian at a tangency.
 - **No search while the view is moving:** equations can take ~40 ms (contour grid); the previous points are kept during drag/zoom and the search
   runs once it settles. Rejected: a coarser grid while moving (points would jump between two answers).
+
+## 2026-12-12: table column looks and dragging points
+
+- **Looks saved on the column** (`color`, `style`, `drag` next to `name`/`cells`), only when not the default, so older saved notes and older
+  Inkwell versions are unaffected. Rejected: a per-row style (two y columns usually want different looks) and a style row in the table grid
+  (takes a line of every table for something set once).
+- **Default colours per column** follow the row's colour round the palette. Rejected: keeping every column in the row's colour (the old
+  behaviour; two series look like one).
+- **Dragging is opt-in per column.** Rejected: every table point draggable — a press on a point would stop panning there, and data typed from
+  an experiment would get nudged by accident.
+- **Dragged values snap to a power-of-ten step** about one pixel wide (0.1 at 40 px/unit) and are written as short decimals (`stepText`).
+  Rejected: raw coordinates (cells like 2.3171875) and a fixed step (useless zoomed in or out).
+- **Saved once when the drag ends** (`onPointDragEnd` → `onChange`); cells and graph update on every move without a store write.
+

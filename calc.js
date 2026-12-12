@@ -40,6 +40,26 @@
     return cells.slice(0, n).concat(Array(Math.max(0, n - cells.length)).fill(''));
   }
 
+  // How a table's y column is drawn (saved on the column only when it differs from the default).
+  const STYLES = [
+    ['points', 'Points'],
+    ['lines', 'Line'],
+    ['both', 'Points and line'],
+  ];
+  // Extra column fields kept as they are by load/toJSON (1.34.0): color, style, drag.
+  function columnLooks(c) {
+    const out = {};
+    if (c && typeof c.color === 'string' && /^#[0-9a-f]{6}$/i.test(c.color)) out.color = c.color;
+    if (c && (c.style === 'lines' || c.style === 'both')) out.style = c.style;
+    if (c && c.drag === true) out.drag = true;
+    return out;
+  }
+  // Round a dragged coordinate to the grid step and write it as a short number (0.1 → "2.3", 10 → "40").
+  function stepText(v, step) {
+    const digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+    return String(+(Math.round(v / step) * step).toFixed(digits));
+  }
+
   function niceBound(v) {
     const a = Math.abs(v);
     if (a <= 10) return 10;
@@ -80,6 +100,8 @@
           this.onChange();
         },
         onSelect: (rowId) => this.select(rowId, { focus: true }),
+        onPointDrag: (d) => this._dragPoint(d),
+        onPointDragEnd: () => this.onChange(),
       });
 
       // Clicking the blank area under the list jumps to the empty last row.
@@ -123,7 +145,7 @@
               cols: r.table.cols.map((c) => {
                 const col = { name: String((c && c.name) || ''), cells: Array.isArray(c && c.cells) ? c.cells.map((v) => String(v ?? '')) : [] };
                 if (c && typeof c.formula === 'string' && c.formula.trim()) col.formula = c.formula;
-                return col;
+                return Object.assign(col, columnLooks(c));
               }),
             };
             row.text = InkMath.tableText(row.table);
@@ -150,7 +172,7 @@
         view: { ...this.graph.view },
         rows: rows.map(({ id, text, color, hidden, table }) => {
           const out = { id, text, color, hidden };
-          if (table) out.table = { cols: table.cols.map((c) => ({ name: c.name, cells: trimCells(c.cells, table), ...(c.formula ? { formula: c.formula } : {}) })) };
+          if (table) out.table = { cols: table.cols.map((c) => ({ name: c.name, cells: trimCells(c.cells, table), ...(c.formula ? { formula: c.formula } : {}), ...columnLooks(c) })) };
           return out;
         }),
       };
@@ -493,6 +515,130 @@
       return row;
     }
 
+    // The colour of a table's y column: its own, else the row's for the first one and the next colours after it for the others.
+    _columnColor(row, k) {
+      const c = row.table.cols[k];
+      if (c && c.color) return c.color;
+      return k <= 1 ? row.color : COLORS[(Math.max(0, COLORS.indexOf(row.color)) + k - 1) % COLORS.length];
+    }
+
+    // One series per y column for the graph: (x, y) in table order (blank cells stay NaN, so a line breaks there).
+    _tableSeries(row, res) {
+      const xs = res.columns[0] && Array.isArray(res.columns[0].values) ? res.columns[0].values : [];
+      const cols = row.table.cols;
+      return res.columns.slice(1).map((c, j) => {
+        const k = j + 1;
+        const ys = Array.isArray(c.values) ? c.values : [];
+        const n = Math.min(xs.length, ys.length);
+        const col = cols[k] || {};
+        return {
+          col: k,
+          points: Array.from({ length: n }, (_, i) => [xs[i], ys[i]]),
+          color: this.shown(this._columnColor(row, k)),
+          style: col.style || 'points',
+          drag: !!col.drag && !col.formula,
+          dragX: !(cols[0] && cols[0].formula),
+        };
+      });
+    }
+
+    // A table point dragged on the graph: write its cells (rounded to the graph's grid step) and redraw. Saved when the drag ends.
+    _dragPoint({ rowId, col, line, x, y, stepX, stepY }) {
+      const row = this.rows.find((r) => r.id === rowId);
+      if (!row || !row.table) return;
+      const set = (k, v, step) => {
+        const c = row.table.cols[k];
+        if (!c || c.formula || !Number.isFinite(v)) return;
+        while (c.cells.length <= line) c.cells.push('');
+        c.cells[line] = stepText(v, step);
+        const e = this.els.get(row.id);
+        const input = e && e.table && e.table.querySelector(`input.tbl-cell[data-line="${line}"][data-col="${k}"]`);
+        if (input) input.value = c.cells[line];
+      };
+      set(col, y, stepY);
+      if (x !== null) set(0, x, stepX);
+      row.text = InkMath.tableText(row.table);
+      this.update();
+    }
+
+    // The colour dot in a y column's header opens this: colour swatches, points / line / both, and "drag points".
+    _columnMenu(row, k, anchor) {
+      document.querySelectorAll('.tbl-pop').forEach((p) => p.remove());
+      const c = row.table.cols[k];
+      const pop = el('div', { class: 'tbl-pop', role: 'dialog' });
+      pop.setAttribute('aria-label', `Column ${headerText(c) || k + 1}: colour and style`);
+      const close = () => {
+        pop.remove();
+        document.removeEventListener('pointerdown', outside, true);
+        anchor.focus();
+      };
+      const outside = (ev) => {
+        if (!pop.contains(ev.target) && ev.target !== anchor) close();
+      };
+      const changed = () => {
+        this._renderTable(row);
+        this._tableChanged(row);
+        const dot = this.els.get(row.id).table.querySelector(`.tbl-dot[data-col="${k}"]`);
+        if (dot) anchor = dot;
+      };
+      const swatches = el(
+        'div',
+        { class: 'tbl-swatches' },
+        COLORS.map((color) => {
+          const b = el('button', { class: 'tbl-swatch', title: 'Colour' });
+          b.style.background = this.shown(color);
+          b.setAttribute('aria-label', `Colour ${COLORS.indexOf(color) + 1}`);
+          b.setAttribute('aria-pressed', String(this._columnColor(row, k) === color));
+          b.addEventListener('click', () => {
+            c.color = color;
+            pop.querySelectorAll('.tbl-swatch').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+            changed();
+          });
+          return b;
+        })
+      );
+      const styles = el(
+        'div',
+        { class: 'tbl-styles' },
+        STYLES.map(([value, label]) => {
+          const b = el('button', { class: 'tbl-style' }, label);
+          b.dataset.style = value;
+          b.setAttribute('aria-pressed', String((c.style || 'points') === value));
+          b.addEventListener('click', () => {
+            if (value === 'points') delete c.style;
+            else c.style = value;
+            pop.querySelectorAll('.tbl-style').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+            changed();
+          });
+          return b;
+        })
+      );
+      const box = el('input', { type: 'checkbox' });
+      box.checked = !!c.drag;
+      box.disabled = !!c.formula;
+      box.addEventListener('change', () => {
+        if (box.checked) c.drag = true;
+        else delete c.drag;
+        changed();
+      });
+      const drag = el('label', { class: 'tbl-dragopt', title: c.formula ? 'A worked-out column can’t be dragged' : 'Drag this column’s points on the graph to change their numbers' }, [box, 'Drag points on the graph']);
+      pop.append(swatches, styles, drag);
+      pop.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') {
+          ev.stopPropagation();
+          close();
+        }
+      });
+      const e = this.els.get(row.id);
+      e.el.appendChild(pop);
+      const a = anchor.getBoundingClientRect();
+      const r = e.el.getBoundingClientRect();
+      pop.style.left = `${Math.max(4, Math.min(a.left - r.left, e.el.clientWidth - pop.offsetWidth - 8))}px`;
+      pop.style.top = `${a.bottom - r.top + 4}px`;
+      document.addEventListener('pointerdown', outside, true);
+      pop.querySelector('.tbl-swatch[aria-pressed="true"]')?.focus();
+    }
+
     _tableChanged(row) {
       row.text = InkMath.tableText(row.table);
       this.update();
@@ -527,6 +673,16 @@
             fitHeader(name);
           });
           const cell = el('th', {}, [name]);
+          if (col > 0) {
+            const dot = el('button', { class: 'tbl-dot', title: 'Colour, points or line, dragging' });
+            dot.dataset.col = col;
+            dot.style.background = this.shown(this._columnColor(row, col));
+            if (c.style === 'lines' || c.style === 'both') dot.classList.add('lined');
+            dot.setAttribute('aria-label', `Column ${headerText(c) || col + 1}: colour and style`);
+            dot.addEventListener('click', () => this._columnMenu(row, col, dot));
+            cell.classList.add('has-dot');
+            cell.insertBefore(dot, name);
+          }
           if (cols.length > 1) {
             const drop = el('button', { class: 'tbl-drop', title: `Remove column ${headerText(c)}`, html: InkIcons.svg('x', 12) });
             drop.setAttribute('aria-label', `Remove column ${headerText(c) || col + 1}`);
@@ -739,7 +895,11 @@
           this._fillComputed(row);
           this._markTableError(row);
         }
-        if (GRAPHABLE.has(res.kind) && !row.hidden) items.push({ ...res, color: this.shown(row.color), rowId: row.id });
+        if (GRAPHABLE.has(res.kind) && !row.hidden) {
+          const item = { ...res, color: this.shown(row.color), rowId: row.id };
+          if (row.table && res.kind === 'points' && Array.isArray(res.columns)) item.series = this._tableSeries(row, res);
+          items.push(item);
+        }
       });
       this.graph.setItems(items);
       if (this.fitBtn) this.fitBtn.hidden = !this.graph.hasDataPoints();

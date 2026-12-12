@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.33.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.34.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -146,10 +146,30 @@ holds an API key.
   (`InkMath.format(v, 6)`, blank for NaN). `update()` calls `_fillComputed(row)` for each table: rebuild the body when `_tableSig` (line count +
   which columns are formulas) changed, else just rewrite values (so a slider updates cells). A body rebuild keeps the caret in the cell that had it
   (line, col, selection). Header boxes widen with their text up to 140 px (`fitHeader`), the full text in `title`. Cell inputs are `width: 100%`.
+- **Column looks and dragging** (1.34.0): three more optional fields on a saved column, kept by `load`/`toJSON` through `columnLooks(c)` in
+  `calc.js` (anything else is dropped): `color` (`#rrggbb`), `style` (`'lines'` | `'both'`; absent = points), `drag` (`true`; absent = off).
+  No storage key changed; older versions ignore the fields. Colour of y column k: `_columnColor(row, k)` = its own `color`, else `row.color`
+  for k = 1, else `COLORS[(index of row.color + k − 1) % 6]` (so a second y column is no longer drawn in the row's colour: changed in 1.34.0).
+  `update()` gives a table's graph item `series = _tableSeries(row, res)`: one `{ col, points, color, style, drag, dragX }` per y column,
+  points zipped by index from `res.columns[0].values` and `res.columns[k].values` (index = table line; NaN for a blank cell), `drag` only
+  when the column has `drag` and no formula, `dragX` when the x column has no formula. `GraphView._drawPoints` draws each series: lines
+  (2.5 px, 3.5 selected) join the points in table order and break at a NaN; dots unless `style === 'lines'`. Items without `series`
+  (point lists) draw as before. UI: each y column header has a `button.tbl-dot[data-col]` (the column colour; class `lined` for
+  lines/both) that opens `_columnMenu(row, k, dot)`: a `div.tbl-pop[role=dialog]` appended to the row element (`.calc-row-table` is
+  `position: relative`), placed under the dot and clamped inside the row, with 6 `.tbl-swatch` buttons and 3 `.tbl-style[data-style]`
+  buttons (both `aria-pressed`) and a `.tbl-dragopt` checkbox (disabled for a formula column). Escape or a pointerdown outside closes it
+  and focuses the dot. Dragging: `GraphView` option `onPointDrag(d)`; `_dragTargetAt(sx, sy)` = the nearest point within 9 px of a series
+  with `drag`. `_down` on one starts `this.pointDrag` instead of a pan; `_move` calls `onPointDrag({ rowId, col, line, x | null, y,
+  stepX, stepY })`; steps from `_dragSteps()` = 10^ceil(log10(1 / px per unit)) per axis (40 px/unit → 0.1). `CalcEditor._dragPoint`
+  writes the cells with `stepText(v, step)` (rounded, no float tails), updates the cell inputs in place, `row.text = tableText`,
+  `update()`; `onPointDragEnd` → `onChange()` saves once at the end. A press on a draggable point without moving still selects the row.
+  Hover cursor `grab` over one. Not keyboard-operable (the cells are the keyboard path).
 - Tests: `tests/mathlib.test.js` "tables: ..." (incl. formula columns: values, unnamed, all-formula, self-reference, single value, `readTableHeader`);
   `tests/e2e/table.e2e.js` (type, plot pixel check, error cell, add/remove column, rename, saved + reopened, paste of a tab-separated block with a
   header and a decimal comma, blank cells, one-column table; formula header `y1 = x1^2`, typing a new x adds its square with the caret kept, a slider
-  in the formula, self-reference outlines the header, unnamed `2x1 + 1`, saved and reloaded, back to a typed column); the a11y audit's calculator
+  in the formula, self-reference outlines the header, unnamed `2x1 + 1`, saved and reloaded, back to a typed column; column dots in two colours,
+  Line style drawn between points (pixel), a swatch, Escape and outside click close the popover, drag (2, 2) to (2.3, 3.2) with the mouse and
+  the cells follow, a column without drag still pans, looks saved and back after a reload); the a11y audit's calculator
   note includes a table with a bad cell and one with a formula column.
 
 ### Regression rows (`y_1 ~ m x_1 + b`; `splitTilde`, `regress`, `getFit`, `levenbergMarquardt`, `leastSquares`, `periodogramPeaks`, `residualText` in `mathlib.js`; `_fitEl`, `addResiduals`, `addExample` in `calc.js`)

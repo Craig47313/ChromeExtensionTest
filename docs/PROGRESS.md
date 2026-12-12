@@ -5,6 +5,23 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: table columns: colours, lines, dragging points (Inkwell 1.34.0)
+
+- Each y column of a table has a colour dot in its header. Clicking it opens a small panel: 6 colours, Points / Line / Points and line, and
+  "Drag points on the graph". With dragging on, pressing a point of that column on the graph and moving it rewrites its x and y cells,
+  rounded to the grid step (0.1 at the default zoom). Next-round plan item 4.
+- Behaviour change: a table's second, third… y columns are now drawn in the next colours after the row's colour (they were all the row's
+  colour, so two series couldn't be told apart). The e2e assertion for that moved from blue to green.
+- Files: `lib/graph.js` (`pointDrag`, `_dragTargetAt`, `_dragSteps`, `_down`/`_move`/`_up`, `_drawPoints` series and lines), `calc.js`
+  (`STYLES`, `columnLooks`, `stepText`, `_columnColor`, `_tableSeries`, `_dragPoint`, `_columnMenu`, header `.tbl-dot`, load/toJSON keep the
+  new column fields), `app.css` (`.tbl-dot`, `.tbl-pop`, swatches, styles), `tests/e2e/table.e2e.js` (+1 test, 1 assertion changed),
+  `manifest.json` 1.34.0, `README.md`, `docs/ARCHITECTURE.md` (Tables: "Column looks and dragging"), `docs/DECISIONS.md`, `docs/PLAN.md`.
+- Verified: unit tests 160 pass; e2e `table.e2e calc stats a11y` (+ `ptable`, matched by the filter) all passed with `AXE_PATH` set;
+  screenshots of the open panel in light and dark checked by eye (the panel was clipped at the panel edge in the first draft; now clamped).
+- Not verified: dragging with touch or a pen on a real device (pointer events, should work, not run); dragging when the graph is zoomed so
+  far that the step is ≥ 10 (only the 0.1 case is in the test).
+- Known: dragging is mouse/touch only; the keyboard path is typing in the cells. A column with a formula can't be dragged (box disabled).
+
 ## 2026-12-12: copy the graph as an image (Inkwell 1.33.0)
 
 - Calc notes' "…" menu has **Copy graph as image**: the same 2× PNG as "Download graph as PNG" (pinned point labels included), put on the
