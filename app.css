@@ -420,6 +420,8 @@ dialog input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
   width: 84px; height: 30px; padding: 0 8px; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; text-align: left;
 }
 .calc-table .tbl-name { font-style: italic; font-weight: 600; }
+.calc-table td input { width: 100%; min-width: 84px; }
+.calc-table input.computed { color: var(--muted); cursor: default; }
 .calc-table input:focus { box-shadow: inset 0 0 0 2px var(--accent); }
 .calc-table input.bad { box-shadow: inset 0 0 0 2px #e8743b; }
 .calc-table .tbl-drop {

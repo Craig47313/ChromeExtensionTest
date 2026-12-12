@@ -20,6 +20,19 @@
       .replace(/[₀-₉]+$/, (m) => `_${[...m].map((c) => SUB.indexOf(c)).join('')}`)
       .replace(/^([a-zA-Z]+)(\d+)$/, '$1_$2');
 
+  // A column formula as typed → row text: x1 and x₁ are the column x_1 (as in names); shown back with subscripts.
+  const readFormula = (text) =>
+    text
+      .replace(/([a-zA-Z])([₀-₉]+)/g, (_, l, d) => `${l}_${[...d].map((c) => SUB.indexOf(c)).join('')}`)
+      .replace(/(?<![A-Za-z_])([a-zA-Z])(\d+)\b/g, '$1_$2'); // 2x1 too (no word boundary between 2 and x)
+  const showFormula = (text) => text.replace(/(?<![A-Za-z_])([a-zA-Z]+_\d+)\b/g, (m) => showName(m));
+  const headerText = (c) => (c.formula ? (c.name ? `${showName(c.name)} = ${showFormula(c.formula)}` : showFormula(c.formula)) : showName(c.name));
+  // a header box wide enough for a short formula (at most 140 px: the side panel is narrow; the box scrolls, the tooltip has it all)
+  const fitHeader = (input) => {
+    input.style.width = `${Math.min(140, Math.max(84, Math.ceil(input.value.length * 8.4) + 22))}px`;
+    input.title = input.value.length > 12 ? input.value : 'A name (x₁), or a formula worked out from other columns (y₂ = x₁^2)';
+  };
+
   // A table column's cells without the blank lines at the end of the whole table (what is saved).
   function trimCells(cells, table) {
     let n = 0;
@@ -106,7 +119,13 @@
         .map((r, i) => {
           const row = { id: r.id || newId(), text: r.text, color: r.color || COLORS[i % COLORS.length], hidden: !!r.hidden };
           if (r.table && Array.isArray(r.table.cols) && r.table.cols.length) {
-            row.table = { cols: r.table.cols.map((c) => ({ name: String((c && c.name) || ''), cells: Array.isArray(c && c.cells) ? c.cells.map((v) => String(v ?? '')) : [] })) };
+            row.table = {
+              cols: r.table.cols.map((c) => {
+                const col = { name: String((c && c.name) || ''), cells: Array.isArray(c && c.cells) ? c.cells.map((v) => String(v ?? '')) : [] };
+                if (c && typeof c.formula === 'string' && c.formula.trim()) col.formula = c.formula;
+                return col;
+              }),
+            };
             row.text = InkMath.tableText(row.table);
           }
           return row;
@@ -131,7 +150,7 @@
         view: { ...this.graph.view },
         rows: rows.map(({ id, text, color, hidden, table }) => {
           const out = { id, text, color, hidden };
-          if (table) out.table = { cols: table.cols.map((c) => ({ name: c.name, cells: trimCells(c.cells, table) })) };
+          if (table) out.table = { cols: table.cols.map((c) => ({ name: c.name, cells: trimCells(c.cells, table), ...(c.formula ? { formula: c.formula } : {}) })) };
           return out;
         }),
       };
@@ -486,43 +505,31 @@
       const e = this.els.get(row.id);
       if (!e) return;
       const cols = row.table.cols;
-      const lines = Math.max(0, ...cols.map((c) => c.cells.reduce((n, v, k) => (String(v).trim() ? k + 1 : n), 0))) + 1;
-      const move = (line, col) => {
-        const target = line < 0 ? e.table.querySelector(`thead input[data-col="${col}"]`) : e.table.querySelector(`tbody input[data-line="${line}"][data-col="${col}"]`);
-        if (target) {
-          target.focus();
-          target.select();
-        }
-        return !!target;
-      };
-      const keys = (ev, line, col) => {
-        if (ev.key === 'Enter' || (ev.key === 'ArrowDown' && !ev.shiftKey)) {
-          ev.preventDefault();
-          move(line + 1, col);
-        } else if (ev.key === 'ArrowUp' && !ev.shiftKey) {
-          ev.preventDefault();
-          move(line - 1, col);
-        }
-      };
       const head = el(
         'tr',
         {},
         cols.map((c, col) => {
-          const name = el('input', { class: 'tbl-name', value: showName(c.name), spellcheck: false, autocomplete: 'off' });
+          const name = el('input', { class: 'tbl-name', value: headerText(c), spellcheck: false, autocomplete: 'off' });
           name.dataset.col = col;
-          name.setAttribute('aria-label', `Column ${col + 1} name`);
+          name.setAttribute('aria-label', `Column ${col + 1} name, or a formula like y₂ = x₁²`);
+          fitHeader(name);
           name.addEventListener('input', () => {
-            c.name = readName(name.value);
+            const h = InkMath.readTableHeader(name.value, readName);
+            c.name = h.name;
+            if (h.formula) c.formula = readFormula(h.formula);
+            else delete c.formula;
+            fitHeader(name);
             this._tableChanged(row);
           });
-          name.addEventListener('keydown', (ev) => keys(ev, -1, col));
+          name.addEventListener('keydown', (ev) => this._tableKeys(row, ev, -1, col));
           name.addEventListener('blur', () => {
-            if (name.value !== showName(c.name)) name.value = showName(c.name); // x1 → x₁ once you leave the box
+            if (name.value !== headerText(c)) name.value = headerText(c); // x1 → x₁ once you leave the box
+            fitHeader(name);
           });
           const cell = el('th', {}, [name]);
           if (cols.length > 1) {
-            const drop = el('button', { class: 'tbl-drop', title: `Remove column ${showName(c.name)}`, html: InkIcons.svg('x', 12) });
-            drop.setAttribute('aria-label', `Remove column ${showName(c.name) || col + 1}`);
+            const drop = el('button', { class: 'tbl-drop', title: `Remove column ${headerText(c)}`, html: InkIcons.svg('x', 12) });
+            drop.setAttribute('aria-label', `Remove column ${headerText(c) || col + 1}`);
             drop.addEventListener('click', () => {
               cols.splice(col, 1);
               this._renderTable(row, { line: -1, col: Math.max(0, col - 1) });
@@ -541,6 +548,59 @@
         this._tableChanged(row);
       });
       head.appendChild(el('th', { class: 'tbl-add-cell' }, [addCol]));
+      e.table.replaceChildren(el('thead', {}, [head]));
+      this._renderTableBody(row, focus && focus.line >= 0 ? focus : null);
+      if (focus && focus.line < 0) {
+        const target = e.table.querySelector(`thead input[data-col="${focus.col}"]`);
+        if (target) target.focus();
+      }
+    }
+
+    // Lines to show: the filled lines of the typed columns and one blank line to type into, or as many as a formula column has.
+    _tableLines(row) {
+      const res = this.results && this.results[this.rows.indexOf(row)];
+      const typed = row.table.cols.filter((c) => !c.formula);
+      let n = 0;
+      for (const c of typed) n = Math.max(n, c.cells.reduce((m, v, k) => (String(v).trim() ? k + 1 : m), 0));
+      const worked = res && res.columns ? Math.max(0, ...res.columns.filter((c) => c.formula && Array.isArray(c.values)).map((c) => c.values.length)) : 0;
+      return Math.max(1, n + (typed.length ? 1 : 0), Math.min(worked, 5000));
+    }
+
+    _tableSig(row) {
+      return `${this._tableLines(row)}|${row.table.cols.map((c) => (c.formula ? 'f' : 'd')).join('')}`;
+    }
+
+    _tableMove(row, line, col) {
+      const e = this.els.get(row.id);
+      const target = line < 0 ? e.table.querySelector(`thead input[data-col="${col}"]`) : e.table.querySelector(`tbody input[data-line="${line}"][data-col="${col}"]`);
+      if (target) {
+        target.focus();
+        target.select();
+      }
+      return !!target;
+    }
+
+    _tableKeys(row, ev, line, col) {
+      if (ev.key === 'Enter' || (ev.key === 'ArrowDown' && !ev.shiftKey)) {
+        ev.preventDefault();
+        this._tableMove(row, line + 1, col);
+      } else if (ev.key === 'ArrowUp' && !ev.shiftKey) {
+        ev.preventDefault();
+        this._tableMove(row, line - 1, col);
+      }
+    }
+
+    // (Re)build the lines of a table. Cells of a formula column are read-only and show the worked-out values. The caret stays in the cell
+    // it was in (or goes to `focus`).
+    _renderTableBody(row, focus) {
+      const e = this.els.get(row.id);
+      if (!e || !e.table) return;
+      const cols = row.table.cols;
+      const lines = this._tableLines(row);
+      const active = document.activeElement;
+      if (!focus && active && e.table.contains(active) && active.classList.contains('tbl-cell')) {
+        focus = { line: Number(active.dataset.line), col: Number(active.dataset.col), pos: active.selectionStart };
+      }
       const body = [];
       for (let line = 0; line < lines; line++) {
         body.push(
@@ -548,18 +608,25 @@
             'tr',
             {},
             cols.map((c, col) => {
+              const label = headerText(c) || `Column ${col + 1}`;
+              if (c.formula) {
+                const out = el('input', { class: 'tbl-cell computed', readOnly: true, tabIndex: -1, spellcheck: false, autocomplete: 'off' });
+                out.dataset.line = line;
+                out.dataset.col = col;
+                out.setAttribute('aria-label', `${label}, line ${line + 1} (worked out)`);
+                out.addEventListener('keydown', (ev) => this._tableKeys(row, ev, line, col));
+                return el('td', {}, [out]);
+              }
               const input = el('input', { class: 'tbl-cell', value: c.cells[line] ?? '', spellcheck: false, autocomplete: 'off', inputMode: 'decimal' });
               input.dataset.line = line;
               input.dataset.col = col;
-              input.setAttribute('aria-label', `${showName(c.name) || `Column ${col + 1}`}, line ${line + 1}`);
+              input.setAttribute('aria-label', `${label}, line ${line + 1}`);
               input.addEventListener('input', () => {
                 while (c.cells.length <= line) c.cells.push('');
                 c.cells[line] = input.value;
-                // typing in the blank last line adds the next blank line
-                if (line === lines - 1 && input.value.trim()) this._renderTable(row, { line, col, caretEnd: true });
-                this._tableChanged(row);
+                this._tableChanged(row); // typing in the blank last line adds the next blank line (update → _fillComputed)
               });
-              input.addEventListener('keydown', (ev) => keys(ev, line, col));
+              input.addEventListener('keydown', (ev) => this._tableKeys(row, ev, line, col));
               input.addEventListener('paste', (ev) => {
                 const text = ev.clipboardData ? ev.clipboardData.getData('text/plain') : '';
                 if (!/[\t\n\r]/.test(text.trim())) return; // one value: an ordinary paste into this cell
@@ -571,15 +638,43 @@
           )
         );
       }
-      e.table.replaceChildren(el('thead', {}, [head]), el('tbody', {}, body));
+      const tbody = el('tbody', {}, body);
+      const old = e.table.querySelector('tbody');
+      if (old) old.replaceWith(tbody);
+      else e.table.appendChild(tbody);
+      e.tableSig = this._tableSig(row);
+      this._writeComputed(row);
       if (focus) {
-        const target = focus.line < 0 ? e.table.querySelector(`thead input[data-col="${focus.col}"]`) : e.table.querySelector(`tbody input[data-line="${focus.line}"][data-col="${focus.col}"]`);
+        const target = e.table.querySelector(`tbody input[data-line="${focus.line}"][data-col="${focus.col}"]`);
         if (target) {
           target.focus();
-          if (focus.caretEnd) target.setSelectionRange(target.value.length, target.value.length);
+          const at = focus.caretEnd ? target.value.length : focus.pos;
+          if (at != null && !target.readOnly) target.setSelectionRange(at, at);
         }
       }
       this._markTableError(row);
+    }
+
+    // Write a formula column's values into its read-only cells (6 significant figures; blank where undefined or on an error).
+    _writeComputed(row) {
+      const e = this.els.get(row.id);
+      const res = this.results && this.results[this.rows.indexOf(row)];
+      row.table.cols.forEach((c, col) => {
+        if (!c.formula) return;
+        const vals = res && res.columns && res.columns[col] && Array.isArray(res.columns[col].values) ? res.columns[col].values : [];
+        for (const out of e.table.querySelectorAll(`tbody input[data-col="${col}"]`)) {
+          const v = vals[Number(out.dataset.line)];
+          out.value = typeof v === 'number' && !Number.isNaN(v) ? InkMath.format(v, 6) : '';
+        }
+      });
+    }
+
+    // After an evaluation: rebuild the lines if their number or the formula columns changed, else just refresh the worked-out values.
+    _fillComputed(row) {
+      const e = this.els.get(row.id);
+      if (!e || !e.table) return;
+      if (e.tableSig !== this._tableSig(row)) this._renderTableBody(row);
+      else this._writeComputed(row);
     }
 
     // y_k with the smallest k no table column uses yet (also counting columns about to be added to `extra`).
@@ -640,7 +735,10 @@
         const res = this.results[i];
         const e = this.els.get(row.id);
         if (e && row !== skip) this._renderExtra(row, res, e);
-        if (e && row.table) this._markTableError(row);
+        if (e && row.table) {
+          this._fillComputed(row);
+          this._markTableError(row);
+        }
         if (GRAPHABLE.has(res.kind) && !row.hidden) items.push({ ...res, color: this.shown(row.color), rowId: row.id });
       });
       this.graph.setItems(items);

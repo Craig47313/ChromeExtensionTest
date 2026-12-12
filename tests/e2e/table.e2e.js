@@ -131,4 +131,73 @@ module.exports = {
     assert.deepEqual(errors, []);
     await ctx.close();
   },
+
+  async 'a formula in a column header works the column out: y₂ = x₁², a slider in it, an unnamed formula, saved'() {
+    const { ctx, page, errors } = await openInkwell();
+    const id = await openCalc(page, [
+      { text: 'table', table: { cols: [{ name: 'x_1', cells: ['1', '2', '3'] }, { name: 'y_1', cells: [] }] } },
+      { text: 'total(y_1)' },
+      { text: 'a = 2' },
+    ]);
+    const head = '.calc-table thead input[data-col="1"]';
+    const column = (col) => page.$$eval(`.calc-table tbody input[data-col="${col}"]`, (i) => i.map((x) => x.value));
+    await page.fill(head, 'y1 = x1^2');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await column(1), ['1', '4', '9', ''], 'worked out; the blank typing line stays blank');
+    assert.equal(await page.$eval('.calc-table tbody input[data-col="1"]', (i) => i.readOnly), true, 'worked-out cells are read-only');
+    assert.match((await extra(page))[1], /= ?14\b/, 'other rows use the column');
+    const isRed = ([r, g, b]) => r > 150 && g < 110 && b < 110; // the table is the first row: the first colour, #c74440
+    assert.ok(isRed(await pixel(page, 2, 4)), 'and (2, 4) is plotted');
+
+    // typing a new x adds a line with its square, and the caret stays in the x cell
+    await page.click('.calc-table tbody input[data-line="3"][data-col="0"]');
+    await page.keyboard.type('1');
+    await page.keyboard.type('0');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await column(1), ['1', '4', '9', '100', '']);
+    assert.equal(await page.evaluate(() => document.activeElement.value), '10', 'typing went on in the same cell');
+
+    // a slider in the formula: the cells follow it
+    await page.fill(head, 'y1 = a x1');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await column(1), ['2', '4', '6', '20', '']);
+    await page.$eval('#calcRows .calc-row:nth-child(3) input[type=range]', (r) => {
+      r.value = '3';
+      r.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForTimeout(300);
+    assert.deepEqual(await column(1), ['3', '6', '9', '30', ''], 'a = 3 from the slider');
+    // a column that refers to itself: the header is marked and the message says why
+    await page.fill(head, 'y1 = y1 + 1');
+    await page.waitForTimeout(300);
+    assert.ok(await page.$('.calc-table thead input.bad'), 'the header is outlined');
+    assert.match(await page.$eval('#calcRows .calc-row:nth-child(1)', (r) => r.textContent + (r.querySelector('.row-icon') || {}).title), /depends on itself/);
+
+    // an unnamed formula: plotted, nothing else can use it
+    await page.fill(head, '2x1 + 1');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await column(1), ['3', '5', '7', '21', '']);
+    assert.ok(isRed(await pixel(page, 1, 3)), '(1, 3) is plotted');
+    await page.press(head, 'Tab');
+    assert.equal(await page.$eval(head, (i) => i.value), '2x₁ + 1', 'shown with subscripts');
+
+    await until(async () => {
+      const n = await page.evaluate((id) => Store.get(id), id);
+      const t = n.calc.rows.find((r) => r.table);
+      return t && t.table.cols[1].formula === '2x_1 + 1' && t.table.cols[1].name === '';
+    }, { what: 'the formula is saved' });
+    await page.reload();
+    await page.waitForTimeout(800);
+    await page.evaluate((id) => Store.requestOpen(id), id);
+    await page.waitForSelector('.calc-table');
+    await page.waitForTimeout(500);
+    assert.deepEqual(await column(1), ['3', '5', '7', '21', ''], 'back after a reload');
+    // a name alone makes it a typed column again, with what was typed before
+    await page.fill(head, 'y1');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await column(1), ['', '', '', '', '']);
+    assert.equal(await page.$eval('.calc-table tbody input[data-col="1"]', (i) => i.readOnly), false);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
 };

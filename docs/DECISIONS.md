@@ -138,3 +138,11 @@ danger reds too. Rejected: only darkening the dark green (then the accent fails 
 - **Fit to data** is its own button, not a second meaning of Home: Home stays predictable (the default view), and the button only appears when
   there are points to frame.
 
+## 2026-12-12: column formulas are a field on the column, typed in the header
+
+- **Chosen:** `formula` stored next to `name`/`cells`; the header box takes `name = formula` or a bare formula (Desmos does the same in its headers).
+  Cells are kept (ignored) while a formula is set, so trying a formula and going back loses nothing.
+- **Rejected:** storing the header text in `name` (older versions would then show an invalid-name error instead of the old cells; and every reader
+  of `name` would have to parse it); a separate "computed column" button (one more control for something the header already expresses).
+- Unnamed formula columns are allowed (plotted only) because typing `x1^2` into a header is the natural first try; a name makes it a list for other rows.
+

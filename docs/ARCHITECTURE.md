@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.27.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.28.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -127,8 +127,25 @@ holds an API key.
   `.bad` on the cell or header the error names. Paste (`_pasteBlock`, on any cell): text with a tab or newline is split into a grid (separator: tab, else `;`, else
   `,`, else spaces; with tab or `;`, `1,5` becomes `1.5`), written from that cell down/right, adding columns (`_freeColumnName`: next unused `y_k`) and lines;
   at most 5000 lines; a first line with words over all-numeric lines is skipped when pasting at line 0. A single value pastes normally. Table rows have no MathQuill: `_mountMq`, `_unmountMq`, `_pushText` return early; `focusRow` focuses the first cell.
-- Tests: `tests/mathlib.test.js` "tables: ..."; `tests/e2e/table.e2e.js` (type, plot pixel check, error cell, add/remove column, rename, saved + reopened,
-  paste of a tab-separated block with a header and a decimal comma, blank cells, one-column table); the a11y audit's calculator note includes a table with a bad cell.
+- **Formula columns** (1.28.0): a column may have `formula: 'x_1^2'` (new optional field in the saved column, next to `name` and `cells`; absent for
+  typed columns; older versions ignore it and show the column's old cells). Header typed `y_2 = x_1^2` → `{ name: 'y_2', formula: 'x_1^2' }`; a header
+  that isn't a name (`x_1^2`, `2x1 + 1`) → `{ name: '', formula }` (unnamed: plotted, not usable by other rows); a bare name clears the formula, and the
+  column's old cells come back (they are kept, ignored while there is a formula). Parsing: `InkMath.readTableHeader(text, readName)`; `calc.js`
+  `readFormula` turns `x1` / `x₁` into `x_1` (lookbehind, so `2x1` works), `showFormula`/`headerText` show subscripts back.
+  `evaluate` emits `name = formula` (or `(formula)` when unnamed) instead of the cell list, and pairs use `ref(c)` = name or `(formula)`. A formula
+  column must give a list ("a column needs one value per line…"); its errors are `{ column }` (header outlined), message prefixed with the name or
+  the formula. Typed-column line count `n` ignores formula columns' cells. Result `columns[k]` gets `formula`. Every column may be a formula
+  (`n = [1...4]`, `y_1 = n^2`).
+  UI: `_renderTable` builds the header, `_renderTableBody(row, focus)` the lines: `_tableLines` = max(typed lines + 1 blank, longest formula
+  column, ≥ 1); formula cells are `input.tbl-cell.computed` (`readOnly`, `tabIndex -1`, aria-label "… (worked out)") filled by `_writeComputed`
+  (`InkMath.format(v, 6)`, blank for NaN). `update()` calls `_fillComputed(row)` for each table: rebuild the body when `_tableSig` (line count +
+  which columns are formulas) changed, else just rewrite values (so a slider updates cells). A body rebuild keeps the caret in the cell that had it
+  (line, col, selection). Header boxes widen with their text up to 140 px (`fitHeader`), the full text in `title`. Cell inputs are `width: 100%`.
+- Tests: `tests/mathlib.test.js` "tables: ..." (incl. formula columns: values, unnamed, all-formula, self-reference, single value, `readTableHeader`);
+  `tests/e2e/table.e2e.js` (type, plot pixel check, error cell, add/remove column, rename, saved + reopened, paste of a tab-separated block with a
+  header and a decimal comma, blank cells, one-column table; formula header `y1 = x1^2`, typing a new x adds its square with the caret kept, a slider
+  in the formula, self-reference outlines the header, unnamed `2x1 + 1`, saved and reloaded, back to a typed column); the a11y audit's calculator
+  note includes a table with a bad cell and one with a formula column.
 
 ### Regression rows (`y_1 ~ m x_1 + b`; `splitTilde`, `regress`, `getFit`, `levenbergMarquardt`, `leastSquares`, `periodogramPeaks`, `residualText` in `mathlib.js`; `_fitEl`, `addResiduals`, `addExample` in `calc.js`)
 
@@ -387,7 +404,7 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
 ## Testing
 
 - Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js` (math engine, contour, crop, drawing ops, shared drift, periodic
-  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 153 tests at last run.
+  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 154 tests at last run.
 - E2E: `node tests/e2e/run.js [filter ...]` (any number of name filters; the summary lists the files it ran. Until 2026-12-06 only the first
   filter was read, so a multi-filter run silently ran just one file). `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions

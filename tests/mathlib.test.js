@@ -752,6 +752,31 @@ test('two numbers in a row is a mistake, except an exponent then the argument; p
   assert.equal(one('5 of 3').kind, 'error', '"of" only follows a percent');
 });
 
+test('tables: a column formula works the column out; it may be unnamed; errors point at its header', () => {
+  const T = (cols, more = []) => M.evaluate([{ table: { cols } }, ...more.map((text) => ({ text }))]);
+  const [t] = T([{ name: 'x_1', cells: ['1', '2', '', '4'] }, { name: 'y_1', cells: ['99'], formula: 'a x_1^2' }], ['a = 2']);
+  assert.equal(t.kind, 'points');
+  assert.deepEqual(t.columns[1].values.map((v) => (Number.isNaN(v) ? 'gap' : v)), [2, 8, 'gap', 32], 'its own cells are ignored; a blank x is a gap');
+  assert.equal(t.columns[1].formula, 'a x_1^2');
+  const [, total] = T([{ name: 'x_1', cells: ['1', '2', '4'] }, { name: 'y_1', formula: 'a x_1^2' }], ['total(y_1)', 'a = 2']);
+  assert.equal(total.value, 42, 'other rows use it');
+  const unnamed = T([{ name: 'x_1', cells: ['1', '2'] }, { name: '', formula: '2x_1+1' }])[0];
+  assert.deepEqual(unnamed.points, [[1, 3], [2, 5]]);
+  const generated = T([{ name: 'n', formula: '[1...4]' }, { name: 'y_1', formula: 'n^2' }])[0];
+  assert.deepEqual(generated.points.map((p) => p[1]), [1, 4, 9, 16], 'every column a formula: a table made from a range');
+  const self = T([{ name: 'x_1', cells: ['1'] }, { name: 'y_1', formula: 'y_1 + 1' }])[0];
+  assert.equal(self.kind, 'error');
+  assert.equal(self.column, 1);
+  assert.match(self.message, /^y_1: .*depends on itself/);
+  const one = T([{ name: 'x_1', cells: ['1'] }, { name: 'y_1', formula: '5' }])[0];
+  assert.match(one.message, /one value per line/);
+  assert.equal(M.tableText({ cols: [{ name: 'x_1', cells: [] }, { name: '', formula: 'x_1^2' }] }), 'table x_1, x_1^2');
+  assert.deepEqual(M.readTableHeader('y_2 = x_1^2'), { name: 'y_2', formula: 'x_1^2' });
+  assert.deepEqual(M.readTableHeader('x_1^2'), { name: '', formula: 'x_1^2' });
+  assert.deepEqual(M.readTableHeader('y_2'), { name: 'y_2', formula: '' });
+  assert.deepEqual(M.readTableHeader('x_1 <= 3'), { name: '', formula: 'x_1 <= 3' }, 'not an =');
+});
+
 test('tables: columns are lists, the first column is plotted against the others, errors name the cell', () => {
   const T = (cols) => ({ text: 'table', table: { cols } });
   const [t, m, s] = M.evaluate([T([{ name: 'x_1', cells: ['1', '2', '3'] }, { name: 'y_1', cells: ['2', '4', '7'] }, { name: 'y_2', cells: ['1'] }]), { text: 'mean(y_1)' }, { text: 'slope(x_1, y_1)' }]);

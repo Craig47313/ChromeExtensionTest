@@ -5,6 +5,21 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: table column formulas, y₂ = x₁² in a header (Inkwell 1.28.0)
+
+- A column header can be a formula: `y1 = x1^2` (named: other rows can use y_2) or just `x1^2` / `2x1 + 1` (unnamed: plotted only). The column's
+  cells become read-only and show the values (6 significant figures); sliders and fitted values in the formula update them live. Every column may
+  be a formula: `t_1 = [0, 0.25...2.5]`, `h_1 = v t_1 - 4.9 t_1^2` makes a table from a range.
+- Saved as a new optional field `formula` on the column (`calc.rows[].table.cols[].formula`); no key renamed. The typed cells are kept while there
+  is a formula and come back if the header goes back to a plain name.
+- `_renderTable` split: header vs `_renderTableBody`; `_fillComputed` after each evaluation refreshes values or rebuilds the lines (keeping the caret).
+- Files: `lib/mathlib.js` (`tableColumns`, `readTableHeader`, `tableProblem`, `evaluate`), `calc.js`, `app.css`, `manifest.json` (1.28.0),
+  `tests/mathlib.test.js` (+1), `tests/e2e/table.e2e.js` (+1), `tests/e2e/a11y.e2e.js` (formula column in the audited note), README, docs.
+- Found while testing: `2x1` in a formula stayed `2x1` (= 2·x·1) because `\b` has no boundary between 2 and x; `readFormula` uses a lookbehind.
+- Verified: unit 154 pass; `node tests/e2e/run.js table` 4/4 (+ptable), `a11y` pass (light and dark, with the computed cells), `fit` 3/3; screenshots
+  of a projectile table (light/dark) checked by eye.
+- Known: with two long formula headers the table scrolls sideways in the 360 px side panel (headers capped at 140 px; full text in the tooltip).
+
 ## 2026-12-12: fits, round 2: periodic models, residuals, fit-to-data; `a sin` no longer arcsin (Inkwell 1.27.0)
 
 - **Periodic fits.** `y_1 ~ a sin(b x_1 + c) + d` only fitted when b happened to be near the plain LM starts (b = 4 or 0.02: R² 0.05 / 0.01).
