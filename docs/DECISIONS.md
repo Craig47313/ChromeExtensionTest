@@ -2,6 +2,20 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## A bracket-less trig/log argument runs on over the plain product (1.38.0)
+
+- **Decision:** `sin 2x` = sin(2x), `ln 3x` = ln(3x), `cos 60°` = cos(60°). For `RUN_ON` functions the bare argument takes the following
+  numbers and plain names; it stops at operators, brackets and other functions (`sin x cos x` = sin(x)·cos(x)). `sqrt` is excluded.
+- **Why:** this is how textbooks and students write it, and the MathQuill editor stores `\sin2x` as `sin2x`, which meant sin(2)·x: a
+  wrong graph with no error. Desmos reads `sin 2x` the same way.
+- **Rejected:** keeping the strict "next factor only" rule (silently wrong for common input); making it an error ("write sin(2x)")
+  (annoying, and the editor produced the bad form itself); running on for `sqrt` too (`√2 x` is conventionally √2·x).
+
+## round() rounds halves away from zero (1.38.0)
+
+- **Decision:** `round(-2.5)` = −3, `round(2.5)` = 3. **Why:** school calculators (TI, Casio) and Desmos do; `Math.round` gives −2.
+- **Rejected:** banker's rounding (surprising in class); leaving `Math.round` (inconsistent for negatives).
+
 ## Calculator rows stay plain text; the editor is a view
 
 - **Decision:** `row.text` is the stored, evaluated, graphed value. MathQuill edits it through `fromLatex` / `toLatex`.

@@ -644,4 +644,23 @@ module.exports = {
     assert.deepEqual(errors, []);
     await ctx.close();
   },
+  async 'rows with π before a letter open with their content; sin 2x typed in the editor is sin(2x)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['r = 3', '2 pi r', 'y = sin(2 pi x)', '']);
+    const shown = await page.$$eval('#calcRows .calc-row .row-mq', (r) => r.map((x) => x.textContent));
+    assert.equal(shown[1], '2πr', 'was empty: the editor got \\pir');
+    assert.equal(shown[2], 'y=sin(2πx)');
+    await typeIn(page, 4, 'sin 2x');
+    await page.waitForTimeout(200);
+    await typeIn(page, 5, 'sin 2x - sin(2x)');
+    await page.waitForTimeout(300);
+    const v = await page.evaluate(() => {
+      const r = InkMath.evaluate([{ text: document.querySelectorAll('#calcRows .row-input')[4].value }])[0];
+      return [r.kind, [0.3, 1.1, -2].map((x) => r.fn(x))];
+    });
+    assert.equal(v[0], 'graph');
+    assert.ok(v[1].every((d) => Math.abs(d) < 1e-12), `sin 2x − sin(2x) is 0 everywhere: ${v[1]}`);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
 };

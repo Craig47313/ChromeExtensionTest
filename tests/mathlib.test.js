@@ -1000,3 +1000,55 @@ test('a fit over part of the data: { } after a regression picks the data points'
   assert.notEqual(fit('y_1 ~ m x_1 + b {x_1 < 6}').regression.params[0].value, part.regression.params[0].value);
 });
 
+
+test('textbook readings: sin 2x is sin(2x), cos 60° is cos(60°), sin x cos x is a product (1.38.0)', () => {
+  const at = (t, x) => {
+    const r = one(t);
+    return r.fn ? r.fn(x) : r.value;
+  };
+  const x = 0.3;
+  near(at('sin 2x', x), Math.sin(2 * x), 1e-12, 'was sin(2)·x');
+  near(at('sin 2pi x', x), Math.sin(2 * Math.PI * x), 1e-12);
+  near(at('ln 3x', x), Math.log(3 * x), 1e-12);
+  near(at('2 sin 3x + 1', x), 2 * Math.sin(3 * x) + 1, 1e-12);
+  near(at('sin^2 2x', x), Math.sin(2 * x) ** 2, 1e-12);
+  near(at('log_2 8x', 1), 3, 1e-12);
+  near(at('sin x cos x', x), Math.sin(x) * Math.cos(x), 1e-12, 'stops at another function');
+  near(at('cos 2x sin x', x), Math.cos(2 * x) * Math.sin(x), 1e-12);
+  near(at('sin x/2', x), Math.sin(x) / 2, 1e-12, 'stops at an operator');
+  near(at('sin(2)x', x), Math.sin(2) * x, 1e-12, 'brackets say where it ends');
+  near(at('sqrt 2 x', x), Math.SQRT2 * x, 1e-12, 'not for √: √2 x is √2·x');
+  near(M.evaluate([{ text: 'f(x) = x^2' }, { text: 'sin 2 f(x)' }])[1].fn(x), Math.sin(2) * x * x, 1e-12, 'stops before a call');
+  near(at('cos 60°', 0), 0.5, 1e-12, 'was cos(60)·°');
+  near(at('sin 30° cos 60°', 0), 0.25, 1e-12);
+  near(at('cos 60 deg', 0), 0.5, 1e-12);
+  near(M.fromLatex('\\sin2x') === 'sin2x' ? at('sin2x', x) : NaN, Math.sin(2 * x), 1e-12, 'what the editor gives for \\sin 2x');
+});
+
+test('numbers as people type them: 2E3, 10⁻², x², ½, 1¾; round halves away from zero (1.38.0)', () => {
+  near(one('2E3').value, 2000);
+  near(one('1.5E-3').value, 0.0015);
+  near(one('10⁻²').value, 0.01);
+  near(one('2¹⁰').value, 1024);
+  near(one('x²+1').fn(3), 10);
+  near(one('½').value, 0.5);
+  near(one('1¾').value, 1.75, 1e-12, 'a mixed number, not 1·¾');
+  near(one('¾x').fn(4), 3);
+  assert.equal(one('round(-2.5)').value, -3);
+  assert.equal(one('round(2.5)').value, 3);
+  assert.equal(one('round(-2.4)').value, -2);
+  near(one('round(-1.235, 2)').value, -1.24, 1e-12);
+});
+
+test('the editor gets \\pi x, not \\pix: rows with π before a letter open with their content (1.38.0)', () => {
+  assert.equal(M.toLatex('2 pi r', ['2 pi r', 'r = 1']), '2\\pi r');
+  assert.equal(M.toLatex('sin(2 pi x)'), '\\sin\\left(2\\pi x\\right)');
+  assert.equal(M.toLatex('theta x'), '\\theta x');
+  assert.equal(M.toLatex('2 pi theta'), '2\\pi\\theta');
+  for (const t of ['2 pi r', 'sin(2 pi x)', 'pi r^2', '2 tau x']) {
+    const back = M.fromLatex(M.toLatex(t, [t, 'r = 2']));
+    const a = M.evaluate([{ text: 'r = 2' }, { text: t }])[1];
+    const b = M.evaluate([{ text: 'r = 2' }, { text: back }])[1];
+    near(a.fn ? a.fn(0.3) : a.value, b.fn ? b.fn(0.3) : b.value, 1e-12, `${t} → ${back}`);
+  }
+});

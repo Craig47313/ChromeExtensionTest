@@ -5,6 +5,26 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: parser audit fixes (Inkwell 1.38.0)
+
+- Ran ~150 typed expressions through `InkMath` (script in the session scratchpad, not in the repo) and fixed what read wrongly:
+  - `sin 2x`, `sin 2πx`, `ln 3x`, `cos ωt` were sin(2)·x etc. Now the bare argument of trig/log/exp runs on over the plain product
+    (`RUN_ON`, `functionArgument`). This mattered most in the editor: MathQuill's `\sin2x` becomes the text `sin2x`.
+  - `cos 60°` was cos(60)·° (≈ −0.95·0.017); now 0.5. The `deg` after a bare argument belongs to it.
+  - `2E3` was an error (only `e` was read); superscripts other than ²/³ (`10⁻²`, `2¹⁰`) and vulgar fractions (`½`, `1¾`) were errors.
+  - `round(-2.5)` was −2; now −3 (halves away from zero).
+  - **Pre-existing bug found on the way:** `toLatex` joined `\pi` and a following letter (`2\pir`), an unknown command, so rows like
+    `2 pi r` or `y = sin(2 pi x)` opened in the editor with **nothing** shown (the row still evaluated). Fixed with a space.
+- Left as is (judged acceptable): `5 % 3` = 0.15 (% is percent), `50 + 10%` = 50.1, `1,000` is an error (comma separates arguments),
+  `sin x (x+1)` = sin(x(x+1)) (`x(…)` is a product; unchanged from before).
+- Files: `lib/mathlib.js` (`normalize` + `VULGAR`, number regex, `round`, `functionArgument` run-on + `degree`, `RUN_ON`, bare-builtin
+  path calls `functionArgument`, `toLatexNode` implicit-product gap), `tests/mathlib.test.js` (+3), `tests/e2e/calc.e2e.js` (+1: rows with
+  π before a letter open with content; `sin 2x` typed in the editor evaluates as sin(2x)), `manifest.json` 1.38.0, `README.md`,
+  `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/PLAN.md`.
+- Verified: unit tests 166 pass; `AXE_PATH=… node tests/e2e/run.js calc.e2e a11y graphkeys stats fit table.e2e`: all passed (7 files, ptable matched too).
+- Not verified: every saved note in the wild. A row someone typed as `sin 2x` meaning sin(2)·x now graphs differently; that reading
+  was almost certainly unintended, so no migration was added.
+
 ## 2026-12-12: fit over part of the data (Inkwell 1.37.0)
 
 - `y_1 ~ m x_1 + b {x_1 < 10}` fits only the data points where the condition holds (any list of the data, chains like `{2 <= x_1 <= 4}`,

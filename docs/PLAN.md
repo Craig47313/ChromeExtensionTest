@@ -18,11 +18,13 @@ Last updated: 2026-12-12.
 5. Fits: ~~a restricted range `y_1 ~ m x_1 + b {x_1 < 10}`~~ done in 1.37.0; weights deferred (no clear notation, see DECISIONS).
 6. ~~Keyboard / screen reader access to the graph~~ done in 1.35.0 (trace, points of interest, live region). Left: hearing it with a real screen reader.
 7. ~~Small parser gaps~~: `log_{x+1}(8)` done in 1.35.0; `random()` / `randint()` with a reroll button done in 1.36.0; `typeset()` for `=` and `{ }` dropped (unused by the app).
+   A parser audit (~150 typed expressions) gave 1.38.0: `sin 2x`, `cos 60°`, `2E3`, `10⁻²`, `1½`, `round(-2.5)`, `2\pi r` in the editor.
 8. Timecheck 0.8.4: check Chrome's prompt for the two new host permissions on a real profile updated from 0.8.3 (**needs a person**).
 9. Store listing prep for Inkwell and Timecheck (screenshots, descriptions). **Needs the user's go-ahead** before anything is published.
 
 ## Done this session (2026-12-12), newest first
 
+- 1.38.0: parser audit fixes: `sin 2x` = sin(2x), `cos 60°` = 0.5, `2E3`, superscripts and `½`, `round(-2.5)` = −3; rows like `2 pi r` no longer open blank in the editor.
 - 1.37.0: fit over part of the data, `y_1 ~ m x_1 + b {x_1 < 10}` ("4 of 6 points").
 - 1.36.0: `random()`, `randint()` with a 🎲 reroll button (seeded per row, stable while typing).
 - 1.35.0: the graph from the keyboard and screen readers (↑↓ choose, ←→ trace, Page Up/Down points of interest, live region); log bases like `log_{x+1}(8)` and `log_2.5(8)`.

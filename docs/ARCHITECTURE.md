@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.37.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.38.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -98,6 +98,21 @@ holds an API key.
   or one-letter base, and `fromLatex` gives back `log(8, 2)`.
 - **Degrees:** `°` is normalised to ` deg `; `deg` is a constant (`CONSTANTS.deg`) whose compiled value is 1 in degree mode and π/180 in radian mode, so `sin(30°)` = 0.5 in both modes and `30°` is 30 or 0.5236.
   `deg` is therefore reserved. `varML`/`latexVar` write it as `°`.
+- **Bracket-less arguments** (`functionArgument(name)`, 1.38.0): a builtin followed by a factor takes that factor (`sqrt 2`, `sin x`). For
+  `RUN_ON` names (`sin cos tan sec csc cot`, `arcsin arccos arctan asin acos atan`, `sinh cosh tanh`, `ln log exp`, and any `log_*`) the
+  argument then runs on over following numbers and plain names (an id that is not a BUILTIN, not SPECIAL, not in `WORDS`, and not followed
+  by `(`), joined as implicit `*`: `sin 2x` = sin(2x), `sin 2πx`, `ln 3x`, `cos ωt`. It stops at an operator, a bracket, or another function, so
+  `sin x cos x` = sin(x)·cos(x) and `sin x (x+1)` = sin(x(x+1)) (pre-existing: `x(…)` is a product). `sqrt` is not in `RUN_ON` (`√2 x` = √2·x).
+  A `deg` token right after each factor is absorbed (`degree()` helper): `cos 60°` = cos(60°) = 0.5 (before 1.38.0 it was cos(60)·°).
+  Why it matters: the MathQuill editor emits `\sin2x` → row text `sin2x`, which used to mean sin(2)·x.
+- **`normalize` characters** (1.38.0): superscript runs `[⁻⁺]?[⁰-⁹]+` → `^d` (one digit) or `^(…)` (`10⁻²` → `10^(-2)`, `2¹⁰` → `2^(10)`);
+  vulgar fractions via `VULGAR` (`½ ⅓ ⅔ ¼ ¾ ⅕…⅞`): `1½` → `(1+1/2)`, a lone `½` → `(1/2)`. The number regex in `tokenize` accepts `E` as
+  well as `e` (`2E3` = 2000; `2e` alone is still 2·e).
+- **`round`** rounds halves away from zero (`round(-2.5)` = −3, `round(2.345, 2)` uses `Math.sign(v) * Math.round(|v| * 10^n) / 10^n`).
+  Before 1.38.0 it was `Math.round` (−2.5 → −2).
+- **`toLatex` spacing** (1.38.0): an implicit product whose left LaTeX ends in a command (`\pi`, `\theta`) and whose right side starts with
+  a letter gets a space: `2\pi r`, not `2\pir`. `\pir` is an unknown command and MathQuill showed an empty editor for rows like `2 pi r`
+  and `y = sin(2 pi x)` (bug present since the typeset editor; found by the parser audit).
 - `fromLatex` also reads `\\binom{a}{b}` as `nCr(a, b)` and `\\lfloor … \\rfloor` / `\\lceil … \\rceil` (with or without `\\left`/`\\right`) as `floor(…)` / `ceil(…)`; the `left`/`right` delimiter branch now falls back to `LATEX_WORDS`.
 - `atan2(y, x)` is the tokenizer rewriting `atan2(` to `atan(` (atan already takes two arguments). Typing in the editor: after `^` press Right to leave the exponent box (as in Desmos).
 
