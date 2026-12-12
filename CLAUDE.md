@@ -23,6 +23,8 @@ What to update, and how:
 6. Read `docs/ARCHITECTURE.md` and the top of `docs/PROGRESS.md` **before** you start work, so you build on what exists.
 7. Commit the docs with the code they describe.
 
+`docs/PLAN.md` is the current work plan (now / queued / done this session): update it when a task starts or finishes.
+
 If a task is only research or a question, no docs change is needed unless you learned something a future agent would
 otherwise have to rediscover; then add it to `docs/ARCHITECTURE.md` or `docs/PROGRESS.md`.
 
