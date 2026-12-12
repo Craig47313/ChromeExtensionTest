@@ -283,6 +283,11 @@ cropped; names containing `int`/`diff`/`inf` split specially in the calculator; 
 product only; the shape clipboard is internal to Inkwell; an unsaved mid-typing edit could overwrite an appended journal
 entry (rare); `x_1=2` typed with an explicit `_` keeps the `=` inside the subscript (type `x1` instead).
 
+**Inkwell link trust (reviewed 2026-12-12):** Timecheck's `externally_connectable` is `ids: ["*"]` (any extension may message it; web pages may not). `handleInkwell` (`timecheck/planner-bg.js`) answers only the approved id (`settings.inkwell.id`);
+anyone else can only send `inkwell:hello`, which sets `meta.inkwellPending` (just the sender id) and shows "Inkwell ... wants to connect. Connect to Inkwell?". Timecheck cannot verify that the sender really is Inkwell (Inkwell's manifest has no
+`key`, so its id differs per install, and adding one would change the id and orphan every user's notes, so don't). Approving a rogue extension would let it read activity names/time totals (`inkwell:stats`) and add or start blocks.
+The message type is checked, the name in `hello` is never used or shown, and nothing runs before the user clicks Connect. Possible hardening if it matters: show the sender's id in the prompt.
+
 **Gate pen test (2026-12-07, real Chromium, `guardMode: always`):** caught: upper case, `%2e`, full-width letters and dots, `reddit.com:80`, `view-source:https://reddit.com/`,
 `reddit.com\@evil.com`, `youtube.com.`, subdomains. Not caught, by design (the gate works on domains): other domains that show the same content (translate.goog proxies,
 web.archive.org copies, alternate front ends like fixupx.com or vxtwitter.com, link shorteners that don't redirect through the gated host), and iframes (rules are `main_frame` only).
