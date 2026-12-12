@@ -5,6 +5,16 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: copy the graph as an image (Inkwell 1.33.0)
+
+- Calc notes' "…" menu has **Copy graph as image**: the same 2× PNG as "Download graph as PNG" (pinned point labels included), put on the
+  clipboard for pasting into a document. Next-round item 3 ("save the graph as an image") turned out to be half done already: the
+  download existed; copying was the missing half. SVG export was not added (would need a second renderer).
+- Files: `app.js` (`copyGraphImage`, menu entries for normal and quick-calc notes), `tests/e2e/stats.e2e.js` (menu click, stubbed
+  `navigator.clipboard.write`, PNG header 2× the canvas, toast), `manifest.json` 1.33.0, `README.md`, `docs/ARCHITECTURE.md`, `docs/PLAN.md`.
+- Verified: e2e `stats` passes; unit tests unchanged (160).
+- Not verified: pasting into a real document (headless Chromium can't read the clipboard).
+
 ## 2026-12-12: points of interest round 3 (Inkwell 1.32.0)
 
 - Curves given by t (parametric and polar) now cross things: function graphs, equations, `x = c` rows, other t-curves and themselves

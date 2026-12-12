@@ -63,6 +63,27 @@ module.exports = {
     await page.mouse.click(rect.x + qx, rect.y + qy);
     await page.waitForTimeout(200);
     assert.equal(await picked(), 2, 'the box plot row is picked');
+
+    // the note menu copies the graph as a PNG (headless Chromium can't read the clipboard: record the write instead)
+    await page.evaluate(() => {
+      window.__clip = null;
+      navigator.clipboard.write = async (items) => {
+        const blob = await items[0].getType('image/png');
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const view = new DataView(bytes.buffer);
+        window.__clip = { type: blob.type, size: blob.size, png: String.fromCharCode(...bytes.slice(1, 4)), w: view.getUint32(16), h: view.getUint32(20) };
+      };
+    });
+    await page.click('#noteMenuBtn');
+    await page.click('.menu .menu-item:has-text("Copy graph as image")');
+    await page.waitForFunction(() => window.__clip);
+    const clip = await page.evaluate(() => window.__clip);
+    const canvas = await page.$eval('#graphCanvas', (c) => c.getBoundingClientRect().toJSON());
+    assert.equal(clip.type, 'image/png');
+    assert.equal(clip.png, 'PNG');
+    assert.deepEqual([clip.w, clip.h], [Math.round(canvas.width * 2), Math.round(canvas.height * 2)], 'twice the size on screen');
+    assert.ok(clip.size > 5000, `a real picture (${clip.size} bytes)`);
+    assert.match(await page.$eval('.toast', (t) => t.textContent), /Graph copied as image/);
     assert.deepEqual(errors, []);
     await ctx.close();
   },

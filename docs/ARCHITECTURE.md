@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.32.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.33.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -66,6 +66,11 @@ holds an API key.
   range, labels. Per-note settings live in `note.calc.settings`.
 - **Graph/list divider**: `#calcSplit` between `.calc-side` and `.calc-graph`; drag, arrow keys, double-click resets.
   Wide layout sets the list width (`--calc-side`), narrow (≤720px) sets the graph height (`--calc-graph-h`).
+- **Note menu for calc notes** (`#noteMenuBtn` in `app.js`): "Download graph as PNG" (`exportCurrent` → `calc.graph.toPNG()`), "Copy
+  expressions" (`copyCurrent`, plain-text rows), and since 1.33.0 "Copy graph as image" (`copyGraphImage`: `navigator.clipboard.write`
+  with a `ClipboardItem` `image/png` of the same `toPNG()`). `toPNG` renders at 2× the canvas's CSS size with `hover: false`, so pinned
+  point labels are in the picture and the hover dot is not. No `clipboardWrite` permission is needed (a click in an extension page).
+  e2e: `stats.e2e.js` stubs `navigator.clipboard.write` and checks the PNG header and size.
 
 ### Restrictions `{ ... }` (`splitRestriction` in `mathlib.js`)
 

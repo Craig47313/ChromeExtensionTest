@@ -13,7 +13,7 @@ Last updated: 2026-12-12.
 
 1. ~~Points of interest round 3~~ done in 1.32.0.
 2. Heavy equations off the main thread: contour + points of interest in a Worker (`sin(x y) = 0.5` costs ~40 ms per search today).
-3. Save the graph as an image (PNG or SVG of the current view, downloaded locally; no network).
+3. ~~Save the graph as an image~~: download existed; copy as image added in 1.33.0. SVG not planned.
 4. Tables: per-column colours, lines between points, drag a plotted point to edit its cell.
 5. Fits: weights, a restricted range `y_1 ~ m x_1 + b {x_1 < 10}`.
 6. Keyboard / screen reader access to the graph: arrow keys step through points of interest; a text description of each curve.
@@ -23,6 +23,7 @@ Last updated: 2026-12-12.
 
 ## Done this session (2026-12-12), newest first
 
+- 1.33.0: Copy graph as image (calc note menu).
 - 1.32.0: points of interest round 3: t-curves cross everything and themselves, equations' self-crossings; `y = 0` no longer gets 200 zero dots.
 - Session report artifact (screenshots, test results, next-round plan) published privately to the user's claude.ai account.
 

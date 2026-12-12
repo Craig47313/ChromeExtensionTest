@@ -2323,6 +2323,16 @@
     }
   }
 
+  // The graph as a PNG on the clipboard (2× pixels, pinned point labels included, no hover state), for pasting into homework.
+  async function copyGraphImage() {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': dataUrlToBlob(calc.graph.toPNG()) })]);
+      toast('Graph copied as image');
+    } catch (err) {
+      toast(`Couldn’t copy: ${err.message}`);
+    }
+  }
+
   $('#noteMenuBtn').addEventListener('click', (e) => {
     const note = currentNote();
     if (!note) return;
@@ -2337,6 +2347,7 @@
         { icon: 'check', label: 'Save to notes', run: saveScratch },
         { icon: 'download', label: labels[0], run: exportCurrent },
         { icon: 'copy', label: labels[1], run: copyCurrent },
+        note.type === 'calc' && { icon: 'image', label: 'Copy graph as image', run: copyGraphImage },
         '-',
         { icon: 'clear-canvas', label: 'Clear quick calc', danger: true, run: clearScratch },
       ]);
@@ -2345,6 +2356,7 @@
     openMenu(e.currentTarget, [
       { icon: 'download', label: labels[0], run: exportCurrent },
       { icon: 'copy', label: labels[1], run: copyCurrent },
+      note.type === 'calc' && { icon: 'image', label: 'Copy graph as image', run: copyGraphImage },
       note.type === 'calc' && { icon: 'clear-canvas', label: 'Clear all expressions', run: () => calc.clear() },
       { icon: 'plus', label: 'Duplicate', run: duplicateCurrent },
       tc.ok && { icon: 'plus', label: 'Add to Timecheck queue', run: addToTimecheck },
