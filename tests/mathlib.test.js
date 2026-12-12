@@ -735,3 +735,13 @@ test('every example in the calculator help evaluates without an error', () => {
     }
   }
 });
+
+test('two numbers in a row is a mistake, except an exponent then the argument; p% of x', () => {
+  assert.match(one('1 000').message, /Two numbers in a row: write 1000/);
+  assert.match(one('1.5.5').message, /Two decimal points/);
+  near(one('sin^2 0.5').value, Math.sin(0.5) ** 2);
+  assert.equal(one('2 x').kind, 'graph', 'a number and a name still multiply');
+  assert.equal(value('50% of 80'), 40);
+  assert.equal(value('12.5% of 200'), 25);
+  assert.equal(one('5 of 3').kind, 'error', '"of" only follows a percent');
+});

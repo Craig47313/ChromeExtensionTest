@@ -5,6 +5,13 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: "1 000" is an error, "50% of 80" works, help panel fits a narrow graph (Inkwell 1.24.1)
+
+- `lib/mathlib.js` `tokenize`: a number right after a number throws (was implicit multiplication, so `1 000` gave 0); allowed after `^` for `sin^2 0.5`. `of` after `%` is `*`. New example `15% of 80` in the ? panel.
+- `app.css` `.graph-settings`: `max-width: calc(100% - 64px)` so the settings and help panels don't cover the graph's buttons in a narrow (stacked) layout. Checked by screenshot at 520 px wide, light scheme.
+- Verified: unit tests 146 pass (new test), fuzz at 4 extra seeds clean, `node tests/e2e/run.js calc` all pass.
+- Not verified: whether MathQuill emits `\ ` (a typed space) between digits in a way that now errors where it used to multiply; no e2e for it.
+
 ## 2026-12-12: a ? panel of examples in the calculator (Inkwell 1.24.0)
 
 - Why: the calculator now has many features (lists, stats, sums, curves, `mod`, `choose`, ...) with no in-app way to discover them. New `?` button under the wrench opens a panel of clickable examples; a click adds the example as a row. Details in ARCHITECTURE "The ? help panel".
