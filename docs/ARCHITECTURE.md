@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.28.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.29.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -216,6 +216,30 @@ holds an API key.
   Probe scripts used while building this (not in the repo): data sets tides / fast / slow / temp / noisy / damped / deg / period / nonunif / big2000 /
   sum2 / tan / cos2 / exp / logistic, all fit to R² ≥ 0.988 (the noisy ones at their noise floor).
 
+### Statistics plots (`histogram`, `boxplot`, `quartile`, `quantile`; `statsPlot`, `quartiles`, `niceWidth` in `mathlib.js`; `_drawHistogram`, `_drawBoxplot` in `lib/graph.js`; `_statsEl` in `calc.js`) — 1.29.0
+
+- `quartile(L, k)`, k = 0…4: `quartiles(L)` = [min, Q1, median, Q3, max], Q1/Q3 = medians of the lower/upper half with the middle value left out
+  when the count is odd (TI-84 method). `quantile(L, p)`, 0 ≤ p ≤ 1: linear between sorted values at (n−1)p (PERCENTILE.INC / R type 7).
+  Both `raw` BUILTINS; non-finite entries (blank cells) are dropped by `sortedNumbers`.
+- `histogram(L)` / `histogram(L, w)` and `boxplot(L)` / `boxplot(L, y)` / `boxplot(L, y, h)` are BUILTINS too (so the words parse), but their
+  function throws "…draws on the graph: give it a row of its own": only a row whose whole AST is that call (`case 'expr'` in `evaluateRows`) is
+  turned into a plot by `statsPlot(name, args)`.
+  - histogram → `{ kind: 'histogram', width, n, bins: [[left edge, count], …] }`. Bars are aligned to multiples of w: bar of v = floor(v/w + 1e-9)
+    (the epsilon puts 0.3 with w = 0.1 in the 0.3 bar). Edges rounded to 12 significant digits. Default w = `niceWidth`: 1/2/5 × 10ᵏ, the smallest
+    ≥ range / clamp(⌈√n⌉, 5, 20). More than 2000 bars → error suggesting a width.
+  - boxplot → `{ kind: 'boxplot', stats: { min, q1, median, q3, max }, whiskers: [lo, hi], outliers, y, h, n }`. Default y = 1, h = 1 (the box spans
+    y ± h/2). Whiskers end at the furthest values within 1.5 × IQR of the box; values beyond are `outliers` (drawn as rings).
+- Graph: `GRAPHABLE` includes both. `_drawHistogram` fills each non-empty bar (alpha 0.28, 0.4 selected) and outlines it; `_drawBoxplot` draws box,
+  median line, whiskers with caps (¼ of the height), outlier rings. `_curveAt` picks a histogram when the pointer is inside a bar, a box plot inside
+  the box or within 10 px of the whisker line. `_dataPoints` gives their corners, so the fit-to-data button and the automatic reveal (`revealPoints`,
+  now over points + histogram + box plot items; key built from `graph.dataPoints([item])`) frame them.
+- Row: `_statsEl(res)` shows `n`, `bar width`, `tallest` for a histogram; `min`, `Q₁`, `median`, `Q₃`, `max` and outliers for a box plot (`.row-fit`
+  / `.fit-item`, 6 significant figures). Editor: `quartile quantile histogram boxplot` in `autoOperatorNames`.
+- Help examples (Lists and statistics): `quartile([3, 1, 4, 1, 5, 9, 2, 6], 1)`, `histogram([62, …, 94], 10)`, `boxplot([62, …, 120])`.
+- Tests: `tests/mathlib.test.js` "statistics: …" (quartiles worked by hand incl. odd count, quantile, bins incl. 0.3/0.1, default width, NaN left
+  out, too many bars, not inside an expression, box plot stats/whiskers/outlier, placement, bad height); `tests/e2e/stats.e2e.js` (row numbers,
+  IQR row, reveal moves the view to 50–140, bar pixel in the row colour, nothing above the bars, click on a bar / in the box picks the row).
+
 ### The ? help panel (`CalcEditor._buildHelp`, `toggleHelp` in `calc.js`; `InkMath.EXAMPLES`)
 
 - A second button under the wrench (`button[data-graph=help]`, icon `help`) opens `.calc-help` (same card style as the settings panel; opening one closes the other).
@@ -404,11 +428,11 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
 ## Testing
 
 - Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js` (math engine, contour, crop, drawing ops, shared drift, periodic
-  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 154 tests at last run.
+  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 155 tests at last run.
 - E2E: `node tests/e2e/run.js [filter ...]` (any number of name filters; the summary lists the files it ran. Until 2026-12-06 only the first
   filter was read, so a multi-filter run silently ran just one file). `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions
-  loaded (`--headless=new`). Files: a11y, queue, breaks, activities, allow, advance, link, calc, draw, notes, ptable, resize, table, fit.
+  loaded (`--headless=new`). Files: a11y, queue, breaks, activities, allow, advance, link, calc, draw, notes, ptable, resize, table, fit, stats.
 - **Accessibility:** `tests/e2e/a11y.e2e.js` runs axe-core (WCAG 2.0/2.1 A+AA and best-practice) on the Timecheck planner, panel, settings, task dialog, blocks editor, activity page, guide and gate
   page and on Inkwell's list, a calculator note and a text note, light and dark; any violation fails. It needs axe-core (`npm i --no-save axe-core`, or
   `AXE_PATH`; CI installs it). axe is injected with `page.evaluate(source)`, not `addScriptTag` (the extension CSP forbids inline scripts).

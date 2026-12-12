@@ -3,7 +3,7 @@
   'use strict';
 
   const COLORS = ['#c74440', '#2d70b3', '#388c46', '#6042a6', '#fa7e19', '#1e1e2e'];
-  const GRAPHABLE = new Set(['graph', 'vline', 'point', 'points', 'implicit', 'param']);
+  const GRAPHABLE = new Set(['graph', 'vline', 'point', 'points', 'implicit', 'param', 'histogram', 'boxplot']);
   const INK = '#1e1e2e'; // the black curve color, flipped to light ink in dark mode
   const DEFAULT_SETTINGS = { angle: 'rad', ...GraphView.DEFAULT_OPTIONS };
   const newId = () => Math.random().toString(36).slice(2, 10);
@@ -402,7 +402,7 @@
         charsThatBreakOutOfSupSub: '+-=<>', // x^2+1: the + leaves the exponent
         autoCommands: 'pi tau phi theta sqrt int infty sum prod', // typing int gives ∫ with boxes for its limits
         // no asin/acos/atan: typing "a sin" would join into one name, read as arcsin. Typed "asin" is a·sin; arcsin or sin^-1 for the inverse.
-        autoOperatorNames: 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join for slope intercept corr mass protons neutrons abundance halflife molar density radius',
+        autoOperatorNames: 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius',
         handlers: {
           edit: () => {
             // Only what is typed in the focused row counts: loading and re-laying-out the editor must not rewrite stored text.
@@ -743,9 +743,10 @@
       });
       this.graph.setItems(items);
       if (this.fitBtn) this.fitBtn.hidden = !this.graph.hasDataPoints();
-      // a scatter plot that starts entirely off screen (data like (L, M) with big numbers): bring it into view once
-      const key = items.filter((i) => i.kind === 'points').map((i) => `${i.rowId}:${i.points.length}:${i.points[0]}`).join('|');
-      if (key && key !== this._pointsKey) this.graph.revealPoints(items.filter((i) => i.kind === 'points'));
+      // a scatter plot, histogram or box plot that starts entirely off screen (data like (L, M) with big numbers): bring it into view once
+      const data = items.filter((i) => i.kind === 'points' || i.kind === 'histogram' || i.kind === 'boxplot');
+      const key = data.map((i) => `${i.rowId}:${i.kind}:${this.graph.dataPoints([i]).join(';')}:${i.points ? i.points.length : ''}`).join('|');
+      if (key && key !== this._pointsKey) this.graph.revealPoints(data);
       this._pointsKey = key;
     }
 
@@ -774,6 +775,7 @@
 
       extra.textContent = '';
       if (res.regression) extra.appendChild(this._fitEl(res.regression, row));
+      if (res.kind === 'histogram' || res.kind === 'boxplot') extra.appendChild(this._statsEl(res));
       if (res.symbolic && res.kind !== 'error') extra.appendChild(el('div', { class: 'row-sym', title: 'The derivative, worked out', html: `<span class="eq">=</span>${InkMath.toMathML(res.symbolic)}` }));
       if (res.kind === 'value' || (res.kind === 'def' && res.value !== undefined)) {
         const val = el('span', { class: 'val' }, InkMath.format(res.value));
@@ -817,6 +819,20 @@
           ' ',
           el('button', { class: 'chip fit-resid', title: 'Add a row with the residuals (data − model, one per data point)', onclick: () => this.addResiduals(row) }, 'residuals'),
         );
+      }
+      return wrap;
+    }
+
+    // What a histogram or box plot row shows under it: its numbers (5 quartile values; the bar width and count).
+    _statsEl(res) {
+      const item = (label, value) => el('span', { class: 'fit-item' }, [label, ` = ${typeof value === 'number' ? InkMath.format(value, 6) : value}`]);
+      const wrap = el('div', { class: 'row-fit' });
+      if (res.kind === 'histogram') {
+        wrap.append(item('n', res.n), ' ', item('bar width', res.width), ' ', item('tallest', Math.max(...res.bins.map((b) => b[1]))));
+      } else {
+        const s = res.stats;
+        wrap.append(item('min', s.min), ' ', item('Q₁', s.q1), ' ', item('median', s.median), ' ', item('Q₃', s.q3), ' ', item('max', s.max));
+        if (res.outliers.length) wrap.append(' ', item(res.outliers.length === 1 ? 'outlier' : 'outliers', res.outliers.map((v) => InkMath.format(v, 6)).join(', ')));
       }
       return wrap;
     }

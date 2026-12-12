@@ -5,6 +5,18 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: histograms, box plots, quartile, quantile (Inkwell 1.29.0)
+
+- `histogram(L, w)` and `boxplot(L, y, h)` as rows of their own draw on the graph (bars aligned to multiples of w; box Q1–Q3, median, whiskers to
+  1.5 IQR, outlier rings) and list their numbers under the row. `quartile(L, k)` (TI method) and `quantile(L, p)` (linear) are ordinary functions.
+  The fit-to-data button and the automatic reveal include them, so `histogram` of exam scores (50–100) is on screen at once.
+- Files: `lib/mathlib.js` (BUILTINS, `sortedNumbers`, `quartiles`, `niceWidth`, `statsPlot`, `case 'expr'`, EXAMPLES), `lib/graph.js`
+  (`_drawHistogram`, `_drawBoxplot`, `_curveAt`, `_dataPoints`/`dataPoints`), `calc.js` (GRAPHABLE, `_statsEl`, reveal key, autoOperatorNames),
+  `manifest.json` (1.29.0), `tests/mathlib.test.js` (+1), new `tests/e2e/stats.e2e.js`, README, ARCHITECTURE, DECISIONS, PLAN.
+- Verified: unit 155 pass; `node tests/e2e/run.js calc a11y fit stats` all pass (with AXE_PATH); screenshots light/dark (a histogram
+  of 20 scores and a box plot under it) checked by eye. quantile(S, 0.9) = 91.2 checked by hand (h = 17.1 → 91 + 0.1 × 2).
+- First run of the e2e failed on my own threshold: the 28% fill over the grid is b − r ≈ 37, the test asked for 40; relaxed to 25 and b > g.
+
 ## 2026-12-12: table column formulas, y₂ = x₁² in a header (Inkwell 1.28.0)
 
 - A column header can be a formula: `y1 = x1^2` (named: other rows can use y_2) or just `x1^2` / `2x1 + 1` (unnamed: plotted only). The column's

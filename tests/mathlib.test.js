@@ -875,6 +875,36 @@ test('regression: periodic models get their frequency from the data and come out
   check(r(25, 1), (x) => 3 * Math.cos(0.8 * x) ** 2, 'y_1 ~ a cos(b x_1)^2', { a: 3, b: 0.8 });
 });
 
+test('statistics: quartile, quantile, histogram and box plot rows', () => {
+  const one = (t, more = []) => M.evaluate([{ text: t }, ...more.map((text) => ({ text }))])[0];
+  // quartiles by the median of each half (TI method), worked by hand
+  assert.deepEqual([0, 1, 2, 3, 4].map((k) => one(`quartile([3, 1, 4, 1, 5, 9, 2, 6], ${k})`).value), [1, 1.5, 3.5, 5.5, 9]);
+  assert.deepEqual([1, 3].map((k) => one(`quartile([1, 2, 3, 4, 5, 6, 7], ${k})`).value), [2, 6], 'odd count: the median is left out of both halves');
+  assert.equal(one('quantile([10, 20, 30], 0.9)').value, 28);
+  assert.equal(one('quantile([4, 1, 3, 2], 0.5)').value, 2.5);
+  assert.match(one('quartile([1, 2], 5)').message, /k is 0/);
+  assert.match(one('quantile([1, 2], 2)').message, /between 0 and 1/);
+
+  const h = one('histogram([62, 71, 74, 78, 81, 83, 85, 88, 90, 94], 10)');
+  assert.equal(h.kind, 'histogram');
+  assert.deepEqual(h.bins, [[60, 1], [70, 3], [80, 4], [90, 2]]);
+  assert.deepEqual(one('histogram([0.1, 0.2, 0.3, 0.3, 0.4], 0.1)').bins, [[0.1, 1], [0.2, 1], [0.3, 2], [0.4, 1]], '0.3 / 0.1 lands in its own bar, edges are round');
+  assert.equal(one('histogram([1...25])').width, 5, 'a round width for about √n bars');
+  assert.deepEqual(one('histogram(L, 1)', ['L = [1, 0/0, 3]']).bins.map((b) => b[1]), [1, 0, 1], 'blank (NaN) values are left out');
+  assert.match(one('histogram([1, 1000000], 0.001)').message, /wider bar/);
+  assert.match(one('2 histogram([1, 2])').message, /row of its own/);
+
+  const b = one('boxplot([62, 71, 74, 78, 81, 83, 85, 88, 90, 120])');
+  assert.equal(b.kind, 'boxplot');
+  assert.deepEqual(b.stats, { min: 62, q1: 74, median: 82, q3: 88, max: 120 });
+  assert.deepEqual(b.whiskers, [62, 90], 'whiskers stop at the last value within 1.5 IQR (88 + 21 = 109)');
+  assert.deepEqual(b.outliers, [120]);
+  assert.deepEqual([b.y, b.h], [1, 1]);
+  const placed = one('boxplot([1, 2, 3], 3, 0.5)');
+  assert.deepEqual([placed.y, placed.h], [3, 0.5]);
+  assert.match(one('boxplot([1, 2], 1, 0)').message, /height is positive/);
+});
+
 test('regression: residualText turns a fit row into data − model', () => {
   assert.equal(M.residualText('y_1 ~ m x_1 + b'), 'y_1 - (m x_1 + b)');
   assert.equal(M.residualText('y_1~ mx_1+b'), 'y_1 - (mx_1+b)', 'as the editor writes it');

@@ -146,3 +146,12 @@ danger reds too. Rejected: only darkening the dark green (then the accent fails 
   of `name` would have to parse it); a separate "computed column" button (one more control for something the header already expresses).
 - Unnamed formula columns are allowed (plotted only) because typing `x1^2` into a header is the natural first try; a name makes it a list for other rows.
 
+## 2026-12-12: statistics plots — conventions
+
+- **Quartiles:** median of each half, the median itself left out for odd counts (TI-84, most school textbooks). Rejected: interpolated quartiles
+  (R type 7) — they disagree with what students check by hand. `quantile` is the interpolated one, named differently on purpose.
+- **Histogram bars** aligned to multiples of the width (60–70, 70–80), not to the minimum: round edges are what people expect to read off.
+  Default width from √n bars rounded to 1/2/5 × 10ᵏ. Rejected: Desmos' fixed default of 1 (useless for scores out of 100).
+- **histogram/boxplot only as whole rows:** they are pictures, not numbers; inside an expression they give a clear error. Rejected: returning a
+  list of counts (would need a second name for the drawing, and `2 histogram(L)` would silently mean something odd).
+
