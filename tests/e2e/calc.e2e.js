@@ -565,6 +565,27 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'the ? panel lists what can be typed and adds an example as a row'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['x+1']);
+    await page.click('#calcGraph .graph-ctl button[data-graph=help]');
+    assert.equal(await page.isVisible('.calc-help'), true);
+    assert.equal(await page.textContent('.calc-help .gs-title'), 'What can I type?');
+    await page.click('.calc-help .help-ex:has-text("x^2 + y^2 = 9")');
+    await until(async () => (await page.$$('#calcRows .calc-row')).length >= 3, { what: 'the example row' });
+    assert.equal(await text(page, 2), 'x^2 + y^2 = 9');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
+    assert.ok((await page.$$eval('#calcRows .row-icon.graphable', (r) => r.length)) >= 2, 'the circle is drawn: it has a colour dot');
+    // the two panels don't stack, and Escape closes the help
+    await page.click('#calcGraph .graph-ctl button[data-graph=settings]');
+    assert.equal(await page.isVisible('.calc-help'), false);
+    await page.click('#calcGraph .graph-ctl button[data-graph=help]');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('.calc-help'), false);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'Calc settings has the typeset switch and it sticks'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['x^2/4']);

@@ -36,6 +36,7 @@ Inkwell is a Manifest V3 Chrome extension for notes, drawings, stickies and a De
 - A **Calculator** note type: a numbered list of expressions next to a live graph. Each row has an ✕ to delete it, and like Desmos there's always an empty row at the bottom for the next expression.
 - **Points of interest:** gray dots mark zeros, intersections between curves, maxima/minima and y-intercepts. Hover over a dot to see its coordinates, or click it to pin them.
 - **Resize the graph:** drag the divider between the expression list and the graph (or focus it and use the arrow keys). Side by side it sets the list's width; in a narrow panel, where the graph is on top, it sets the graph's height. Double-click the divider to reset. Dragging on the graph itself still pans it, and the scroll wheel zooms.
+- **Examples panel (? icon, under the wrench):** a short list of what the calculator understands (powers, roots, `mod`, `choose`, `log2`, curves, regions, lists, statistics, derivatives, sums). Click an example to add it as a row.
 - **Calc settings (wrench icon):** turn typeset math on or off, switch radians/degrees, toggle the grid, minor gridlines, axis numbers and axes, set the exact x/y view range, add axis labels, use a square grid, and choose which points of interest to show
 - **Quick calc** (the calculator icon in the header, or Ctrl+Alt+C) is a scratch calculator that isn't saved to your notes. Press **✓ Save** to keep it.
 - Plain math shows its answer (`1348 - 4` = 1344). Click the answer to copy it.

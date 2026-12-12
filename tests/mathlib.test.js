@@ -725,3 +725,13 @@ test('log2 / log10 glued bases, nthroot, and the words mod and choose between tw
   assert.equal(value('10 choose 3 + 1'), 121);
   assert.equal(one('2 mod').kind, 'error');
 });
+
+test('every example in the calculator help evaluates without an error', () => {
+  assert.ok(M.EXAMPLES.length >= 4);
+  for (const [section, items] of M.EXAMPLES) {
+    for (const [text] of items) {
+      const r = one(text);
+      assert.notEqual(r.kind, 'error', `${section}: ${text} → ${r.message}`);
+    }
+  }
+});

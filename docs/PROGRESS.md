@@ -5,6 +5,13 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: a ? panel of examples in the calculator (Inkwell 1.24.0)
+
+- Why: the calculator now has many features (lists, stats, sums, curves, `mod`, `choose`, ...) with no in-app way to discover them. New `?` button under the wrench opens a panel of clickable examples; a click adds the example as a row. Details in ARCHITECTURE "The ? help panel".
+- Files: `lib/mathlib.js` (`EXAMPLES`), `calc.js`, `app.css`, `tests/mathlib.test.js`, `tests/e2e/calc.e2e.js`, manifest 1.24.0.
+- Verified: unit tests 145 pass; `node tests/e2e/run.js calc` all pass (new test: open, add an example, panels exclusive, Escape); screenshot of the dark scheme checked by eye. Not verified: light scheme visually, narrow-width layout, screen-reader reading of the panel.
+- Known: `typeset()` returns null for rows with `=` or `{ }` (the editor doesn't use it for those), so the examples test does not assert typesetting.
+
 ## 2026-12-12: infix mod / choose, log2 / log10, nthroot (Inkwell 1.23.0)
 
 - Found by probing ~95 typed inputs through `evaluate`: `log10(1000)` gave 1000 and `log2(8)` gave 2.41 (read as log times a number), `5 choose 2` / `7 mod 3` errored, `nthroot` did not exist, and `\sqrt[n]{x}` from the editor gave NaN for negative x. All fixed in `lib/mathlib.js` (details: ARCHITECTURE "Word operators and glued log bases").

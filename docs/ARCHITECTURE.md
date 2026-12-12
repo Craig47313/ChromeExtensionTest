@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.23.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.24.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -103,6 +103,13 @@ holds an API key.
 - `log2(8)`, `log10(x)`, `log2 8`: the tokenizer turns `log<digits>` (not followed by a letter/digit/dot) into the id `log_<digits>`, the same path as `log_2`. `log` base 10 and base 2 use
   `Math.log10` / `Math.log2` (exact 3 for `log10(1000)`). A two-argument `log` typesets with the base as a subscript (`<msub>` in `toML`), like the LaTeX `\\log_{2}`.
 - `nthroot(n, x)`: real odd root of a negative (`nthroot(3, -8)` = -2), else `x^(1/n)`. The editor's `\sqrt[n]{x}` maps to it (was `(x)^(1/n)`), and it typesets back as `\sqrt[n]{x}` / `<mroot>`.
+
+### The ? help panel (`CalcEditor._buildHelp`, `toggleHelp` in `calc.js`; `InkMath.EXAMPLES`)
+
+- A second button under the wrench (`button[data-graph=help]`, icon `help`) opens `.calc-help` (same card style as the settings panel; opening one closes the other).
+  Content comes from `InkMath.EXAMPLES` in `lib/mathlib.js`: `[section, [[text, note], ...]]`. Clicking an example calls `insertRow(rows.length - 1, text)`, i.e. a new row above the trailing empty one.
+- Rule: every example must evaluate without an error on its own; `tests/mathlib.test.js` "every example in the calculator help evaluates without an error" enforces it. When you add a calculator feature, add an example.
+- Escape closes it (listener on the panel and on the button, since focus stays on the button after a click). Closes on a pointerdown outside. e2e: "the ? panel lists what can be typed and adds an example as a row".
 
 ### Lists and statistics (`[1, 2, 3]`, `[1...10]`, `L[2]`, `mean(L)`, `(L, M)`)
 
@@ -275,7 +282,7 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
 ## Testing
 
 - Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js` (math engine, contour, crop, drawing ops, shared drift, periodic
-  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 144 tests at last run.
+  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 145 tests at last run.
 - E2E: `node tests/e2e/run.js [filter ...]` (any number of name filters; the summary lists the files it ran. Until 2026-12-06 only the first
   filter was read, so a multi-filter run silently ran just one file). `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions

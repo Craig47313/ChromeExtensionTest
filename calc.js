@@ -493,8 +493,10 @@
         return b;
       };
       this.settingsBtn = btn('settings', 'Calc settings', 'wrench', () => this.toggleSettings());
+      this.helpBtn = btn('help', 'What can I type? Examples to add', 'help', () => this.toggleHelp());
       ctl.append(
         this.settingsBtn,
+        this.helpBtn,
         el('div', { class: 'ctl-gap' }),
         btn('in', 'Zoom in', 'plus', () => this.graph.zoom(1.5)),
         btn('out', 'Zoom out', 'minus', () => this.graph.zoom(1 / 1.5)),
@@ -561,20 +563,60 @@
         el('p', { class: 'gs-help' }, 'Zeros, intersections, maxima/minima and y-intercepts. Click a gray dot to pin its coordinates.'),
         seg('poi', [['all', 'All curves'], ['selected', 'Selected'], ['off', 'Off']]),
       ]);
-      this.graphEl.append(ctl, this.panel);
+      this.helpPanel = this._buildHelp();
+      this.graphEl.append(ctl, this.panel, this.helpPanel);
 
       document.addEventListener('pointerdown', (e) => {
         if (!this.panel.hidden && !this.panel.contains(e.target) && !this.settingsBtn.contains(e.target)) this.toggleSettings(false);
+        if (!this.helpPanel.hidden && !this.helpPanel.contains(e.target) && !this.helpBtn.contains(e.target)) this.toggleHelp(false);
       });
       this.panel.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') this.toggleSettings(false);
       });
+      const closeHelp = (e) => {
+        if (e.key === 'Escape' && !this.helpPanel.hidden) {
+          this.toggleHelp(false);
+          this.helpBtn.focus();
+        }
+      };
+      this.helpPanel.addEventListener('keydown', closeHelp);
+      this.helpBtn.addEventListener('keydown', closeHelp); // focus stays on the button after a click
+    }
+
+    // The ? panel: what the calculator understands, as examples that add themselves as a row when clicked (InkMath.EXAMPLES).
+    _buildHelp() {
+      const panel = el('div', { class: 'graph-settings calc-help', hidden: true, role: 'dialog' }, [
+        el('div', { class: 'gs-title' }, 'What can I type?'),
+        el('p', { class: 'gs-help' }, 'Click an example to add it as a row. Type a number after a letter for a subscript (x1 is x₁), ^ for powers, / for fractions.'),
+      ]);
+      panel.setAttribute('aria-label', 'Calculator examples');
+      for (const [section, items] of InkMath.EXAMPLES) {
+        panel.append(el('div', { class: 'gs-sec' }, section));
+        for (const [text, note] of items) {
+          panel.append(
+            el('button', { class: 'help-ex', title: `Add “${text}” as a row`, onclick: () => this.insertRow(this.rows.length - 1, text) }, [
+              el('code', {}, text),
+              el('span', {}, note),
+            ])
+          );
+        }
+      }
+      return panel;
+    }
+
+    toggleHelp(open = this.helpPanel.hidden) {
+      this.helpPanel.hidden = !open;
+      this.helpBtn.classList.toggle('on', open);
+      if (open) this.toggleSettings(false);
     }
 
     toggleSettings(open = this.panel.hidden) {
       this.panel.hidden = !open;
       this.settingsBtn.classList.toggle('on', open);
-      if (open) this._syncSettings();
+      if (open) {
+        this._syncSettings();
+        this.toggleHelp(false);
+      }
     }
 
     _set(patch) {
