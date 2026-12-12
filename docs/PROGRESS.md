@@ -5,6 +5,21 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: random numbers with a reroll button (Inkwell 1.36.0)
+
+- `random()`, `random(n)`, `randint(a, b)`, `randint(a, b, n)`. The numbers stay the same while you type (seeded per row by its id);
+  the 🎲 button on the row rolls again (stores an integer `seed` on the row, saved with the note). Help example `randint(1, 6, 20)`.
+  Finishes next-round item 7.
+- Files: `lib/mathlib.js` (`BUILTINS` random/randint, `hashText`, `rand01`, `markRandom`, `scalarArg`, `usesRandom`, `compile` 'call',
+  pass 2 of `evaluateRows`, EXAMPLES), `calc.js` (`load`/`toJSON` seed, `_rerollEl`, `_renderExtra`, `autoOperatorNames`), `app.css`
+  (`.row-reroll`), `shared/icons.js` `dice` (synced to `lib/` and `timecheck/lib/` with `scripts/sync-shared.sh`),
+  `tests/mathlib.test.js` (+1), `tests/e2e/calc.e2e.js` (+1; `openCalc` now returns the note id), `manifest.json` 1.36.0,
+  `README.md`, `docs/ARCHITECTURE.md` (new section, saved calc shape), `docs/DECISIONS.md`, `docs/PLAN.md`.
+- Verified: unit tests 162 pass; e2e `calc` all passed; screenshots of the button in light and dark checked.
+- Not verified: statistical quality beyond mean/stdev of 5000 values and every die face turning up in 600 rolls (the hash is a
+  murmur-style finaliser, fine for classroom use, not for anything that needs real randomness).
+- Known: `random( )` shows MathQuill's empty-argument box inside the brackets, like any empty call.
+
 ## 2026-12-12: the graph from the keyboard and screen readers (Inkwell 1.35.0)
 
 - The graph canvas is focusable (`role=application`, keys described by `#graphKeys`). ↑/↓ choose a curve or plot (and select its row,

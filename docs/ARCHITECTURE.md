@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.35.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.36.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -44,7 +44,9 @@ holds an API key.
 
 - **A row's `text` is plain text and is the single source of truth** (stored in the note, evaluated, graphed). The
   typeset editor is only a way to edit it. Don't store LaTeX.
-- Evaluation pipeline in `mathlib.js`: `rewrite()` (= `rewriteElements` then `rewriteIntegral`) → `tokenize` → `parseTokens`
+- Saved calc data (`note.calc`): `{ v: 2, settings, view, rows: [{ id, text, color, hidden, table?, seed? }] }`. `seed` (1.36.0, an integer,
+  only on a row whose 🎲 was pressed) picks that row's random numbers; see "Random numbers".
+- Evaluation pipeline in `mathlib.js`: `rewrite()` (= `rewriteLogBase`, `rewriteElements`, then `rewriteIntegral`) → `tokenize` → `parseTokens`
   → `compile` (closures) → `evaluate(rows)` returns one result per row (`kind`: `value | graph | func | def | slider |
   point | points | vline | implicit | param | table | regression | error | empty`; a fitted curve is `graph` with a `regression` field). Derivatives are symbolic (`derive/simp/expand`); integrals use adaptive Gauss-Kronrod 7/15.
 - Parser quirk to remember: **implicit multiplication binds looser than `/`**, so `1/2x` is `(1/2)x`. Anything that turns
@@ -339,6 +341,25 @@ holds an API key.
 - **Fit:** `slope(X, Y)`, `intercept(X, Y)`, `corr(X, Y)` (raw builtins over `fit()`: least squares, Pearson r; errors for unequal lengths, < 2 points, all-equal x). Draw the line with `y = slope(X, Y) x + intercept(X, Y)`.
 - **Not done:** `random`, `sort` by another list, lists in restrictions, tables, regression, histograms.
   (User functions already work on lists: `f(x) = x^2 + 1` then `f(L)` is `[2, 5, 10]`, because the body's operators broadcast.)
+
+### Random numbers (`random()`, `random(n)`, `randint(a, b)`, `randint(a, b, n)`) — 1.36.0
+
+- Names are in `BUILTINS` (for the tokenizer and argument counts; their functions are never called) and in MathQuill's `autoOperatorNames`.
+- Values must not change while the user types (every keystroke re-evaluates everything). So in `evaluateRows` pass 2, a row whose
+  text matches `usesRandom` (`/\brand(om|int)\s*\(/`) gets `markRandom(parsed, seed)`: a walk over the parsed row tags each
+  random/randint call node with `rs` (seed) and `ro` (its place in walk order). `seed` = `row.seed` if it is an integer, else
+  `hashText(row.id)` (FNV-1a; `row i` when there is no id). `compile` turns the node into a closure over (rs, ro): value k is
+  `rand01(rs, ro, k)` (an integer hash, not a stream), so any number of compiles of the same parse give the same numbers.
+- `random()` ∈ [0, 1); `random(n)` a list of n; `randint(a, b)` = ceil(min) + floor(u × (count)) up to floor(max), error when no whole
+  number lies between; `randint(a, b, n)` a list. n is rounded, must be ≥ 1 and ≤ `MAX_LIST` (10 000). List arguments are an error.
+  In a graph (`y = x + random()`) it is a constant; in `f(x) = random()` the same number for every x (as Desmos).
+- UI: `CalcEditor._renderExtra` adds `button.row-reroll` (icon `dice`, in `shared/icons.js`) to a row (not an error) whose text uses
+  them. Click: `row.seed` = a new `Math.random()` 31-bit integer, `update()`, `onChange()`, focus back on the rebuilt button.
+  Rows that only use a variable defined with random (`total(L)`) get no button: the seed lives on the defining row.
+- `load` keeps an integer `seed`; `toJSON` writes it only when present. Older versions drop it (the row then rolls by its id).
+- Tests: `tests/mathlib.test.js` "random() and randint() …" (stable per id, seed changes them, two calls differ, dice faces, uniform
+  mean/stdev on 5000, errors); `tests/e2e/calc.e2e.js` "random numbers stay put …" (edit elsewhere keeps them, 🎲 changes them, focus,
+  saved seed, same after reload, `random` typesets as one operator name).
 
 ### Sums and products (`sum`, `prod`; AST node `{ t: 'sum', op: '+'|'*', body, v, lo, hi }`)
 

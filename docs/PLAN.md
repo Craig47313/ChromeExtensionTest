@@ -17,12 +17,13 @@ Last updated: 2026-12-12.
 4. ~~Tables: per-column colours, lines between points, drag a plotted point to edit its cell.~~ Done in 1.34.0.
 5. Fits: weights, a restricted range `y_1 ~ m x_1 + b {x_1 < 10}`.
 6. ~~Keyboard / screen reader access to the graph~~ done in 1.35.0 (trace, points of interest, live region). Left: hearing it with a real screen reader.
-7. Small parser gaps: ~~`log_{x+1}(8)`~~ done in 1.35.0; `random()` with a reroll button (in progress, 1.36.0); ~~`typeset()` for `=` and `{ }`~~ dropped (unused by the app).
+7. ~~Small parser gaps~~: `log_{x+1}(8)` done in 1.35.0; `random()` / `randint()` with a reroll button done in 1.36.0; `typeset()` for `=` and `{ }` dropped (unused by the app).
 8. Timecheck 0.8.4: check Chrome's prompt for the two new host permissions on a real profile updated from 0.8.3 (**needs a person**).
 9. Store listing prep for Inkwell and Timecheck (screenshots, descriptions). **Needs the user's go-ahead** before anything is published.
 
 ## Done this session (2026-12-12), newest first
 
+- 1.36.0: `random()`, `randint()` with a 🎲 reroll button (seeded per row, stable while typing).
 - 1.35.0: the graph from the keyboard and screen readers (↑↓ choose, ←→ trace, Page Up/Down points of interest, live region); log bases like `log_{x+1}(8)` and `log_2.5(8)`.
 - 1.34.0: table columns: colour dot, points / line / both, drag points on the graph (cells follow, 0.1 grid).
 - 1.33.0: Copy graph as image (calc note menu).

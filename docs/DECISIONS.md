@@ -200,3 +200,14 @@ danger reds too. Rejected: only darkening the dark green (then the accent fails 
 - **Spoken labels come from the row text**, lightly rewritten for speech (x₁, θ, ², minus sign). Rejected: MathQuill's mathspeak
   (only exists for mounted rows, and is verbose: "y equals sine left parenthesis x right parenthesis").
 
+## 2026-12-12: random numbers are hashed from a per-row seed
+
+- **Value = hash(seed, place in row, index)**, the seed being the row's `seed` or a hash of its id. Every evaluation (each keystroke)
+  gives the same numbers, and two `random()` calls in one row differ. Rejected: `Math.random()` at evaluation (numbers jump on every
+  keystroke and every graph redraw); a seeded stream consumed in call order (the order of compiles varies: lazy definitions, a row
+  compiled twice for graph and value, so the same call would get different numbers).
+- **The seed lives on the row that has the call**, and only after the first 🎲 press, so existing notes don't change shape.
+  Rejected: one seed per note with a global "reroll all" (rolling one die would reroll every other row's numbers).
+- `randint` included because dice and "pick a number from 1 to 30" are the common classroom uses; `random(L)` (pick from a list)
+  left out: `L[randint(1, length(L))]` does it.
+

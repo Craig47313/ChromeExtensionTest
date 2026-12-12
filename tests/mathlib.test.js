@@ -949,3 +949,30 @@ test('regression: clear messages for what can’t be fitted', () => {
   assert.deepEqual(fixed[2].regression.params.map((p) => p.name), ['b'], 'a defined name is a constant, not an unknown');
   near(fitParams(fixed[2]).b, 1, 1e-12);
 });
+
+test('random() and randint(): numbers that stay put until the row is given a new seed', () => {
+  const ev = (rows) => M.evaluate(rows).map((r) => (r.kind === 'error' ? `error: ${r.message}` : r.value));
+  const [a, b, c] = ev([{ id: 'r1', text: 'random()' }, { id: 'r2', text: 'random()' }, { id: 'r3', text: 'random() + random()' }]);
+  assert.ok(a >= 0 && a < 1 && b >= 0 && b < 1);
+  assert.notEqual(a, b, 'two rows, two numbers');
+  assert.deepEqual(ev([{ id: 'r1', text: 'random()' }]), [a], 'the same row (id) gives the same number on every evaluation');
+  const [x, y] = ev([{ id: 'r3', text: 'random()' }, { id: 'r3', text: 'random()', seed: 7 }]);
+  assert.notEqual(x, y, 'a seed on the row gives other numbers');
+  assert.deepEqual(ev([{ id: 'r3', text: 'random()', seed: 7 }]), [y], 'and the same ones again');
+  assert.ok(c > 0 && c < 2 && c !== 2 * ev([{ id: 'r3', text: 'random()' }])[0], 'two calls in one row are two numbers');
+  const [d1, dice] = ev([{ text: 'randint(1, 6)' }, { text: 'randint(1, 6, 600)' }]);
+  assert.ok(Number.isInteger(d1) && d1 >= 1 && d1 <= 6);
+  assert.equal(dice.length, 600);
+  assert.ok(dice.every((v) => Number.isInteger(v) && v >= 1 && v <= 6));
+  for (let k = 1; k <= 6; k++) assert.ok(dice.filter((v) => v === k).length > 60, `each face turns up (${k})`);
+  const [, m, sd] = ev([{ text: 'L = random(5000)' }, { text: 'mean(L)' }, { text: 'stdev(L)' }]);
+  near(m, 0.5, 0.02, 'uniform: mean ½');
+  near(sd, Math.sqrt(1 / 12), 0.01, 'and stdev √(1/12)');
+  assert.deepEqual(ev([{ text: 'd = randint(1, 6) + randint(1, 6)' }, { text: 'd - d' }]).slice(1), [0], 'a defined variable keeps its value');
+  assert.equal(M.evaluate([{ text: 'y = x + random()' }])[0].kind, 'graph');
+  assert.match(ev([{ text: 'random(0)' }])[0], /isn’t a count/);
+  assert.match(ev([{ text: 'random(1, 2)' }])[0], /random\(n\) is a list/);
+  assert.match(ev([{ text: 'randint(1.5, 1.7)' }])[0], /whole number between/);
+  assert.match(ev([{ text: 'random(20000)' }])[0], /too long/);
+  assert.equal(M.fromLatex(M.toLatex('randint(1, 6)')), 'randint(1,6)');
+});

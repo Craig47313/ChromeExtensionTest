@@ -140,6 +140,7 @@
         .filter((r) => r && typeof r.text === 'string')
         .map((r, i) => {
           const row = { id: r.id || newId(), text: r.text, color: r.color || COLORS[i % COLORS.length], hidden: !!r.hidden };
+          if (Number.isInteger(r.seed)) row.seed = r.seed; // random() / randint() numbers of this row (1.36.0)
           if (r.table && Array.isArray(r.table.cols) && r.table.cols.length) {
             row.table = {
               cols: r.table.cols.map((c) => {
@@ -170,8 +171,9 @@
         v: 2,
         settings: { ...this.settings },
         view: { ...this.graph.view },
-        rows: rows.map(({ id, text, color, hidden, table }) => {
+        rows: rows.map(({ id, text, color, hidden, table, seed }) => {
           const out = { id, text, color, hidden };
+          if (Number.isInteger(seed)) out.seed = seed;
           if (table) out.table = { cols: table.cols.map((c) => ({ name: c.name, cells: trimCells(c.cells, table), ...(c.formula ? { formula: c.formula } : {}), ...columnLooks(c) })) };
           return out;
         }),
@@ -424,7 +426,7 @@
         charsThatBreakOutOfSupSub: '+-=<>', // x^2+1: the + leaves the exponent
         autoCommands: 'pi tau phi theta sqrt int infty sum prod', // typing int gives ∫ with boxes for its limits
         // no asin/acos/atan: typing "a sin" would join into one name, read as arcsin. Typed "asin" is a·sin; arcsin or sin^-1 for the inverse.
-        autoOperatorNames: 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius',
+        autoOperatorNames: 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius',
         handlers: {
           edit: () => {
             // Only what is typed in the focused row counts: loading and re-laying-out the editor must not rewrite stored text.
@@ -541,6 +543,23 @@
           label: headerText(col),
         };
       });
+    }
+
+    // 🎲 on a row with random() / randint(): a new seed, so new numbers (the same text keeps its numbers while you type).
+    _rerollEl(row) {
+      const b = el('button', { class: 'row-reroll', title: 'New random numbers', html: InkIcons.svg('dice', 16) });
+      b.setAttribute('aria-label', 'New random numbers for this row');
+      b.addEventListener('click', () => {
+        let seed;
+        do seed = Math.floor(Math.random() * 2 ** 31);
+        while (seed === row.seed);
+        row.seed = seed;
+        this.update();
+        this.onChange();
+        const again = this.els.get(row.id) && this.els.get(row.id).extra.querySelector('.row-reroll');
+        if (again) again.focus(); // the row's extra was rebuilt: keep focus on the button for another roll
+      });
+      return b;
     }
 
     // How the graph's keyboard trace names a row: its text with subscripts (y₁), or "table x₁, y₁"; "row 3" when it has no text.
@@ -950,6 +969,7 @@
       }
 
       extra.textContent = '';
+      if (res.kind !== 'error' && /\brand(om|int)\s*\(/.test(row.text)) extra.appendChild(this._rerollEl(row));
       if (res.regression) extra.appendChild(this._fitEl(res.regression, row));
       if (res.kind === 'histogram' || res.kind === 'boxplot') extra.appendChild(this._statsEl(res));
       if (res.symbolic && res.kind !== 'error') extra.appendChild(el('div', { class: 'row-sym', title: 'The derivative, worked out', html: `<span class="eq">=</span>${InkMath.toMathML(res.symbolic)}` }));

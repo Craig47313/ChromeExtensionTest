@@ -2,13 +2,15 @@ const assert = require('node:assert');
 const { openInkwell, until } = require('./lib');
 
 async function openCalc(page, rows) {
-  await page.evaluate(async (rows) => {
+  const id = await page.evaluate(async (rows) => {
     const n = Store.createNote({ type: 'calc', title: 'Calc test', calc: { v: 2, rows: rows.map((text) => ({ text })) } });
     await Store.put(n);
     await Store.requestOpen(n.id);
+    return n.id;
   }, rows);
   await page.waitForSelector('#calcRows .calc-row');
   await page.waitForTimeout(700);
+  return id;
 }
 const extra = (page) => page.$$eval('#calcRows .row-extra', (r) => r.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
 const row = (n) => `#calcRows .calc-row:nth-child(${n})`;
@@ -600,6 +602,45 @@ module.exports = {
     await page.reload();
     await page.waitForTimeout(800);
     assert.equal(await page.$('#typesetMath'), null, 'the old Appearance switch is gone');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+  async 'random numbers stay put while typing; 🎲 rolls again, and the seed is saved with the note'() {
+    const { ctx, page, errors } = await openInkwell();
+    const id = await openCalc(page, ['L = randint(1, 6, 5)', 'total(L)']);
+    const vals = async () => (await extra(page)).slice(0, 2).join(' | ');
+    const first = await vals();
+    assert.match(first, /^= ?\[\d, \d, \d, \d, \d\] \| = ?\d+$/, first);
+    assert.ok(await page.$(`${row(1)} .row-reroll`), 'a row with randint has a 🎲 button');
+    assert.equal(await page.$(`${row(2)} .row-reroll`), null, 'a row that only uses it does not');
+    // typing in another row doesn't change them
+    await typeIn(page, 3, '1+1');
+    assert.equal(await vals(), first, 'same numbers after an edit elsewhere');
+    await page.click(`${row(1)} .row-reroll`);
+    await page.waitForTimeout(200);
+    const second = await vals();
+    assert.notEqual(second, first, 'new numbers (1 in 7776 that they match by chance)');
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'row-reroll', 'focus stays on the button for another roll');
+    let saved;
+    await until(async () => {
+      const n = await page.evaluate((id) => Store.get(id), id);
+      saved = n.calc.rows[0].seed;
+      return Number.isInteger(saved);
+    }, { what: 'the seed is saved' });
+    await page.reload();
+    await page.waitForTimeout(800);
+    await page.evaluate((id) => Store.requestOpen(id), id);
+    await page.waitForSelector('#calcRows .calc-row');
+    await page.waitForTimeout(500);
+    assert.equal(await vals(), second, 'the same numbers after a reload');
+    // typed in the editor: random is one upright name, not r·a·n·d·o·m
+    await typeIn(page, 3, '');
+    await page.keyboard.press('End');
+    await page.keyboard.type('+random()');
+    await page.waitForTimeout(200);
+    assert.match((await extra(page))[2], /= ?2\.\d/, `the third row is 1 + 1 + random(): ${await text(page, 3)} → ${(await extra(page))[2]}`);
+    assert.ok(await page.$(`${row(3)} .row-mq .mq-operator-name`), 'random typesets as one upright name');
+    assert.ok(await page.$(`${row(3)} .row-reroll`));
     assert.deepEqual(errors, []);
     await ctx.close();
   },
