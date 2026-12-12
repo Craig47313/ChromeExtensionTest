@@ -1009,6 +1009,7 @@
         const pm = Number.isFinite(se) && se > 0 ? el('span', { class: 'fit-se', title: `± one standard error (${reg.points - reg.params.length} spare point${reg.points - reg.params.length === 1 ? '' : 's'})` }, ` ± ${InkMath.format(se, 2)}`) : '';
         wrap.append(el('span', { class: 'fit-item' }, [el('i', {}, showName(name)), ` = ${InkMath.format(value, 6)}`, pm]), ' ');
       }
+      if (reg.of) wrap.appendChild(el('span', { class: 'fit-item fit-of', title: 'The { } after the fit picks these data points' }, `${reg.points} of ${reg.of} points`));
       if (Number.isFinite(reg.r2)) {
         // r² for a straight line, R² (the coefficient of determination) for any other model
         const simple = reg.linear && reg.params.length <= 2;

@@ -133,4 +133,21 @@ module.exports = {
     assert.deepEqual(errors, []);
     await ctx.close();
   },
+  async 'a fit over part of the data: y₁ ~ m x₁ + b {x₁ < 5} uses 4 of 6 points'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, [
+      { text: 'table', table: { cols: [{ name: 'x_1', cells: ['1', '2', '3', '4', '5', '6'] }, { name: 'y_1', cells: ['2', '4', '6', '8', '20', '30'] }] } },
+      { text: 'y_1 ~ m x_1 + b {x_1 < 5}' },
+    ]);
+    const fit = (await extra(page))[1];
+    assert.match(fit, /m = 2\b/, fit);
+    assert.match(fit, /b = 0\b/, fit);
+    assert.match(fit, /4 of 6 points/, 'says how many points the { } kept');
+    assert.match(fit, /r² = 1\b/, 'r² over the points used');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
+    const [r, g, b] = await pixel(page, 3.5, 7);
+    assert.ok(!(r > 200 && g > 200 && b > 200), 'the fitted line y = 2x is drawn');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
 };

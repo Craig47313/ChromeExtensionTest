@@ -942,7 +942,7 @@ test('regression: clear messages for what can’t be fitted', () => {
   assert.match(fitTable([1], [1], ['y_1 ~ m x_1 + b'])[1].message, /needs at least 2 data points/);
   const two = fitTable([1, 2, 3], [1, 2, 3], ['y_1 ~ m x_1', 'y_1 ~ m x_1 + b']);
   assert.match(two[1].message, /“m” is fitted or defined in more than one row/);
-  assert.match(fitTable([1, 2, 3], [1, 2, 3], ['y_1 ~ m x_1 {x > 0}'])[1].message, /restriction only works/);
+  assert.match(fitTable([1, 2, 3], [1, 2, 3], ['y_1 ~ m x_1 {x > 0}'])[1].message, /put a list in it/, 'a { } on a fit picks data points (1.37.0); x alone picks nothing');
   assert.match(one('~ m').message, /Nothing before “~”/);
   assert.match(one('a ~ b ~ c').message, /Only one “~”/);
   const fixed = fitTable([1, 2, 3], [3, 5, 7], ['m = 2', 'y_1 ~ m x_1 + b']);
@@ -976,3 +976,27 @@ test('random() and randint(): numbers that stay put until the row is given a new
   assert.match(ev([{ text: 'random(20000)' }])[0], /too long/);
   assert.equal(M.fromLatex(M.toLatex('randint(1, 6)')), 'randint(1,6)');
 });
+
+test('a fit over part of the data: { } after a regression picks the data points', () => {
+  const T = { text: 'table', table: { cols: [{ name: 'x_1', cells: ['1', '2', '3', '4', '5', '6'] }, { name: 'y_1', cells: ['2', '4', '6', '8', '20', '30'] }] } };
+  const fit = (t) => M.evaluate([T, { text: t }])[1];
+  const all = fit('y_1 ~ m x_1 + b');
+  assert.equal(all.regression.points, 6);
+  assert.equal(all.regression.of, null, 'no { }: nothing to say');
+  const part = fit('y_1 ~ m x_1 + b {x_1 < 5}');
+  near(part.regression.params[0].value, 2, 1e-12);
+  near(part.regression.params[1].value, 0, 1e-12);
+  assert.deepEqual([part.regression.points, part.regression.of], [4, 6]);
+  near(part.regression.r2, 1, 1e-12, 'r² over the points used');
+  assert.equal(fit('y_1 ~ m x_1 + b {2 <= x_1 <= 4}').regression.points, 3, 'a chain');
+  assert.equal(fit('y_1 ~ m x_1 + b {y_1 < 10}').regression.points, 4, 'any list of the data');
+  const curved = fit('y_1 ~ a e^(k x_1) {x_1 > 2}');
+  assert.equal(curved.regression.points, 4, 'non-linear models too');
+  assert.notEqual(curved.regression.params[1].value, fit('y_1 ~ a e^(k x_1)').regression.params[1].value);
+  assert.match(fit('y_1 ~ m x_1 + b {m < 3}').message, /can’t use what is being fitted/);
+  assert.match(fit('y_1 ~ m x_1 + b {x < 3}').message, /put a list in it/);
+  assert.match(fit('y_1 ~ m x_1 + b {x_1 < 2}').message, /the \{ \} leaves 1/);
+  // the restriction is part of the cache key: changing it refits
+  assert.notEqual(fit('y_1 ~ m x_1 + b {x_1 < 6}').regression.params[0].value, part.regression.params[0].value);
+});
+

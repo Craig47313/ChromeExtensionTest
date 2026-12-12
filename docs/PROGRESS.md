@@ -5,6 +5,17 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-12: fit over part of the data (Inkwell 1.37.0)
+
+- `y_1 ~ m x_1 + b {x_1 < 10}` fits only the data points where the condition holds (any list of the data, chains like `{2 <= x_1 <= 4}`,
+  linear and non-linear models). The fit shows "4 of 6 points". Before, a `{ }` on a fit was an error. Help example added.
+  Next-round item 5, half: weights were not done (no clear notation; see DECISIONS).
+- Files: `lib/mathlib.js` (`regress` keep/use, `fitKey` includes the restriction, `of` in the result, restriction check allows
+  `regression`, EXAMPLES), `calc.js` (`_fitEl` chip `.fit-of`), `tests/mathlib.test.js` (+1, and one old assertion changed: `{x > 0}` on
+  a fit now says "put a list in it" instead of "restriction only works…"), `tests/e2e/fit.e2e.js` (+1), `manifest.json` 1.37.0,
+  `README.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/PLAN.md`.
+- Verified: unit tests 163 pass; e2e `fit` all passed; editor round trip of `y_1 ~ m x_1 + b {x_1 < 5}` evaluates the same.
+
 ## 2026-12-12: random numbers with a reroll button (Inkwell 1.36.0)
 
 - `random()`, `random(n)`, `randint(a, b)`, `randint(a, b, n)`. The numbers stay the same while you type (seeded per row by its id);

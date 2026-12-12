@@ -211,3 +211,12 @@ danger reds too. Rejected: only darkening the dark green (then the accent fails 
 - `randint` included because dice and "pick a number from 1 to 30" are the common classroom uses; `random(L)` (pick from a list)
   left out: `L[randint(1, length(L))]` does it.
 
+## 2026-12-12: fits over part of the data; no weights yet
+
+- **`{ }` after a fit picks data points**, read per point (`{x_1 < 10}` keeps the points whose x₁ is under 10). Same braces as graph
+  restrictions, so nothing new to learn. The curve is still drawn everywhere (as Desmos does), so you can see how the model extrapolates.
+  Rejected: drawing the curve only over the kept range (hides the extrapolation, which is often the point of fitting part of the data).
+- **Weights deferred.** School calculators have no standard notation for weighted fits; candidates (`weights w_1` after the model,
+  `{weight = w_1}`) are either new syntax or overload `{ }`. Mathematically `sqrt(w_1) y_1 ~ sqrt(w_1)(m x_1 + b)` gives the weighted
+  estimates today, but then no curve is drawn and R² is computed on the scaled values, so it is not offered as the answer.
+

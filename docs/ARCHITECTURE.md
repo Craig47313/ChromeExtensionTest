@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.36.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.37.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
@@ -181,7 +181,8 @@ holds an API key.
 
 ### Regression rows (`y_1 ~ m x_1 + b`; `splitTilde`, `regress`, `getFit`, `levenbergMarquardt`, `leastSquares`, `periodogramPeaks`, `residualText` in `mathlib.js`; `_fitEl`, `addResiduals`, `addExample` in `calc.js`)
 
-- Syntax: `data ~ model`, one `~` outside brackets (`splitTilde`, checked in `parseRow` before `=`/`<`; no `=` allowed, no `{ }` restriction).
+- Syntax: `data ~ model`, one `~` outside brackets (`splitTilde`, checked in `parseRow` before `=`/`<`; no `=` allowed). Since 1.37.0 a
+  `{ }` restriction after it picks data points (see "Fit over part of the data" below).
   Parsed to `{ kind: 'regression', lhs, rhs }`. The editor: MathQuill types `~` as `\sim` (a binary operator); `fromLatex` maps `\sim` → `~`
   (`LATEX_WORDS.sim`), `toLatex` writes `\sim `, `typeset` uses `<mo>∼</mo>`, `normalize` maps U+223C `∼` → `~`.
 - **Unknowns** (`p.fitNames`): every name in lhs/rhs that `missingNames` reports (single letter, optional `_subscript`, not defined, not a constant,
@@ -253,6 +254,14 @@ holds an API key.
   Probe scripts used while building this (not in the repo): data sets tides / fast / slow / temp / noisy / damped / deg / period / nonunif / big2000 /
   sum2 / tan / cos2 / exp / logistic, all fit to R² ≥ 0.988 (the noisy ones at their noise floor).
 
+- **Fit over part of the data** (1.37.0): `y_1 ~ m x_1 + b {x_1 < 10}`. `regress` collects the lists the conditions read (`listsIn`
+  on each side of each `p.restrict` condition), checks they have the data's length, and builds `keep(k)` = `restriction(p, listNames)`
+  evaluated with each list at index k; `use` (the data indices fitted) skips k where it is false. Errors: a condition using an unknown
+  ("can’t use what is being fitted"), no list in it ("put a list in it, like {x_1 < 10}"), a list of another length, and too few points
+  ("… (the { } leaves 1)"). The result carries `of` = the data length when there is a `{ }` (else null); `_fitEl` shows a chip
+  `.fit-of` "4 of 6 points". r², standard errors and the curve use only the kept points; the curve is drawn over the whole graph.
+  `fitKey` includes `p.restrict` and the values of names in it, so editing the `{ }` refits (memoFit). The restriction check in
+  the row results allows kind `regression`. Weights are not supported (see DECISIONS).
 ### Statistics plots (`histogram`, `boxplot`, `quartile`, `quantile`; `statsPlot`, `quartiles`, `niceWidth` in `mathlib.js`; `_drawHistogram`, `_drawBoxplot` in `lib/graph.js`; `_statsEl` in `calc.js`) — 1.29.0
 
 - `quartile(L, k)`, k = 0…4: `quartiles(L)` = [min, Q1, median, Q3, max], Q1/Q3 = medians of the lower/upper half with the middle value left out
