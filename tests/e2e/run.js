@@ -2,6 +2,16 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Timecheck's planner tests schedule blocks from "now". Late in the evening those run past a block pinned at 11 PM or wrap past
+// midnight, so the result depended on when the run started (CI, in UTC, failed at 21:45). Unless TZ is set, this process and the
+// browser it launches (Playwright passes process.env on) run in a fixed-offset zone where it is late morning now: 11:00–11:59.
+// Set TZ yourself to test another hour, e.g. TZ=Etc/GMT+5.
+function lateMorningZone(utcHour) {
+  const off = 11 - utcHour; // −12 … +11: every Etc/GMT zone in that range exists (their sign is reversed: Etc/GMT-7 is UTC+7)
+  return off === 0 ? 'Etc/GMT' : off > 0 ? `Etc/GMT-${off}` : `Etc/GMT+${-off}`;
+}
+if (!process.env.TZ) process.env.TZ = lateMorningZone(new Date().getUTCHours());
+
 (async () => {
   // Any number of name filters: `run.js calc draw` runs the files whose name contains "calc" or "draw". No filter runs everything.
   const filters = process.argv.slice(2);

@@ -721,7 +721,14 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
 - E2E: `node tests/e2e/run.js [filter ...]` (any number of name filters; the summary lists the files it ran. Until 2026-12-06 only the first
   filter was read, so a multi-filter run silently ran just one file). `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions
-  loaded (`--headless=new`). Files: a11y, queue, breaks, activities, allow, advance, link, calc, draw, notes, ptable, resize, table, fit, stats.
+  loaded (`--headless=new`). Files: a11y, queue, breaks, activities, allow, advance, link, calc, draw, notes, ptable, resize, table, fit, stats,
+  graphkeys.
+- **Time zone of the e2e run** (2026-12-13): unless `TZ` is set, `run.js` sets `process.env.TZ` to the `Etc/GMT±N` zone where it is
+  11:00–11:59 now (`lateMorningZone(utcHour)`), before anything launches; Chromium inherits it (Playwright passes `process.env`), and so
+  does Node's own `Date`. Reason: the planner tests schedule from "now", and after about 21:30 local their blocks ran past a block pinned
+  at 11 PM or wrapped past midnight (CI in UTC failed `queue.e2e.js` at 21:45). To test another hour, set it: `TZ=Etc/GMT+5 node
+  tests/e2e/run.js queue` (Etc signs are reversed: `Etc/GMT+5` is UTC−5). The planner's behaviour late at night is therefore not covered
+  by e2e; `timecheck/tests/planner.test.js` covers the day logic with explicit times.
 - **Accessibility:** `tests/e2e/a11y.e2e.js` runs axe-core (WCAG 2.0/2.1 A+AA and best-practice) on the Timecheck planner, panel, settings, task dialog, blocks editor, activity page, guide and gate
   page and on Inkwell's list, a calculator note and a text note, light and dark; any violation fails. It needs axe-core (`npm i --no-save axe-core`, or
   `AXE_PATH`; CI installs it). axe is injected with `page.evaluate(source)`, not `addScriptTag` (the extension CSP forbids inline scripts).

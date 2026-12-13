@@ -5,6 +5,21 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: e2e runs no longer depend on the hour (CI fix)
+
+- CI failed on the 1.47.0 commit (ad460cb) in `queue.e2e.js`, "reorder … set a time": "a block at 11 PM comes last". It was not
+  caused by that commit. The job ran at 21:45 UTC.
+  - The test pins a block at 23:00. The unpinned blocks are scheduled from "now", so late in the evening one of them lands after
+    23:00.
+  - "classes and set-time blocks route the times" breaks the same way: it puts a block at now + 2 h, which wraps past midnight.
+  - Reproduced locally with `TZ=Etc/GMT+5` (22:49 local): both tests failed.
+- Fix: `tests/e2e/run.js` sets `TZ` to a fixed-offset zone where it is late morning, unless `TZ` is already set (`lateMorningZone`;
+  see ARCHITECTURE "Time zone of the e2e run"). Checked that every UTC hour maps to 11:xx.
+- Product behaviour unchanged. Placing a block after a pinned 11 PM block when the evening is full is what the planner should do.
+- Files: `tests/e2e/run.js`, `docs/ARCHITECTURE.md`.
+- Verified: `node tests/e2e/run.js queue` with no TZ (UTC 03:5x, so Etc/GMT-7, 11:5x local): 5/5 passed. Full run `AXE_PATH=… node tests/e2e/run.js` with no TZ: all 16 files passed (67 tests, about 11 min). Unit tests: 171 pass (unchanged).
+- Not verified: the CI run itself until it reports (the next push).
+
 ## 2026-12-13: move a slider point from the keyboard (Inkwell 1.48.0)
 
 - The keyboard route for 1.46.0's draggable points, and next-round item 1 of the report (Version 3).
