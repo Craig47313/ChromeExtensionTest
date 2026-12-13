@@ -116,6 +116,16 @@
     return parts.length === 2 && depth === 0 ? parts.map((p) => p.trim()) : null;
   }
 
+  // The largest 1, 2 or 5 × 10^k not above s (0 for anything that isn't a positive number): a round step for a dragged slider.
+  function niceStep(s) {
+    if (!(s > 0) || !Number.isFinite(s)) return 0;
+    const p = 10 ** Math.floor(Math.log10(s));
+    const m = s / p;
+    return (m >= 5 ? 5 : m >= 2 ? 2 : 1) * p;
+  }
+  // Point rows are checked against at most this many sliders for which ones move them (each check evaluates the sheet once).
+  const MAX_PROBED_SLIDERS = 24;
+
   // "x1", "x_1", " a " → the variable name a slider row has ("x_1", "a").
   const plainName = (text) => text.replace(/\s+/g, '').replace(/^([A-Za-z])_?(\d+)$/, '$1_$2');
 
@@ -807,59 +817,178 @@
       return said || `row ${i + 1}`;
     }
 
-    // Which sliders a point row moves: { x: slider row id | null, y: … }, or null. Only a coordinate that is just the
-    // variable counts; (a, a) moves a by x. (1.46.0)
-    _pointDragTargets(row, sliders) {
+    // Which sliders a point row moves (1.46.0; expressions 1.50.0): { x: slider row id | null, y: …, direct: [bool, bool] }, or null.
+    // A coordinate that is just a slider's variable moves that slider directly. Any other coordinate moves the one slider it depends
+    // on (`deps`, from `_pointDeps`) and is solved for while dragging. (a, a^2): x moves a, y rides along; (a + b, b): y moves b and
+    // x moves a; (a + b, a − b): nothing (both coordinates need both sliders).
+    _pointDragTargets(row, sliders, deps) {
       const parts = pointParts(row.text);
       if (!parts) return null;
-      const xs = sliders.get(plainName(parts[0]));
-      let ys = sliders.get(plainName(parts[1]));
-      if (ys === xs) ys = null;
-      return xs || ys ? { x: xs ? xs.id : null, y: ys ? ys.id : null } : null;
+      const direct = parts.map((p) => sliders.get(plainName(p)) || null);
+      const found = deps && deps.get(row.id);
+      const cand = [0, 1].map((k) => (direct[k] ? [direct[k].id] : found ? found[k] : []));
+      let ax = cand[0].length === 1 ? cand[0][0] : null;
+      let ay = cand[1].length === 1 ? cand[1][0] : null;
+      if (ay && ay === ax) ay = null;
+      if (!ax && ay && cand[0].length === 2 && cand[0].includes(ay)) ax = cand[0].find((id) => id !== ay);
+      if (!ay && ax && cand[1].length === 2 && cand[1].includes(ax)) ay = cand[1].find((id) => id !== ax);
+      if (!ax && !ay) return null;
+      return { x: ax, y: ay, direct: [!!direct[0] && direct[0].id === ax, !!direct[1] && direct[1].id === ay] };
     }
 
-    // A point dragged on the graph moves its sliders: the value at the pointer, on the slider's own step if it has one
-    // (from its low end), else rounded to the graph's grid step. Limits don't stop it (the slider widens to show it).
+    // For each point row with a coordinate that is more than a slider's variable or a number: the sliders each coordinate depends
+    // on, Map row id → [[slider ids for x], [… for y]]. Each slider is nudged once and the sheet evaluated again (`_probe`, about
+    // 0.2 ms on a typical sheet). Cached until a row other than a slider's value changes, so a playing slider doesn't redo it.
+    _pointDeps(sliders) {
+      if (!sliders.size) return null;
+      const points = [];
+      let need = false;
+      this.rows.forEach((row, i) => {
+        if (this.results[i].kind !== 'point') return;
+        points.push(i);
+        const parts = pointParts(row.text);
+        if (parts && parts.some((p) => !sliders.has(plainName(p)) && /[^\d\s.,+\-−]/.test(p))) need = true;
+      });
+      if (!need) return null;
+      const key = `${this.settings.angle}\n${this.rows.map((row, i) => `${row.id}:${this.results[i].kind === 'slider' ? `${this.results[i].name}=#` : row.text}`).join('\n')}`;
+      if (this._depsKey === key) return this._deps;
+      const deps = new Map(points.map((i) => [this.rows[i].id, [[], []]]));
+      const same = (p, q) => p === q || (Number.isNaN(p) && Number.isNaN(q)) || Math.abs(p - q) <= 1e-12 * (1 + Math.abs(p));
+      for (const s of [...sliders.values()].slice(0, MAX_PROBED_SLIDERS)) {
+        const v = this.results[this.rows.indexOf(s)].value;
+        const probe = this._probe(new Map([[s.id, v + 1.37e-3 * Math.max(1, Math.abs(v))]]));
+        for (const i of points) {
+          const a = this.results[i].point;
+          const b = probe[i] && probe[i].kind === 'point' ? probe[i].point : [NaN, NaN];
+          for (const k of [0, 1]) if (!same(a[k], b[k])) deps.get(this.rows[i].id)[k].push(s.id);
+        }
+      }
+      this._depsKey = key;
+      this._deps = deps;
+      return deps;
+    }
+
+    // The sheet evaluated with some sliders at other values (Map slider row id → number); nothing on screen changes.
+    _probe(values) {
+      const rows = this.rows.map((r, i) => (values.has(r.id) ? { ...r, text: `${this.results[i].name} = ${values.get(r.id)}` } : r));
+      return InkMath.evaluate(rows, { angle: this.settings.angle });
+    }
+
+    // Solve "coordinate k of point row i = target" for one slider, other sliders as in `fixed` (Map id → value) else as they are.
+    // Secant steps from the slider's value (so (c^2, …) dragged right from c = 1 finds c = 2, not −2). Returns the closest value it
+    // reached and the slope there ({ value, slope }), or null when the coordinate isn't a number at the start. (1.50.0)
+    _solveCoord(i, k, sliderId, target, fixed) {
+      const si = this.rows.findIndex((r) => r.id === sliderId);
+      const at = (s) => {
+        const values = new Map(fixed);
+        values.set(sliderId, s);
+        const r = this._probe(values)[i];
+        return r && r.kind === 'point' ? r.point[k] : NaN;
+      };
+      let s0 = fixed.has(sliderId) ? fixed.get(sliderId) : this.results[si].value;
+      let f0 = at(s0);
+      if (!Number.isFinite(f0)) return null;
+      let s1 = s0 + 1e-3 * Math.max(1, Math.abs(s0));
+      let f1 = at(s1);
+      let slope = (f1 - f0) / (s1 - s0);
+      let best = Math.abs(f1 - target) < Math.abs(f0 - target) ? { s: s1, f: f1 } : { s: s0, f: f0 };
+      const tol = 1e-10 * (1 + Math.abs(target));
+      for (let n = 0; n < 24 && Math.abs(best.f - target) > tol; n++) {
+        if (!Number.isFinite(slope) || slope === 0) break;
+        const s2 = s1 + (target - f1) / slope;
+        if (!Number.isFinite(s2) || s2 === s1) break;
+        const f2 = at(s2);
+        if (!Number.isFinite(f2)) break;
+        if (Math.abs(f2 - target) < Math.abs(best.f - target)) best = { s: s2, f: f2 };
+        slope = (f2 - f1) / (s2 - s1);
+        s0 = s1;
+        f0 = f1;
+        s1 = s2;
+        f1 = f2;
+      }
+      return { value: best.s, slope };
+    }
+
+    // A point dragged on the graph moves its sliders. A coordinate that is the variable itself: the value at the pointer, on the
+    // slider's own step if it has one (from its low end), else rounded to the graph's grid step. Any other coordinate: the slider
+    // value that puts it at the pointer (`_solveCoord`), on the slider's own step, else on a round step worth about one grid step
+    // of the coordinate. Limits don't stop it (the slider widens to show it).
     _dragSliders(rowId, x, y, stepX, stepY, exact = false) {
       const t = this._pointDrags && this._pointDrags.get(rowId);
-      if (!t) return;
-      const set = (sliderId, v, step) => {
-        const s = sliderId && this.rows.find((r) => r.id === sliderId);
+      const i = this.rows.findIndex((r) => r.id === rowId);
+      if (!t || i < 0) return;
+      const sliderOf = (id) => {
+        const s = id && this.rows.find((r) => r.id === id);
         const res = s && this.results[this.rows.indexOf(s)];
-        if (!res || res.kind !== 'slider' || !Number.isFinite(v)) return;
-        if (this._players.has(s.id)) this._stopPlay(s.id, false);
+        return res && res.kind === 'slider' ? { s, res } : null;
+      };
+      const onStep = (s, v, step) => {
         const own = s.slider || {};
         const base = Number.isFinite(own.min) ? own.min : 0;
-        const value = exact ? parseFloat(v.toPrecision(12)) : own.step > 0 ? parseFloat((base + Math.round((v - base) / own.step) * own.step).toPrecision(12)) : Number(stepText(v, step));
-        s.text = `${res.name} = ${value}`;
-        this._pushText(s);
+        if (exact) return parseFloat(v.toPrecision(12));
+        if (own.step > 0) return parseFloat((base + Math.round((v - base) / own.step) * own.step).toPrecision(12));
+        return step > 0 ? Number(stepText(v, step)) : parseFloat(v.toPrecision(10));
       };
-      set(t.x, x, stepX);
-      set(t.y, y, stepY);
+      const values = new Map();
+      const axes = [
+        [t.x, x, stepX, 0],
+        [t.y, y, stepY, 1],
+      ];
+      for (const [id, target, step, k] of axes) {
+        const o = t.direct[k] && sliderOf(id);
+        if (o && Number.isFinite(target)) values.set(id, onStep(o.s, target, step));
+      }
+      const solve = axes.filter(([id, target, , k]) => id && !t.direct[k] && Number.isFinite(target));
+      // two coordinates solved for: each can move the other ((a + b, a) moves a by y, then b by x), so go round a few times
+      for (let pass = 0; pass < (solve.length > 1 ? 3 : 1); pass++) {
+        for (const [id, target, step, k] of solve) {
+          const o = sliderOf(id);
+          const r = o && this._solveCoord(i, k, id, target, values);
+          if (r) values.set(id, onStep(o.s, r.value, niceStep(step / Math.abs(r.slope))));
+        }
+      }
+      for (const [id, v] of values) {
+        const o = sliderOf(id);
+        if (!o || !Number.isFinite(v)) continue;
+        if (this._players.has(id)) this._stopPlay(id, false);
+        o.s.text = `${o.res.name} = ${v}`;
+        this._pushText(o.s);
+      }
       this.update();
     }
 
     // A table point dragged on the graph: write its cells (rounded to the graph's grid step) and redraw. Saved when the drag ends.
     // A point moved from the keyboard (1.48.0): each of its sliders goes one step (its own, else the graph's) in the arrow's direction.
-    // false when the arrow's direction has no slider ((c, c^2) has none for y).
+    // For a coordinate that is an expression (1.50.0) the slider goes the way that moves the point with the arrow, by its own step
+    // else a round step worth about one keyboard step of the coordinate. false when the arrow's direction has no slider.
     _nudgeSliders({ rowId, dx, dy, stepX, stepY }) {
       const t = this._pointDrags && this._pointDrags.get(rowId);
-      if (!t) return false;
-      const move = (sliderId, d, step) => {
+      const i = this.rows.findIndex((r) => r.id === rowId);
+      if (!t || i < 0) return false;
+      const move = (sliderId, d, step, k) => {
         if (!sliderId || !d) return false;
         const s = this.rows.find((r) => r.id === sliderId);
         const res = s && this.results[this.rows.indexOf(s)];
         if (!res || res.kind !== 'slider') return false;
-        if (this._players.has(s.id)) this._stopPlay(s.id, false);
         const own = s.slider || {};
-        const st = own.step > 0 ? own.step : step;
+        let st = own.step > 0 ? own.step : step;
+        let dir = d;
+        if (!t.direct[k]) {
+          const h = 1e-3 * Math.max(1, Math.abs(res.value));
+          const p = this._probe(new Map([[s.id, res.value + h]]))[i];
+          const slope = p && p.kind === 'point' ? (p.point[k] - this.results[i].point[k]) / h : NaN;
+          if (!Number.isFinite(slope) || slope === 0) return false;
+          dir = d * Math.sign(slope);
+          if (!(own.step > 0)) st = niceStep(step / Math.abs(slope));
+        }
+        if (this._players.has(s.id)) this._stopPlay(s.id, false);
         const base = own.step > 0 && Number.isFinite(own.min) ? own.min : 0;
-        const value = parseFloat((base + (Math.round((res.value - base) / st) + d) * st).toPrecision(12));
+        const value = parseFloat((base + (Math.round((res.value - base) / st) + dir) * st).toPrecision(12));
         s.text = `${res.name} = ${value}`;
         this._pushText(s);
         return true;
       };
-      const moved = move(t.x, dx, stepX) | move(t.y, dy, stepY);
+      const moved = move(t.x, dx, stepX, 0) | move(t.y, dy, stepY, 1);
       if (moved) this.update();
       return !!moved;
     }
@@ -1249,9 +1378,11 @@
     update({ skip } = {}) {
       this.results = InkMath.evaluate(this.rows, { angle: this.settings.angle });
       const items = [];
-      // a point whose coordinate is a slider's variable, (a, b) or (a, a^2), can be dragged on the graph (1.46.0)
+      // a point whose coordinate is a slider's variable, (a, b) or (a, a^2), can be dragged on the graph (1.46.0), and one whose
+      // coordinates are expressions of sliders, (2a + 1, b), by solving for the slider (1.50.0)
       const sliders = new Map();
       this.results.forEach((r, i) => r.kind === 'slider' && sliders.set(r.name, this.rows[i]));
+      const deps = this._pointDeps(sliders);
       this._pointDrags = new Map();
       this.rows.forEach((row, i) => {
         const res = this.results[i];
@@ -1265,7 +1396,7 @@
           const item = { ...res, color: this.shown(row.color), rowId: row.id, label: this._speakLabel(row, i) };
           if (row.table && res.kind === 'points' && Array.isArray(res.columns)) item.series = this._tableSeries(row, res);
           if (res.kind === 'point') {
-            const drag = this._pointDragTargets(row, sliders);
+            const drag = this._pointDragTargets(row, sliders, deps);
             if (drag) {
               item.drag = drag;
               this._pointDrags.set(row.id, drag);

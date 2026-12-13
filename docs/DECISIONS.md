@@ -2,6 +2,21 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Draggable points with expression coordinates: probe the sheet, secant solve (1.50.0)
+
+- Chosen: find which sliders a coordinate depends on by nudging each slider and evaluating the whole sheet again, and while dragging
+  solve the coordinate for its slider with secant steps from the current value. Measured: one evaluation is 0.23 ms on a typical
+  sheet, 2.3 ms with a 500-point non-linear fit, so a handful per pointer move is fine. Probing (not reading the text) also finds a
+  slider through another row (`k = h/2; (k, 1)`) and needs no list of built-in names (`e` is Euler's number, `sin` is not s·i·n).
+- Starting from the current value picks the answer on the near side for a non-linear coordinate (`c^2` from c = 1 → c = 2, not −2),
+  which is what the hand expects. A target with no answer leaves the point as close as the steps got.
+- Rounding: on the slider's own step, else on a 1-2-5 step worth about one grid step of the coordinate (`niceStep(grid / |slope|)`),
+  so the text stays short (a = 1.65, not 1.6499999).
+- Rejected: parsing the coordinate for slider names (misses names reached through other rows, needs mathlib's reserved words, which it
+  doesn't export); symbolic inversion (only works for simple forms); a 2-D Newton solve for `(a + b, a − b)` (rare; left undraggable);
+  re-probing on every `update()` (would cost a sheet evaluation per slider per frame while a slider plays, so the result is cached
+  until a row other than a slider's value changes).
+
 ## Slider play options: in the limits editor, defaults not stored (1.49.0)
 
 - Chosen: speed (¼×–4×) and mode (back and forth / loop / once) as two `<select>`s in the limits editor, saved in `row.slider` only
@@ -19,6 +34,7 @@ Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: 
   and covers the common Desmos use (a point you move by hand, and a point riding a curve).
 - Rejected for now: solving `(2a + 1, b)` for a (needs a re-evaluation per pointer move, and a non-linear coordinate has 0 or several
   answers); dragging points of a list `(L, M)` (a table column already does that with "drag points").
+- Note (2026-12-13): solving `(2a + 1, b)` was added in 1.50.0; see the entry above.
 
 ## Slider play: bounce, one shared frame loop, not saved while playing (1.45.0)
 

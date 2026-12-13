@@ -7,12 +7,12 @@ Last updated: 2026-12-13.
 
 ## Now
 
-1. Nothing in progress. Next: item 2 below (points whose coordinates are expressions).
+1. Nothing in progress. Next: see "Next round" below; items 1–3 are done, the rest need a person or a decision.
 
 ## Next round (from the session report, Version 3, 2026-12-12; rough priority)
 
 1. ~~Move a draggable point from the keyboard~~ done in 1.48.0 (Enter picks it up, arrows move it, Escape puts it back).
-2. Drag points whose coordinates are expressions, `(2a + 1, b)`: solve for the slider numerically per pointer move.
+2. ~~Drag points whose coordinates are expressions~~ done in 1.50.0 (`(2a + 1, −b)`, `(c^2, 3)`, `(a + b, b)`, through other rows).
 3. ~~Slider speed and play once / loop~~ done in 1.49.0 (¼×–4×, back and forth / loop / once, in the limits editor).
 4. Weighted fits: waiting on a notation (see DECISIONS, "2026-12-12: fits over part of the data; no weights yet").
 5. Hear the graph with a real screen reader (NVDA / VoiceOver), including ▶ and the limits editor; listen to the tones. **Needs a person.**
@@ -27,6 +27,7 @@ Earlier round: points of interest round 3 (1.32), copy graph as image (1.33), ta
 
 ## Done this session (2026-12-12), newest first
 
+- 1.50.0: drag a point whose coordinates are expressions of sliders (solved for the slider while dragging).
 - 1.49.0: slider speed (¼×–4×) and how ▶ plays (back and forth, loop, once), saved in `row.slider`.
 - e2e runs pinned to a late-morning time zone: the Timecheck queue tests failed in CI after 21:00 UTC (1.47's red run).
 

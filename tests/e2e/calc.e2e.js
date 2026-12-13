@@ -719,6 +719,78 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'a point whose coordinates are expressions drags too: (2a + 1, −b) solves for a and b, (c^2, 3) finds the nearer c, (m + n, n) moves both'() {
+    const { ctx, page, errors } = await openInkwell();
+    const id = await openCalc(page, ['a = 1', 'b = 2', '(2a + 1, -b)', 'c = 1', '(c^2, 3)', 'm = 1', 'n = 1', '(m + n, n)', 'f = 1', 'g = -1', '(f + g, f - g)', 'h = 2', 'k = h / 2', '(k, -3)']);
+    const cursorAt = async (wx, wy) => {
+      const [x, y] = await screenOf(page, wx, wy);
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(50);
+      return page.$eval('#graphCanvas', (c) => c.style.cursor);
+    };
+    const drag = async ([wx, wy], [tx, ty]) => {
+      const [x, y] = await screenOf(page, wx, wy);
+      const [x2, y2] = await screenOf(page, tx, ty);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move((x + x2) / 2, (y + y2) / 2, { steps: 4 });
+      await page.mouse.move(x2, y2, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(200);
+    };
+    assert.equal(await cursorAt(3, -2), 'grab', '(2a + 1, −b) can be grabbed');
+    assert.equal(await cursorAt(1, 3), 'grab', '(c², 3)');
+    assert.equal(await cursorAt(2, 1), 'grab', '(m + n, n)');
+    assert.notEqual(await cursorAt(0, 2), 'grab', '(f + g, f − g): each coordinate needs both sliders');
+    assert.equal(await cursorAt(1, -3), 'grab', '(k, −3) with k = h/2: through another row');
+
+    // linear in each slider: the point lands under the pointer
+    await drag([3, -2], [5, 1]);
+    assert.deepEqual([await text(page, 1), await text(page, 2)], ['a = 2', 'b = -1']);
+    assert.equal(await cursorAt(5, 1), 'grab', 'the point is at (5, 1)');
+    // rounding: one grid step of x (0.1) is half a step of a
+    await drag([5, 1], [4.3, 1]);
+    assert.equal(await text(page, 1), 'a = 1.65');
+
+    // c² = 4 from c = 1: c = 2 (the root on this side); y stays 3 (nothing moves it)
+    await drag([1, 3], [4, 0]);
+    assert.equal(await text(page, 4), 'c = 2');
+    assert.equal(await cursorAt(4, 3), 'grab', 'at (4, 3)');
+
+    // (m + n, n): y sets n, then x sets m with that n
+    await drag([2, 1], [-3, 4]);
+    assert.deepEqual([await text(page, 6), await text(page, 7)], ['m = -7', 'n = 4']);
+    await drag([-3, 4], [0, 2]);
+    assert.deepEqual([await text(page, 6), await text(page, 7)], ['m = -2', 'n = 2']);
+
+    // k = h/2: h moves, by a round step
+    await drag([1, -3], [2.5, -3]);
+    assert.equal(await text(page, 12), 'h = 5');
+    assert.equal(await text(page, 13), 'k = h / 2', 'the row in between is left alone');
+
+    // from the keyboard: → moves x by a step of the arrow keys, ↑ moves y up (so b goes down, since y = −b)
+    await page.click(`${row(3)} .row-mq`);
+    await page.focus('#graphCanvas');
+    await page.waitForTimeout(80);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(80);
+    await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(80);
+    assert.ok(Number((await text(page, 2)).split('=')[1]) < -1, `b went down: ${await text(page, 2)}`);
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(80);
+    assert.ok(Number((await text(page, 1)).split('=')[1]) > 1.65, `a went up: ${await text(page, 1)}`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(80);
+    assert.deepEqual([await text(page, 1), await text(page, 2)], ['a = 1.65', 'b = -1'], 'Escape puts it back');
+
+    await page.waitForTimeout(700);
+    const saved = (await page.evaluate(async (id) => (await Store.get(id)).calc.rows, id)).map((r) => r.text);
+    assert.deepEqual([saved[0], saved[1], saved[3], saved[5], saved[6], saved[11]], ['a = 1.65', 'b = -1', 'c = 2', 'm = -2', 'n = 2', 'h = 5']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'a slider plays back and forth and pauses; its limits and step can be set; dragging keeps its range; all saved'() {
     const { ctx, page, errors } = await openInkwell();
     const id = await openCalc(page, ['a = 2', 'b = 10a', 'y = a x', 'c = 25']);

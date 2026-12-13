@@ -5,6 +5,25 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: drag points whose coordinates are expressions (Inkwell 1.50.0)
+
+- Next-round item 2 of the report (Version 3). Before, only `(a, b)`-style points (bare slider variables) dragged; now `(2a + 1, −b)`,
+  `(c^2, 3)`, `(a + b, b)` and `(k, 1)` with `k = h/2` drag too. `(a + b, a − b)` still doesn't (both coordinates need both sliders).
+- How (calc.js): `_pointDeps` nudges each slider once and re-evaluates the sheet (`_probe`) to see which coordinates move; cached until a
+  row other than a slider's value changes. `_pointDragTargets` assigns one slider per axis. While dragging, `_solveCoord` does secant
+  steps from the current value (near-side root), and the value is rounded to the slider's step or `niceStep(grid / |slope|)`.
+  `_nudgeSliders` (keyboard) moves a solved slider by the sign of the slope. graph.js unchanged. Details in ARCHITECTURE
+  ("Points that drag their sliders"), choice in DECISIONS.
+- Gotcha found writing the test: `e` is a built-in name (Euler's number), so `e = 1` is not a slider; the test uses m and n.
+- Measured (node, `InkMath.evaluate`): 0.23 ms per sheet evaluation on a typical sheet, 2.3 ms with a 500-point non-linear fit.
+- Test: `calc.e2e.js` "a point whose coordinates are expressions drags too …": grab cursors (four draggable, `(f + g, f − g)` not),
+  `(2a + 1, −b)` to (5, 1) → a = 2, b = −1; to x = 4.3 → a = 1.65; `(c^2, 3)` to x = 4 → c = 2; `(m + n, n)` to (−3, 4) → m = −7,
+  n = 4, then (0, 2) → −2, 2; `(k, −3)` with `k = h / 2` to x = 2.5 → h = 5 (the k row unchanged); keyboard ↑ lowers b, → raises a,
+  Escape restores; all saved.
+- Verified: unit tests 171 pass; the new test passes; the 1.46 drag test and `graphkeys` (5/5) still pass. `AXE_PATH=… node tests/e2e/run.js calc graphkeys table fit a11y` (6 files with ptable): all passed, 45 tests.
+- Not verified: pointer feel on a slow machine with a heavy sheet (each move costs a few evaluations; 2.3 ms each on the heaviest sheet
+  measured); a real screen reader with a solved point.
+
 ## 2026-12-13: slider speed and play mode (Inkwell 1.49.0)
 
 - Next-round item 3 of the report (Version 3). The limits editor (click either end of a slider) has two more controls after the

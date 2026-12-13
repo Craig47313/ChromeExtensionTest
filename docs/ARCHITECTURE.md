@@ -97,11 +97,22 @@ holds an API key.
     grid (2·CELL) as while panning. Measured (headless, 1000×640): `a` playing under `y = sum_{n=1}^{60} sin(n a x)/n`, `x^2 + a y^2 = 9`,
     `sin(a x y) = 0.5`: frame median 16.7 ms, p95 33 ms (66.7 / 100 ms before the coarse grid); light rows 60 fps.
   - Known: a playing slider changes its row's text every frame, so an Undo toast offered meanwhile refuses ("changed since").
-- **Points that drag their sliders** (1.46.0; `pointParts`, `plainName`, `_pointDragTargets`, `_dragSliders` in calc.js; `item.drag` in
-  graph.js). `update()` maps slider names to rows (`kind: 'slider'`). A `kind: 'point'` row whose text is `(X, Y)` (split at the top-level
-  comma by `pointParts`) gets `item.drag = { x: sliderRowId|null, y: … }` when X or Y is just a slider's variable (`plainName`: spaces
-  dropped, `x1` = `x_1`); `(a, a)` moves a by x only. Also kept in `this._pointDrags` (row id → targets). Expressions like `2a` or `a + 1`
-  don't drag (would need solving for a).
+- **Points that drag their sliders** (1.46.0, expressions 1.50.0; `pointParts`, `plainName`, `_pointDeps`, `_probe`,
+  `_pointDragTargets`, `_solveCoord`, `_dragSliders`, `niceStep` in calc.js; `item.drag` in graph.js). `update()` maps slider names to
+  rows (`kind: 'slider'`). A `kind: 'point'` row whose text is `(X, Y)` (split at the top-level comma by `pointParts`) gets
+  `item.drag = { x: sliderRowId|null, y: …, direct: [bool, bool] }`; also kept in `this._pointDrags` (row id → targets).
+  - Direct: X or Y is just a slider's variable (`plainName`: spaces dropped, `x1` = `x_1`). That axis sets the slider to the pointer.
+  - Otherwise (1.50.0) `_pointDeps(sliders)` finds which sliders each coordinate depends on: each slider (at most
+    `MAX_PROBED_SLIDERS` = 24) is nudged by 1.37e-3·max(1, |v|) and the whole sheet evaluated again (`_probe(Map id → value)` =
+    `InkMath.evaluate` on a copy of the rows with those slider texts replaced); a coordinate that changes (relative 1e-12; NaN = NaN)
+    depends on it. So `k = h/2; (k, 1)` finds h through the other row. Runs only when some point row has a coordinate that is not a
+    bare slider or a plain number; cached in `_depsKey` / `_deps` with the key = angle + every row's id and text, slider rows as
+    `name=#`, so a playing slider or a drag doesn't redo it; any other edit does (one evaluation per slider).
+  - `_pointDragTargets(row, sliders, deps)`: an axis with exactly one candidate slider takes it; the same slider for both → x only
+    (`(a, a)`, `(a, a^2)`: y rides along); an axis with two candidates where the other axis took one of them takes the other
+    (`(a + b, b)`: y → b, x → a). `(a + b, a − b)`: no target, not draggable (would need a 2-D solve).
+  - Cost (node, `InkMath.evaluate`): 0.23 ms for a typical sheet (sliders, a 60-term sum, two equations, a 10-point fit); 2.3 ms with a
+    500-point non-linear fit. So 10 sliders ≈ 23 ms per edit on that heavy sheet.
   - graph.js: `_dragTargetAt` returns `{ rowId, point: true }` within 11 px of such a point (table points within 9 px, as before); `_move`
     sends `onPointDrag({ …, point: true, x, y, stepX, stepY })`; `_drawPoint` draws a 11 px ring at 28 % opacity round a draggable point.
   - From the keyboard (1.48.0; graph.js `_grabKey`, `_putDown`, `_kbdStepY`; calc.js `_nudgeSliders`, `onPointNudge`): with the
@@ -113,9 +124,17 @@ holds an API key.
     `onPointDragEnd` saves); Escape → `onPointDrag({ point, x: x0, y: y0, exact: true })` restores the values unrounded ("Put back
     at …"); the canvas losing focus (Tab) also puts it down. A held point gets a second, dashed ring (`_drawKbd`). ↑ ↓ can't choose
     another item while holding.
-  - calc.js `_dragPoint` → `_dragSliders`: each target slider gets the pointer's x or y, on the slider's own step from its min (or 0) if it
-    has one, else `stepText(v, step)` (the graph grid step, 0.1 at 40 px per unit). A playing slider being dragged stops. Limits don't
-    clamp (the slider widens). `update()` per move; saved by `onPointDragEnd` → `onChange`.
+  - calc.js `_dragPoint` → `_dragSliders`: a direct target slider gets the pointer's x or y, on the slider's own step from its min (or 0)
+    if it has one, else `stepText(v, step)` (the graph grid step, 0.1 at 40 px per unit). A solved target: `_solveCoord(i, k, id,
+    target, fixed)` runs secant steps from the slider's current value (h = 1e-3·max(1, |v|), at most 24 steps, stop at 1e-10 relative)
+    and returns the closest value it reached and the last slope, so `(c^2, 3)` dragged right from c = 1 finds c = 2, and a target it
+    can't reach (c² = −1) leaves the point as close as it gets. The value goes on the slider's own step, else on
+    `niceStep(gridStep / |slope|)` (largest 1-2-5 step not above it: `(2a + 1, b)` at grid 0.1 → a in steps of 0.05). With two solved
+    axes it goes round three times (each solve uses the other's new value). Each move costs about (2 + steps) evaluations per solved
+    axis. A playing slider being dragged stops. Limits don't clamp (the slider widens). `update()` per move; saved by `onPointDragEnd` →
+    `onChange`. Escape after a keyboard move solves back to (x0, y0) with `exact` (12 significant figures).
+  - Keyboard for a solved axis: `_nudgeSliders` probes the slope at the current value; the slider moves by `sign(slope)·d` steps (so ↑ on
+    `(a, −b)` lowers b) of its own step, else `niceStep(keyboardStep / |slope|)`; slope 0 or not a number → false ("moves only …").
 - **Undo after a delete** (1.44.0; `CalcEditor._undoable(message, before, focusId)`): `deleteRow` (when the row had text or a table) and
   `clear()` (when any row had content) keep the old `this.rows` array (`before`; rows are replaced, never mutated in place, so the old
   objects are intact) and call `onNotice(message, { action: 'Undo', onAction })`; app.js's `toast(text, { action, onAction })` shows the
