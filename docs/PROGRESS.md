@@ -5,6 +5,25 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: tests and confidence intervals; names with int / pi / prod inside type whole (Inkwell 1.56.0)
+
+- What: `ttest`, `ztest`, `proptest`, `chisqgof`, `tinterval`, `zinterval`, `propinterval` (`STAT_REPORTS` in
+  `lib/mathlib.js`). A test's value is its p-value (≠, or < / > with −1 / 1 last); an interval's is [lo, hi]. A row that is
+  just one of these shows t / z / χ², df, p for all three alternatives and the sample numbers under it (`res.report`,
+  `calc.js` `_reportEl`, `.row-report` in `app.css`). Data as lists or summary numbers. New EXAMPLES section "Tests and
+  intervals" (7 rows); README bullet. Details: ARCHITECTURE "Tests and intervals"; choices: DECISIONS.
+- Found on the way, fixed: MathQuill's auto-commands fired inside longer names, so typing `intercept(` gave `int(, x,
+  ercept(…), )` and `product(` gave a Π (bugs since those names were added). `guardAutoCommands` in `calc.js` holds the
+  letter while the word still starts a longer name and makes the symbol on the next key otherwise (ARCHITECTURE, "Auto-
+  commands inside names"). `int`/`prod`/`sum` typing flows unchanged (existing e2e tests).
+- Verified: values against hand calculation and R where known (Welch `t.test(c(1,2,3,4), c(2,4,6,8,10))`: t = −2.2514, df =
+  5.5211, p = 0.06913; z = 2 → p = 0.0227501319; χ² GOF with 2 df = e^(−χ²/2) exactly; interval ends = centre ± critical
+  value × SE). Unit tests: 181 pass (+1 test with ~45 checks). E2E: calc.e2e +1 test (report chips, df upright, typed
+  `tinterval`, `propinterval`, `intercept`, `product`). Looked at light and dark screenshots of a sheet with each kind.
+  Full e2e run (`node tests/e2e/run.js`, AXE_PATH set): 16 files, 75 tests, all passed.
+- Not verified: against a real TI-84 / Nspire; the guard with an IME or a phone keyboard (it only acts on keydown).
+- Left (ARCHITECTURE "Not done"): pooled and paired t, χ² independence (needs matrices), regression t-test, ANOVA.
+
 ## 2026-12-13: critical values without a table: invChisq, invF, invBinom, invPoisson (Inkwell 1.55.0)
 
 - What: four inverse distributions in `DISTRIBUTIONS` (`lib/mathlib.js`): `invChisq(area, df)`, `invF(area, df1, df2)` (area to

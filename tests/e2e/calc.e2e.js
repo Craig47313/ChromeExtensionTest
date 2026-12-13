@@ -490,6 +490,35 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'tests and intervals show t, df and p under the row; names with int, pi or prod inside type whole (1.56.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['L = [5.1, 4.9, 5.6, 5.8, 6.0, 5.4, 5.9, 6.1, 5.2, 5.7]', 'ttest(L, 5, 1)', '', '', '', '']);
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no row is an error');
+    let out = await extra(page);
+    assert.match(out[1], /^=\s*0\.000807728/, 'the value is p for μ > 5');
+    assert.match(out[1], /t = 4\.443 df = 9 p = 0\.0008077 \(μ > 5\) p = 0\.001615 \(μ ≠ 5\) p = 0\.9992 \(μ < 5\) x̄ = 5\.57 s = 0\.4057 n = 10/);
+    assert.equal(await page.$eval(`${row(2)} .row-report .fit-item:nth-child(2)`, (e) => e.querySelector('i')), null, 'df is a word, set upright');
+    assert.equal(await page.$$eval(`${row(2)} .row-report .fit-item.minor`, (r) => r.length), 2, 'the other two alternatives are smaller');
+    // typed in the editor: tinterval and propinterval hold int and pi; intercept and product too (they used to become ∫ercept, Πuct)
+    await typeIn(page, 3, 'tinterval(L,90');
+    await typeIn(page, 4, 'propinterval(42,100');
+    await typeIn(page, 5, 'intercept([1,2,3],[2,4,7]');
+    await typeIn(page, 6, 'product([2,3,4]');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 3), 'tinterval(L,90)');
+    assert.equal(await text(page, 4), 'propinterval(42,100)');
+    assert.equal(await text(page, 5), 'intercept([1,2,3],[2,4,7])');
+    assert.equal(await text(page, 6), 'product([2,3,4])');
+    out = await extra(page);
+    assert.match(out[2], /^=\s*\[5\.33485, 5\.80515\].*x̄ = 5\.57.*margin = 0\.2352.*level = 90%/);
+    assert.match(out[3], /^=\s*\[0\.323264, 0\.516736\]/);
+    assert.match(out[4], /^=\s*−0\.6666666667/);
+    assert.match(out[5], /^=\s*24\b/);
+    assert.ok(!(await page.$('#calcRows .mq-int')), 'no integral sign was made on the way');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

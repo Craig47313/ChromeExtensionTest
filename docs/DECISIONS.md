@@ -2,6 +2,22 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Tests and intervals: functions whose value is p or [lo, hi], with the details under the row (1.56.0)
+
+- Chosen: typed functions (`ttest(L, 5)`) rather than a form like the TI-84's STAT TESTS menu: a row is the unit here, a
+  form would be a new kind of UI, and a function composes (`y = ttest(L, x)`, `tinterval(L)[2]`).
+- Chosen: the value is the p-value for the alternative asked for (≠ unless the last argument is −1 or 1, TI-Nspire's codes);
+  the row shows t / z / χ², df and p for all three alternatives under it. Rejected: one function per alternative (three
+  times the names) and returning a list [t, p, df] (unreadable, and an index to remember).
+- Chosen: one name per test, told apart by the arguments (a list or summary numbers; a second list → two samples; a whole
+  third argument to proptest → two proportions). Rejected: `ttest2`-style names: a digit after letters becomes a subscript
+  in the editor, and MathQuill operator names must be letters only.
+- Chosen: Welch (unpooled) for two means, Wald for proportion intervals: the TI-84 defaults students compare against.
+- Chosen: fix MathQuill's auto-commands inside names in a keydown guard (hold the letter while it still starts a longer
+  name) rather than renaming (`tinterval` → `tconf`) or dropping `int` / `prod` / `pi` from auto-commands. The same bug
+  already broke typing `intercept` and `product`; textbook names are worth keeping. Rejected: post-processing the LaTeX
+  (the ∫'s boxes have already swallowed what followed).
+
 ## Inverse distributions: TI-Nspire names and meanings, one root finder (1.55.0)
 
 - Chosen: `invBinom(area, n, p)` = the smallest k with binomcdf(n, p, k) ≥ area, as the TI-Nspire reference guide defines it

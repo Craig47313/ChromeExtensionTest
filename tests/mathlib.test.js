@@ -1269,3 +1269,73 @@ test('inverse distributions: invChisq, invF, invBinom, invPoisson (1.55.0)', () 
   assert.match(rowOf('invPoisson(1, 3)').message, /invPoisson: the area must be from 0 to less than 1/);
   assert.match(rowOf('invPoisson(0.5, 0)').message, /invPoisson: μ/);
 });
+
+test('tests and intervals: ttest, ztest, proptest, chisqgof, tinterval, zinterval, propinterval (1.56.0)', () => {
+  const close = (got, want, tol = 1e-10) => assert.ok(Math.abs(got - want) <= tol * Math.abs(want), `${got}, want ${want}`);
+  const item = (r, name, k = 0) => r.report.filter((i) => i.name === name)[k];
+  const L = '[5.1, 4.9, 5.6, 5.8, 6.0, 5.4, 5.9, 6.1, 5.2, 5.7]';
+  // one-sample t: t and df from the formulas, p from the t distribution's tails
+  let r = rowOf(`ttest(${L}, 5)`);
+  const s = Math.sqrt(1.481 / 9);
+  const t = 0.57 / (s / Math.sqrt(10));
+  close(item(r, 't').value, t);
+  assert.equal(item(r, 'df').value, 9);
+  close(r.value, 2 * value(`tcdf(${t}, inf, 9)`));
+  assert.deepEqual(r.report.filter((i) => i.name === 'p').map((i) => i.note), ['μ ≠ 5', 'μ < 5', 'μ > 5'], 'the asked-for alternative first');
+  close(item(r, 'p', 2).value, value(`tcdf(${t}, inf, 9)`));
+  close(item(r, 's').value, s);
+  // the last argument picks the alternative; from summary numbers too
+  r = rowOf('ttest(5.6, 0.8, 10, 5, 1)');
+  close(r.value, value(`tcdf(${0.6 / (0.8 / Math.sqrt(10))}, inf, 9)`));
+  assert.equal(item(r, 'p').note, 'μ > 5');
+  assert.equal(item(r, 'p').minor, false);
+  assert.equal(item(r, 'p', 1).minor, true);
+  // Welch two-sample: R's t.test(c(1, 2, 3, 4), c(2, 4, 6, 8, 10)) gives t = −2.2514, df = 5.5211, p = 0.06913
+  r = rowOf('ttest([1, 2, 3, 4], [2, 4, 6, 8, 10])');
+  close(item(r, 't').value, -3.5 / Math.sqrt(5 / 12 + 2), 1e-12);
+  close(item(r, 'df').value, (5 / 12 + 2) ** 2 / ((5 / 12) ** 2 / 3 + 4 / 4), 1e-12);
+  close(r.value, 0.06913, 1e-4);
+  close(value('ttest(2.5, sqrt(5/3), 4, 6, sqrt(10), 5)'), r.value, 1e-12); // the same from x̄, s, n
+  // z for a mean, one and two proportions: exact z values, p from Φ
+  close(value('ztest(10.4, 2, 30, 10)'), 2 * value(`normalcdf(${0.4 / (2 / Math.sqrt(30))}, inf)`));
+  close(value('ztest([10, 11, 10.2], 2, 10, 1)'), value(`normalcdf(${0.4 / (2 / Math.sqrt(3))}, inf)`));
+  close(value('proptest(60, 100, 0.5, 1)'), 0.022750131948179195, 1e-12); // z = 2 exactly
+  r = rowOf('proptest(45, 100, 30, 100)'); // a whole third argument: two proportions, pooled p̂ = 0.375
+  close(item(r, 'z').value, 0.15 / Math.sqrt(0.375 * 0.625 * 0.02), 1e-12);
+  assert.equal(item(r, 'p̂').value, 0.375);
+  // χ² goodness of fit: with 2 df the p-value is e^(−χ²/2); expected proportions adding up to 1 are scaled to counts
+  close(value('chisqgof([18, 22, 20], [20, 20, 20])'), Math.exp(-0.2), 1e-12);
+  close(value('chisqgof([18, 22, 20], [1/3, 1/3, 1/3])'), Math.exp(-0.2), 1e-12);
+  r = rowOf('chisqgof([30, 14, 34, 45, 57, 20], [20, 20, 30, 40, 60, 30])');
+  close(item(r, 'χ²').value, 5 + 1.8 + 16 / 30 + 0.625 + 0.15 + 10 / 3, 1e-12);
+  assert.equal(item(r, 'df').value, 5);
+  close(r.value, value(`chisqcdf(${item(r, 'χ²').value}, inf, 5)`), 1e-12);
+  // intervals: [lo, hi] = centre ± critical value × standard error; the level as 0.95 or 95
+  const tstar = value('invT(0.995, 9)');
+  let iv = value('tinterval(5.6, 0.8, 10, 99)');
+  close(iv[0], 5.6 - (tstar * 0.8) / Math.sqrt(10), 1e-12);
+  close(iv[1], 5.6 + (tstar * 0.8) / Math.sqrt(10), 1e-12);
+  assert.deepEqual(value('tinterval(5.6, 0.8, 10, 0.99)'), iv);
+  close(value(`tinterval(${L})`)[1], 5.57 + (value('invT(0.975, 9)') * s) / Math.sqrt(10), 1e-12);
+  iv = value('zinterval(10.4, 2, 30)');
+  close(iv[1] - 10.4, (1.959963984540054 * 2) / Math.sqrt(30), 1e-12);
+  iv = value('propinterval(42, 100)');
+  close(iv[0], 0.42 - 1.959963984540054 * Math.sqrt((0.42 * 0.58) / 100), 1e-12);
+  iv = value('propinterval(45, 100, 30, 100, 90)');
+  close(iv[1], 0.15 + value('invNorm(0.95)') * Math.sqrt(0.2475 / 100 + 0.21 / 100), 1e-12);
+  r = rowOf('a = tinterval([1, 2, 3, 4], [2, 4, 6, 8, 10])'); // a name = … row shows the numbers too
+  close(item(r, 'df').value, (5 / 12 + 2) ** 2 / ((5 / 12) ** 2 / 3 + 1), 1e-12);
+  assert.equal(item(r, 'level').value, '95%');
+  // inside an expression: the value only; with x: a curve (the p-value as μ₀ moves)
+  assert.equal(rowOf(`2 ttest(${L}, 5)`).report, undefined);
+  assert.equal(rowOf(`y = ttest(${L}, x)`).kind, 'graph');
+  // mistakes say what is expected
+  assert.match(rowOf(`ttest(${L})`).message, /ttest takes 2/);
+  assert.match(rowOf(`ttest(${L}, 5, 2)`).message, /−1 for <, 0 for ≠, 1 for >/);
+  assert.match(rowOf('ttest([5, 5, 5], 4)').message, /spread is 0/);
+  assert.match(rowOf('ttest([5], 4)').message, /at least 2 numbers/);
+  assert.match(rowOf('proptest(120, 100, 0.5)').message, /0 ≤ x ≤ n/);
+  assert.match(rowOf('tinterval(5, 1, 10, 150)').message, /confidence level/);
+  assert.match(rowOf('chisqgof([1, 2], [1, 2, 3])').message, /same length/);
+  assert.match(rowOf('ztest(1, 0, 10, 1)').message, /ztest: σ/);
+});

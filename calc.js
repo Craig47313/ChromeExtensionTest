@@ -95,6 +95,39 @@
   }
 
   // How a table's y column is drawn (saved on the column only when it differs from the default).
+  // MathQuill: letters that become a symbol as soon as they are typed, and words set upright as one function name
+  const AUTO_COMMANDS = ['pi', 'tau', 'phi', 'theta', 'sqrt', 'int', 'infty', 'sum', 'prod'];
+  const OPERATOR_NAMES = 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius erf normalpdf normalcdf invNorm binompdf binomcdf poissonpdf poissoncdf geometpdf geometcdf tpdf tcdf invT invnorm invt chisqpdf chisqcdf Fpdf Fcdf fpdf fcdf invBinom invPoisson invChisq invF invbinom invpoisson invchisq invf ttest ztest proptest chisqgof tinterval zinterval propinterval'.split(' ');
+  // An auto-command inside a longer name: MathQuill makes the symbol as soon as its letters are typed, so intercept became
+  // ∫ercept, product Πuct and tinterval t∫erval. While the letters before the caret plus the typed one still start a longer
+  // name, the letter is written plainly (write() runs no auto-commands) and remembered in e.held; when the next key doesn't
+  // carry the name on, the held letters become the symbol after all and the key goes through to it (int then 0: ∫ with 0
+  // in its lower box). Backspace, Delete, ← and Escape leave the letters as letters.
+  const LONGER = (w) => OPERATOR_NAMES.some((n) => n.length > w.length && n.startsWith(w));
+  const KEEPS_LETTERS = new Set(['Backspace', 'Delete', 'ArrowLeft', 'Home', 'End', 'Escape']);
+  function guardAutoCommands(e, ev) {
+    if (!e.mq || ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing || ev.key === 'Shift' || ev.key === 'CapsLock') return;
+    const cursor = e.mq.__controller && e.mq.__controller.cursor;
+    if (!cursor) return;
+    let word = '';
+    for (let n = cursor[-1]; n && n.letter && n.ctrlSeq === n.letter; n = n[-1]) word = n.letter + word;
+    const letter = /^[a-zA-Z]$/.test(ev.key);
+    const held = e.held;
+    e.held = null;
+    if (held && word === held && !(letter && LONGER(word + ev.key)) && !KEEPS_LETTERS.has(ev.key)) {
+      const cmd = AUTO_COMMANDS.find((a) => word.endsWith(a));
+      for (let i = 0; i < cmd.length; i++) e.mq.keystroke('Backspace');
+      e.mq.cmd(`\\${cmd}`);
+      return;
+    }
+    if (!letter) return;
+    const w = word + ev.key;
+    if (AUTO_COMMANDS.some((a) => w.endsWith(a)) && LONGER(w)) {
+      ev.preventDefault();
+      e.mq.write(ev.key);
+      e.held = w;
+    }
+  }
   const POI_TIMEOUT = 8000; // ms before a points-of-interest search in the worker is given up and done on the page
   const MAX_IMPORT = 2 * 1024 * 1024; // bytes; _pasteBlock reads at most 5000 lines anyway
   const PLAY_MS = 5000; // a playing slider crosses its whole range in this time, then turns back (1.45.0)
@@ -718,9 +751,9 @@
         autoSubscriptNumerals: true, // x1 becomes x₁ (the variable x_1), like Desmos
         supSubsRequireOperand: true,
         charsThatBreakOutOfSupSub: '+-=<>', // x^2+1: the + leaves the exponent
-        autoCommands: 'pi tau phi theta sqrt int infty sum prod', // typing int gives ∫ with boxes for its limits
+        autoCommands: AUTO_COMMANDS.join(' '), // typing int gives ∫ with boxes for its limits
         // no asin/acos/atan: typing "a sin" would join into one name, read as arcsin. Typed "asin" is a·sin; arcsin or sin^-1 for the inverse.
-        autoOperatorNames: 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius erf normalpdf normalcdf invNorm binompdf binomcdf poissonpdf poissoncdf geometpdf geometcdf tpdf tcdf invT invnorm invt chisqpdf chisqcdf Fpdf Fcdf fpdf fcdf invBinom invPoisson invChisq invF invbinom invpoisson invchisq invf',
+        autoOperatorNames: OPERATOR_NAMES.join(' '),
         handlers: {
           edit: () => {
             // Only what is typed in the focused row counts: loading and re-laying-out the editor must not rewrite stored text.
@@ -750,6 +783,7 @@
           },
         },
       });
+      host.addEventListener('keydown', (ev) => guardAutoCommands(e, ev), true); // before MathQuill's own handler
       this._setLatex(row, e);
       e.silent = true;
       try {
@@ -1519,6 +1553,7 @@
           setTimeout(() => out.classList.remove('copied'), 900);
         });
         extra.appendChild(out);
+        if (res.report) extra.appendChild(this._reportEl(res.report));
       } else if (res.kind === 'slider') {
         extra.appendChild(this._limitsFor === row.id ? this._limitsEl(row, res) : this._slider(row, res));
       } else if (res.kind === 'error') {
@@ -1557,6 +1592,19 @@
           ' ',
           el('button', { class: 'chip fit-resid', title: 'Add a row with the residuals (data − model, one per data point)', onclick: () => this.addResiduals(row) }, 'residuals'),
         );
+      }
+      return wrap;
+    }
+
+    // What a test or interval row shows under its value: the statistic, df, p for each alternative (the one the row asks
+    // for first, the other two smaller) and the sample's numbers, to 4 significant figures (the row's value has them all).
+    // Symbols (t, p, x̄, χ²) are set in math italic, words (df, margin, level) upright.
+    _reportEl(items) {
+      const wrap = el('div', { class: 'row-fit row-report' });
+      for (const { name, value, note, minor } of items) {
+        const shown = typeof value === 'number' ? InkMath.format(value, 4) : value;
+        const label = /^[a-z]{2,}( |$)/i.test(name) ? name : el('i', {}, name);
+        wrap.append(el('span', { class: `fit-item${minor ? ' minor' : ''}` }, [label, ` = ${shown}`, note ? el('span', { class: 'note' }, ` (${note})`) : '']), ' ');
       }
       return wrap;
     }

@@ -56,9 +56,21 @@ holds an API key.
   `InkMath.fromLatex(latex)` → row text; when a row is mounted, `InkMath.toLatex(text)` → editor. Guards: the `edit`
   handler ignores changes unless the row has the `active` class and `e.silent` is false, so merely opening a note never
   rewrites stored text. MathQuill options: `autoSubscriptNumerals: true` (typing `x1` gives subscript, which becomes the
-  variable name `x_1`), `charsThatBreakOutOfSupSub: '+-=<>'`, `autoCommands: 'pi tau phi sqrt int infty'`. `/` opens a
+  variable name `x_1`), `charsThatBreakOutOfSupSub: '+-=<>'`, `autoCommands` = `AUTO_COMMANDS` (`pi tau phi theta sqrt int
+  infty sum prod`), `autoOperatorNames` = `OPERATOR_NAMES` (both constants at the top of `calc.js`). `/` opens a
   denominator that keeps what you type until `→`. With the setting off, rows are plain `<input>`s (`.calc-typeset` class
   on `#calcRows` toggles which is shown).
+- **Auto-commands inside names** (`guardAutoCommands(e, ev)` in `calc.js`, 1.56.0): MathQuill makes an auto-command's
+  symbol as soon as its letters are typed, looking only at the letters before the caret, so `intercept` became `∫ercept`
+  and `product` `Πuct` (bugs since those names existed; found while adding `tinterval`). A capture-phase `keydown`
+  listener on the editor host (it runs before MathQuill's textarea handler) reads the letters left of the caret from
+  `e.mq.__controller.cursor[-1]` (L = −1; letter nodes have `.letter === .ctrlSeq`). If those letters + the typed one end
+  in an auto-command and start a longer `OPERATOR_NAMES` entry, it `preventDefault`s and `e.mq.write(letter)` (write runs
+  no auto-commands) and sets `e.held` to the word. On the next key, if the letters are still `e.held` and the key doesn't
+  carry the name on (a letter that keeps it a prefix), it deletes the command's letters (`keystroke('Backspace')`) and
+  `e.mq.cmd('\\' + cmd)`, then lets the key through, so `int` `0` still puts 0 in ∫'s lower box and `prod` `k=1` in Π's.
+  Backspace, Delete, ←, Home, End and Escape leave held letters as letters. Relies on MathQuill internals
+  (`__controller`, `cursor[-1]`, `.letter`) of the vendored 0.10.1 build; if they are missing the guard does nothing.
 - MathQuill 0.10.1 lacks some newer options (`autoParenthesizedFunctions` etc.); don't assume they exist.
 - **Element and isotope functions**: `mass(Fe)`, `mass(Fe-56)`, `mass(Fe, 56)`, `protons`, `neutrons`, `EN`, `IE`, `EA`,
   `density`, `mp`, `bp`, `radius`, `abundance`, `halflife`, `molar(H2O)`. `rewriteElements` rewrites element arguments to
@@ -263,6 +275,39 @@ holds an API key.
 - Not done: `invT` / `invNorm` with a tail argument (TI-Nspire's LEFT/RIGHT/CENTER; write 1 − p), a one-step `shadeNorm` (the inequality row does it),
   `binompdf(n, p)` with no k (TI returns the whole list; here it is an argument-count error, use `binompdf(n, p, [0...n])`).
 
+
+### Tests and intervals (1.56.0; `STAT_REPORTS` in `lib/mathlib.js`, `STAT_TESTS` spread into `BUILTINS`)
+
+- `STAT_REPORTS` maps name → `[min args, max args, report(args)]`; `report` returns `{ value, items }`. `STAT_TESTS` wraps
+  each as a raw builtin returning `.value` (lists arrive whole). Value: a test's p-value for the chosen alternative; an
+  interval's `[lo, hi]`. `items`: `{ name, value (number or text), note?, minor? }`.
+- Forms (data first, then the hypothesis or level, then the alternative −1 / 0 / 1 for < / ≠ / >, TI-Nspire's codes;
+  default 0):
+  - `ttest(L, μ₀[, alt])`, `ttest(L₁, L₂[, alt])` (second argument a list → two samples, Welch, unpooled like the TI-84's
+    default), `ttest(x̄, s, n, μ₀[, alt])` (4–5 numbers), `ttest(x̄₁, s₁, n₁, x̄₂, s₂, n₂[, alt])` (6–7).
+  - `ztest(L, σ, μ₀[, alt])`, `ztest(x̄, σ, n, μ₀[, alt])`.
+  - `proptest(x, n, p₀[, alt])`, `proptest(x₁, n₁, x₂, n₂[, alt])` (pooled p̂). With 4 arguments a whole third one means two
+    proportions (p₀ must be strictly between 0 and 1, so it is never whole).
+  - `chisqgof(observed, expected[, df])`: df defaults to categories − 1; `expected` adding up to 1 (within 1e-9) while the
+    observed total isn't 1 is read as proportions and scaled to counts (shown as an `expected` item).
+  - `tinterval(L[, C])`, `tinterval(L₁, L₂[, C])`, `tinterval(x̄, s, n[, C])`, `tinterval(x̄₁, s₁, n₁, x̄₂, s₂, n₂[, C])`;
+    `zinterval(L, σ[, C])`, `zinterval(x̄, σ, n[, C])`; `propinterval(x, n[, C])`, `propinterval(x₁, n₁, x₂, n₂[, C])` (Wald,
+    as TI-84s do). C defaults to 0.95; 1 < C < 100 is a percent.
+- Numbers: `sampleOf` (finite list entries; x̄, sample s, n), `summaryOf` (checks s ≥ 0, n whole ≥ 2), `welch(a, b)` → `{ se,
+  df }` (Welch–Satterthwaite). `pItems(left, right, alt, hyp)`: p< = left tail, p> = right tail, p≠ = 2·min (capped at 1),
+  each tail computed on its own side (`tcdfAt(t)` and `tcdfAt(−t)`, `phi(z)` and `phi(−z)`). Critical values: `invTAt((1 +
+  C)/2, df)`, `invPhi((1 + C)/2)`. χ² p = `regGamma(df/2, χ²/2)[1]`.
+- Items order: statistic, df, the chosen alternative's p, the other two p's (`minor`), then the sample numbers; intervals:
+  centre, `margin`, critical value, df, sample numbers, `level` (text, e.g. `95%`).
+- `statReport(ast, compile)` (evaluate's 'expr' value case and the 'var' case): when the row's whole expression is a call to
+  one of these (and doesn't use x), it re-evaluates the arguments and sets `res.report = items`. Inside a bigger expression
+  only the value is used; `y = ttest(L, x)` graphs the p-value as μ₀ moves.
+- `calc.js` `_reportEl(items)`: `.row-fit.row-report` of `.fit-item` chips under the value, 4 significant figures (the value
+  chip has all digits), `.minor` chips smaller and muted (`app.css`), labels that are words (`/^[a-z]{2,}( |$)/i`: df, margin,
+  level) upright, symbols in `<i>`.
+- Errors name the function and say what is expected (`T_USAGE`, `Z_USAGE`, `I_USAGE`, `ZI_USAGE`; s = 0 → "the spread is 0").
+- Not done: pooled two-sample t; paired t (write `ttest(L₁ − L₂, 0)`); χ² test of independence (needs matrices);
+  linear-regression t-test; ANOVA; 2-sample F test; z interval for two means.
 ### Textbook function notation
 
 - **Powers on function names:** `parseTokens` `primary()`: a one-argument builtin followed by `^` reads the exponent with `unary()` then the argument (`functionArgument`: `(x)` or the next factor), so
