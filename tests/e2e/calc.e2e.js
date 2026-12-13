@@ -648,7 +648,7 @@ module.exports = {
     assert.equal(await text(page, 1), 'x^2+2x+5=0');
     const solve = (n) => page.$$eval(`${row(n)} .row-solve .fit-item`, (c) => c.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
     assert.deepEqual(await solve(1), ['x = −1 ± 2i', 'no real solution']);
-    assert.match(await page.$eval(`${row(1)} .row-solve`, (w) => w.title), /complex ones/);
+    assert.equal(await page.$eval(`${row(1)} .row-solve`, (w) => w.title), 'Every solution, from the polynomial’s roots', '1.67.0');
     assert.deepEqual(await solve(2), ['x = 1', 'x = −0.5 ± 0.8660254038i = −1/2 ± (√3/2)i']);
     assert.deepEqual(await solve(3), ['no real solution'], 'not under a restriction');
     const twenty = await solve(4);
@@ -684,6 +684,27 @@ module.exports = {
     assert.ok(await page.$(`${row(3)} .row-exact math msqrt`));
     assert.deepEqual(await solve(4), ['0.3819660113 < x < 2.618033989 ((3 − √5)/2 < x < (3 + √5)/2)']);
     assert.match(await page.$eval(`${row(5)} .row-exact`, (b) => b.title), /^Exact value: click to copy \[1 \+ sqrt\(2\), 2 \+ sqrt\(2\)\]$/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
+  async 'a polynomial’s solutions and inequality pieces are found at any size (1.67.0)'() {
+    const { ctx, page, errors } = await openInkwell({ width: 1100 });
+    await openCalc(page, ['', 'x^2 < 10^14', '10^(-20) x^2 + x = 1', '(x - 1)^2 > 0', 'x^2 > 10^14']);
+    await typeIn(page, 1, 'x^2');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('=10^14');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 1), 'x^2=10^14');
+    const solve = (n) => page.$$eval(`${row(n)} .row-solve .fit-item`, (c) => c.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    const title = (n) => page.$eval(`${row(n)} .row-solve`, (w) => w.title);
+    assert.deepEqual(await solve(1), ['x = −10000000', 'x = 10000000']);
+    assert.equal(await title(1), 'Every solution, from the polynomial’s roots');
+    assert.deepEqual(await solve(2), ['−10000000 < x < 10000000']);
+    assert.equal(await title(2), 'Where it holds, from the polynomial’s roots');
+    assert.deepEqual(await solve(3), ['x = −1 × 10²⁰', 'x = 1']);
+    assert.deepEqual(await solve(4), ['x < 1 or x > 1']);
+    assert.deepEqual(await solve(5), ['x < −10000000 or x > 10000000']);
     assert.deepEqual(errors, []);
     await ctx.close();
   },

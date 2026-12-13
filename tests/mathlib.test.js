@@ -1757,3 +1757,44 @@ test('exact forms of quadratic surds (p + r√s)/q: (3 − √5)/2, 1 + √2, �
   assert.deepEqual(M.exactItems(M.evaluate([{ text: '[1, 2] + sqrt(2)' }])[0].value), ['1 + sqrt(2)', '2 + sqrt(2)']);
   assert.equal(M.exactItems([Math.SQRT2 - 1, 0.1234567, 1 / 3]), null, 'stops at an item with none');
 });
+
+test('a polynomial’s real solutions and inequality pieces come from its roots, at any size (1.67.0)', () => {
+  const sol = (t, rows = []) => M.evaluate([...rows, t].map((text) => ({ text }))).at(-1).solutions;
+  const near = (a, b, tol = 1e-12) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} ≈ ${b}`);
+  // beyond the grid's ±10⁶ and inside its 10⁻⁶ (before: "no real solution" for the first)
+  assert.deepEqual(sol('x^2 = 1e14').values, [-1e7, 1e7]);
+  assert.equal(sol('x^2 = 1e14').poly, true);
+  assert.deepEqual(sol('2x = 1e7').values, [5e6], 'degree 1 too');
+  assert.deepEqual(sol('x^2 = 1e-14').values, [-1e-7, 1e-7]);
+  assert.deepEqual(sol('1e-20 x^2 + x = 1').values, [-1e20, 1]);
+  const cube = sol('x^3 = 1e18');
+  assert.deepEqual(cube.values, [1e6]);
+  near(cube.complex[0].re, -5e5);
+  near(cube.complex[0].im, 5e5 * Math.sqrt(3));
+  // inequalities: x^2 < 1e14 (before: "true for every x", the grid never left the interval)
+  assert.deepEqual(sol('x^2 < 1e14').pieces, [{ lo: -1e7, hi: 1e7, loIn: false, hiIn: false }]);
+  assert.deepEqual(sol('x^2 > 1e14').pieces, [{ lo: -Infinity, hi: -1e7, loIn: false, hiIn: false }, { lo: 1e7, hi: Infinity, loIn: false, hiIn: false }]);
+  assert.equal(sol('x^2 < 1e14').poly, true);
+  // the roots themselves: in for ≤ and ≥, out for < and >; a double root splits or joins
+  assert.deepEqual(sol('(x - 1)^2 > 0').pieces, [{ lo: -Infinity, hi: 1, loIn: false, hiIn: false }, { lo: 1, hi: Infinity, loIn: false, hiIn: false }]);
+  assert.deepEqual(sol('(x - 1)^2 >= 0').pieces, [{ lo: -Infinity, hi: Infinity, loIn: false, hiIn: false }]);
+  assert.deepEqual(sol('x^2 <= 0').pieces, [{ lo: 0, hi: 0, loIn: true, hiIn: true }]);
+  assert.deepEqual(sol('(x - 1)^2 (x - 3) <= 0').pieces, [{ lo: -Infinity, hi: 3, loIn: false, hiIn: true }]);
+  assert.deepEqual(sol('x^3 - x > 0').pieces, [{ lo: -1, hi: 0, loIn: false, hiIn: false }, { lo: 1, hi: Infinity, loIn: false, hiIn: false }]);
+  assert.deepEqual(sol('x^2 + 1 < 0').pieces, []);
+  const sq = sol('x^2 - 2 >= 0').pieces;
+  near(sq[0].hi, -Math.SQRT2);
+  near(sq[1].lo, Math.SQRT2);
+  assert.equal(M.exactForm(sq[1].lo), 'sqrt(2)');
+  // round-off from cancellation is not a coefficient: (x/3)·3 − x has none
+  assert.deepEqual(sol('(x/3)*3 - x + x^2 = 1').values, [-1, 1]);
+  // a user function's parameters are inlined apart: f(2, x) = 4 + x
+  const swapped = sol('0 = f(2, x) + x^2', ['f(a, b) = a^2 + b']).complex[0];
+  near(swapped.re, -0.5);
+  near(swapped.im, Math.sqrt(15) / 2);
+  // not polynomials, or restricted: the grid as before
+  assert.equal(sol('sqrt(x) < 2').poly, undefined);
+  assert.equal(sol('x^2 < 4 {x > 0}').poly, undefined);
+  assert.equal(sol('sin(x) = 0.5').poly, undefined);
+  assert.equal(sol('x - x = 0').all, true, 'an identity is still "true for every x"');
+});

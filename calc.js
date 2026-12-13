@@ -1690,7 +1690,8 @@
     // Under an equation in one variable (x^2 = 2): its real solutions, each with its exact form when it has one
     // (x = 1.414213562 = √2), a stretch where it always holds, or why there is nothing to list.
     _solveEl(sol) {
-      const title = `Real solutions, searched from −1,000,000 to 1,000,000${sol.complex ? '; complex ones from the polynomial’s roots' : ''}`;
+      // a polynomial's come from its roots, so they are all there (1.67.0); otherwise the grid's reach
+      const title = sol.poly ? `${sol.rel === '=' ? 'Every solution' : 'Where it holds'}, from the polynomial’s roots` : 'Real solutions, searched from −1,000,000 to 1,000,000';
       const wrap = el('div', { class: 'row-fit row-report row-solve', title });
       const v = () => el('i', {}, sol.v);
       const chip = (kids, cls = '') => wrap.append(el('span', { class: `fit-item${cls}` }, kids), ' ');

@@ -5,6 +5,25 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: polynomial solutions and inequalities at any size (Inkwell 1.67.0)
+
+- What: for a polynomial row in one variable (degree 1 to 20, no restriction), the real solutions and the pieces of an
+  inequality now come from the polynomial's roots: `x^2 = 1e14` → x = ±10000000 (before: "no real solution", the grid
+  stops at ±10⁶); `x^2 < 1e14` → −10000000 < x < 10000000 (before: "true for every x"); `1e-20 x^2 + x = 1` → −1 × 10²⁰
+  and 1; `2x = 1e7` → 5000000. Files: `lib/mathlib.js` (`polyExpand`; `polyCoefs` takes degree 1 and zeroes round-off by
+  magnitude; `polyRoots` only drops exact zeros at the top; `complexPairs(roots, reals)`; `realRoots`, `polyRelation`,
+  `limitPieces`; the implicit case), `calc.js` (the chips' title), `manifest.json` 1.67.0. ARCHITECTURE (solutions);
+  DECISIONS.
+- Found while testing: 1.65.0's rule for cancellation (drop a top coefficient ≤ 1e-14 of the largest) dropped the 1 of
+  x² − 10¹⁴ and x³ − 10¹⁸, so those had no solutions and no complex pair. Replaced by a per-coefficient magnitude.
+- Verified: unit tests 192 pass (+1: values past ±10⁶ and inside 10⁻⁶, degree 1, 10⁻²⁰x², x³ = 10¹⁸ with its pair; pieces
+  for x² < / > 10¹⁴, (x − 1)² > 0 and ≥ 0, x² ≤ 0, (x − 1)²(x − 3) ≤ 0, x³ − x > 0, x² + 1 < 0, x² − 2 ≥ 0 with √2;
+  cancellation; a user function with its parameters swapped; non-polynomials and restrictions keep the grid). E2E:
+  calc.e2e +1 (typed `x^2=10^14`, chips and titles, 10⁻²⁰, (x − 1)² > 0, x² > 10¹⁴); the 1.65 test now expects the new
+  title. Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 86 tests, all passed.
+- Known: a polynomial whose roots are clustered and ill-conditioned (high degree, close roots) may give real roots a few
+  digits off; the grid's are added when they differ by more than 1e-6.
+
 ## 2026-12-13: exact forms of quadratic surds (Inkwell 1.66.0)
 
 - What: `exactForm` now also finds (p + r√s)/q: `x^2 - x - 1 = 0` → x = −0.6180339887 = (1 − √5)/2 and x = 1.618033989 =

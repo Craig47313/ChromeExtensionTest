@@ -2,6 +2,15 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Polynomial rows: the roots decide, the grid fills in (1.67.0)
+
+- Chosen: for a polynomial, take the real solutions and the inequality pieces from its roots (complete at any size), and
+  add any grid solution not near one (in case Aberth leaves a real root of an ill-conditioned polynomial slightly off the
+  axis). Rejected: widening the grid (it would still stop somewhere, and costs time on every row).
+- Chosen: cancellation round-off is judged per coefficient against its magnitude (the same sum with absolute values).
+  Rejected: comparing with the largest coefficient (1.65.0's rule): legitimately large constants (x² − 10¹⁴) look the
+  same as round-off that way. Rejected: exact rational arithmetic (slower, and sliders and √2 aren't rational).
+
 ## Quadratic surds in exactForm: a brute-force search with a tight tolerance (1.66.0)
 
 - Chosen: try every (p + r√s)/q with q, r ≤ 12 and square-free s ≤ 100, requiring p whole within 1e-13 of q·v. It is
