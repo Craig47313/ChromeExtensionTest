@@ -5,6 +5,26 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: where an inequality in one variable holds (Inkwell 1.61.0)
+
+- What: `x^2 < 4` shows "−2 < x < 2" under the row; `x^2 >= 2` "x ≤ −1.414213562 or x ≥ 1.414213562 (x ≤ −√2 or
+  x ≥ √2)"; `1/x > 0` "x > 0"; `sqrt(x) < 2` "0 ≤ x < 4"; `(x − 1)² <= 0` "x = 1"; also "true for every x", "no real x
+  makes it true", and the 4 pieces nearest 0 for periodic ones. `solveRelation` + shared `solveGrid` in `lib/mathlib.js`
+  (exported); `_solveSetEl` in `calc.js`; `.row-solve .fit-item { white-space: normal }` in `app.css`. The example
+  `x^2 - 3x = 4` mentions < and ≤. README; ARCHITECTURE (same section, renamed); DECISIONS entry.
+- Behaviour change: the 1.60 unit test listed `x^2 < 4` among rows with no solutions; it now has pieces (test updated,
+  `x + y < 1` used instead).
+- Found on the way: a nowrap minor chip ("it keeps repeating; …", 318 px) was wider than the 359 px rows panel and made
+  it scroll sideways (seen in a screenshot, measured with a script listing elements past the panel's right edge). Every
+  chip in a solve row now wraps; the e2e test checks the panel's `scrollWidth`.
+- Verified: unit tests 186 pass (+1 test: 15 inequalities incl. poles, the sqrt domain end, a touching point at 1.234
+  off the grid, a slider, a same-variable restriction; ends exact enough that `exactForm` gives ±sqrt(2), π/6, 5π/6).
+  E2E: calc.e2e +1 (types `x^2` → `<4`; 6 rows' chips; no sideways scroll). Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 80 tests, all passed. Screenshots light
+  and dark.
+- Measured (node, `M.evaluate` of the row and its slider, 50 runs): `a x^2 = 8` 0.69 ms, `x^2 <= a` 0.47 ms,
+  `sin(a x) = 0.5` 5.6 ms, `sin(a x) > 0.5` 4.3 ms, a plain `y = a x^2` 0.03 ms. That is the cost per frame while `a` plays.
+- Not verified: as for 1.60, speed on a slow laptop.
+
 ## 2026-12-13: solutions under an equation in one variable (Inkwell 1.60.0)
 
 - What: a row like `x^2 = 2`, `2x + 3 = 7`, `sin(x) = 0.5`, `y^2 + y = 6` or `a x^2 = 8` (slider) lists its real solutions

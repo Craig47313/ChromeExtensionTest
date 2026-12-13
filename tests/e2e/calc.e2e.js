@@ -640,6 +640,29 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'an inequality in one variable shows where it holds, and long answers wrap (1.61.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['', 'x^2 >= 2', 'sqrt(x) < 2', 'x^2 + 1 > 0', 'x^2 < -1', 'sin(x) > 0.5']);
+    await typeIn(page, 1, 'x^2');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('<4');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 1), 'x^2<4');
+    const solve = (n) => page.$$eval(`${row(n)} .row-solve .fit-item`, (c) => c.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    assert.deepEqual(await solve(1), ['−2 < x < 2']);
+    assert.deepEqual(await solve(2), ['x ≤ −1.414213562 or x ≥ 1.414213562 (x ≤ −√2 or x ≥ √2)']);
+    assert.deepEqual(await solve(3), ['0 ≤ x < 4']);
+    assert.deepEqual(await solve(4), ['true for every x']);
+    assert.deepEqual(await solve(5), ['no real x makes it true']);
+    const sin = await solve(6);
+    assert.match(sin[0], /^−12\.0428 < x < −9\.94838 or .* or 6\.80678 < x < 8\.90118 \(.*π\/6 < x < 5π\/6 or/);
+    assert.equal(sin[1], 'it repeats; the 4 pieces nearest 0');
+    // the long answers wrap inside the rows panel: it never scrolls sideways
+    assert.ok(await page.$eval('#calcRows', (r) => r.scrollWidth <= r.clientWidth), 'no horizontal scroll in the rows');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

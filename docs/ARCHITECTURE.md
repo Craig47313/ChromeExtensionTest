@@ -276,9 +276,9 @@ holds an API key.
   `binompdf(n, p)` with no k (TI returns the whole list; here it is an argument-count error, use `binompdf(n, p, [0...n])`).
 
 
-### Solutions of an equation in one variable (1.60.0; `solveOne` in `lib/mathlib.js` before the exact values, `_solveEl` in `calc.js`)
+### Solutions of an equation or inequality in one variable (1.60.0, 1.61.0; `solveOne`, `solveRelation` in `lib/mathlib.js` before the exact values; `_solveEl`, `_solveSetEl` in `calc.js`)
 
-- Where: compile's `'implicit'` case. When `rel` is `=` and the equation uses exactly one of x, y (`x^2 = 2`, `2x + 3 = 7`,
+- Where: compile's `'implicit'` case. When the row uses exactly one of x, y (for `=`; inequalities below) (`x^2 = 2`, `2x + 3 = 7`,
   `y^2 + y = 6`, `a x^2 = 8` with a slider), the result gets `solutions = { v: 'x' | 'y', values, more, stretches, all }`
   from `solveOne((t) => res.fn(t, t))` (the row's own F, restriction included). Skipped when a restriction uses the other
   variable (`x^2 = 2 {y > 0}`): listing would be wrong. Not for inequalities, `x = 3` (a 'vline' row), or curves in x and y.
@@ -298,6 +298,20 @@ holds an API key.
   4 or more: one wrapping chip (`.solve-list`, `white-space: normal`) `x = −5.75959 (−11π/6), …` at 6 figures. Minor chips:
   "there are more; these are the 6 nearest 0", "no real solution". `all` → "true for every x"; a stretch → "x from 2 to 3"
   (it doesn't say whether the ends are included).
+
+- Inequalities (1.61.0): the same 'implicit' branch, any `rel` other than `=` → `solutions = { v, rel, pieces, more }` from
+  `solveRelation(g, rel)`. Both solvers share `solveGrid()` (built once, cached in `SOLVE_GRID`). For each pair of
+  neighbouring samples where "g is defined and g rel 0" flips, the edge is bisected (80 steps) on that predicate, so
+  roots, poles (1/x > 0) and domain ends (sqrt(x) < 2) are all edges. Edge snapping: |e| < 1e-9 → 0, else the 12-figure
+  rounding when |g| is no larger there. Pieces are { lo, hi, loIn, hiIn } with ±Infinity for open ends. An end is in when g
+  is finite there and either |g| ≤ 1e-9·max(1, |g| a little to each side) (a root: in for ≤ ≥, out for < >) or the
+  relation clearly holds (sqrt's 0). For ≤ / ≥, roots from `solveOne` not inside a piece are added as points (lo = hi),
+  so a touching point off the grid ((x − 1.234)² ≤ 0) is found. More than 8 pieces → the 4 nearest 0 and `more`.
+- Display (`_solveSetEl`): one `.solve-list` chip, pieces joined by "or": `−2 < x < 2`, `x ≤ −2 or x ≥ 2`, `x = 1` for a
+  point, 10 figures (6 when there are 3 or more pieces), then the exact forms in brackets when any end has one
+  (`(x ≤ −√2 or x ≥ √2)`). "true for every x" for one piece (−∞, ∞); minor chips "no real x makes it true" and "it
+  repeats; the 4 pieces nearest 0". All chips in `.row-solve` have `white-space: normal` (1.61.0: the nowrap minor chip
+  was wider than the rows panel and made it scroll sideways; an e2e test checks `scrollWidth <= clientWidth`).
 
 ### Whole numbers and vectors (1.59.0; block before the tests block in `lib/mathlib.js`)
 

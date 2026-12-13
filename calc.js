@@ -1643,6 +1643,7 @@
       const wrap = el('div', { class: 'row-fit row-report row-solve', title: 'Real solutions, searched from −1,000,000 to 1,000,000' });
       const v = () => el('i', {}, sol.v);
       const chip = (kids, cls = '') => wrap.append(el('span', { class: `fit-item${cls}` }, kids), ' ');
+      if (sol.pieces) return this._solveSetEl(sol, wrap, v, chip);
       if (sol.all) chip(['true for every ', v()]);
       // where it holds on a whole stretch (floor(x) = 2): its ends, without claiming whether each end is in it
       for (const [a, b] of sol.stretches || []) chip([v(), ` from ${InkMath.format(a)} to ${InkMath.format(b)}`]);
@@ -1656,6 +1657,38 @@
       }
       if (sol.more) chip(`there are more; these are the ${sol.values.length} nearest 0`, ' minor');
       if (!sol.all && !sol.values.length && !(sol.stretches || []).length) chip('no real solution', ' minor');
+      return wrap;
+    }
+
+    // Under an inequality in one variable (x^2 < 4): where it holds, as pieces joined by "or" (−2 < x < 2; x ≤ −2 or
+    // x ≥ 2), in decimals with the exact form after it in brackets when an end has one ((−√2 < x < √2)).
+    _solveSetEl(sol, wrap, v, chip) {
+      const { pieces } = sol;
+      if (!pieces.length) {
+        chip(['no real ', v(), ' makes it true'], ' minor');
+        return wrap;
+      }
+      if (pieces.length === 1 && pieces[0].lo === -Infinity && pieces[0].hi === Infinity) {
+        chip(['true for every ', v()]);
+        return wrap;
+      }
+      const lt = (inc) => (inc ? '≤' : '<');
+      const gt = (inc) => (inc ? '≥' : '>');
+      const set = (num) =>
+        pieces.flatMap(({ lo, hi, loIn, hiIn }, i) => {
+          const or = i ? [' or '] : [];
+          if (lo === hi) return [...or, v(), ` = ${num(lo)}`];
+          if (lo === -Infinity) return [...or, v(), ` ${lt(hiIn)} ${num(hi)}`];
+          if (hi === Infinity) return [...or, v(), ` ${gt(loIn)} ${num(lo)}`];
+          return [...or, `${num(lo)} ${lt(loIn)} `, v(), ` ${lt(hiIn)} ${num(hi)}`];
+        });
+      const digits = pieces.length > 2 ? 6 : 10;
+      const ends = pieces.flatMap((p) => [p.lo, p.hi]).filter(Number.isFinite);
+      const exact = ends.some((e) => InkMath.exactForm(e));
+      const kids = set((e) => InkMath.format(e, digits));
+      if (exact) kids.push(el('span', { class: 'note' }, [' (', ...set((e) => (InkMath.exactForm(e) ? exactText(InkMath.exactForm(e)) : InkMath.format(e, digits))), ')']));
+      chip(kids, ' solve-list');
+      if (sol.more) chip(`it repeats; the ${pieces.length} pieces nearest 0`, ' minor');
       return wrap;
     }
 

@@ -2,6 +2,18 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Inequality solutions: edges of "holds and defined", one chip in textbook notation (1.61.0)
+
+- Chosen: find where the inequality holds directly (bisect the edges of "g defined and g rel 0") rather than from the
+  equation's roots alone: poles and domain ends bound pieces too (1/x > 0 is x > 0; sqrt(x) < 2 is 0 ≤ x < 4), and roots
+  alone would miss them.
+- Chosen: written as chained inequalities joined by "or" (−2 < x < 2; x ≤ −2 or x ≥ 2), as in school, not interval
+  notation ((−2, 2) ∪ …): students meet inequalities first. Rejected: shading the solution on the x-axis (the region
+  is already shaded on the graph).
+- Chosen: include an end only when g is defined there (a pole is never in), and decide equality by a tolerance (|g| ≤
+  1e-9 of the nearby size) rather than g's computed sign: at √2, x² − 2 computes as −4e-16, which would wrongly put the
+  end into x² < 2.
+
 ## Equation solutions: listed under the row by itself, found numerically (1.60.0)
 
 - Chosen: an equation in one variable (`x^2 - 3x = 4`) lists its solutions under the row with no new syntax, rather than

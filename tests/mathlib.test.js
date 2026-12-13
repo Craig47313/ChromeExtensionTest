@@ -1508,10 +1508,42 @@ test('solutions under an equation in one variable (1.60.0)', () => {
   assert.equal(M.exactForm(s.values[2]), 'pi/6');
   assert.deepEqual(sol('floor(x) = 2').stretches, [[2, 3]]);
   assert.ok(sol('2x = x + x').all);
-  // not for curves, inequalities or x = number
-  for (const t of ['x^2 + y^2 = 1', 'x^2 < 4', 'x = 3', 'y = x^2']) assert.equal(sol(t), undefined, t);
+  // not for curves or x = number (inequalities get pieces since 1.61.0)
+  for (const t of ['x^2 + y^2 = 1', 'x + y < 1', 'x = 3', 'y = x^2']) assert.equal(sol(t), undefined, t);
   // the solver on its own: 3,400 samples, fast
   const t0 = Date.now();
   M.solveOne((x) => Math.sin(x) - 0.5);
   assert.ok(Date.now() - t0 < 200);
+});
+
+test('where an inequality in one variable holds (1.61.0)', () => {
+  const set = (text, rows = []) => {
+    const s = M.evaluate([{ text }, ...rows.map((t) => ({ text: t }))])[0].solutions;
+    return s.pieces.map(({ lo, hi, loIn, hiIn }) => `${loIn ? '[' : '('}${lo},${hi}${hiIn ? ']' : ')'}`).join(' ') + (s.more ? ' …' : '');
+  };
+  assert.equal(set('x^2 < 4'), '(-2,2)');
+  assert.equal(set('x^2 <= 4'), '[-2,2]');
+  assert.equal(set('x^2 >= 4'), '(-Infinity,-2] [2,Infinity)');
+  assert.equal(set('2x + 3 > 7'), '(2,Infinity)');
+  assert.equal(set('x^3 - x >= 0'), '[-1,0] [1,Infinity)');
+  assert.equal(set('1/x > 0'), '(0,Infinity)', 'a pole is an edge, never included');
+  assert.equal(set('1/(x - 2) < 1'), '(-Infinity,2) (3,Infinity)');
+  assert.equal(set('sqrt(x) < 2'), '[0,4)', 'the edge of the domain is included when it holds there');
+  assert.equal(set('x^2 + 1 > 0'), '(-Infinity,Infinity)');
+  assert.equal(set('x^2 < -1'), '');
+  assert.equal(set('(x - 1.234)^2 <= 0'), '[1.234,1.234]', 'a point where it only touches, not on the grid');
+  assert.equal(set('(x - 1)^2 < 0'), '');
+  assert.equal(set('y^2 <= 9'), '[-3,3]');
+  assert.equal(set('x^2 < 4 {x > 0}'), '(0,2)');
+  assert.equal(set('a x < 6', ['a = 2']), '(-Infinity,3)');
+  // ends to full precision, so the exact form is found
+  const ends = M.evaluate([{ text: 'x^2 < 2' }])[0].solutions.pieces[0];
+  assert.equal(M.exactForm(ends.lo), '-sqrt(2)');
+  assert.equal(M.exactForm(ends.hi), 'sqrt(2)');
+  // periodic: the 4 pieces nearest 0, flagged
+  const s = M.evaluate([{ text: 'sin(x) > 0.5' }])[0].solutions;
+  assert.ok(s.more);
+  assert.equal(s.pieces.length, 4);
+  assert.equal(M.exactForm(s.pieces[2].lo), 'pi/6');
+  assert.equal(M.exactForm(s.pieces[2].hi), '5pi/6');
 });
