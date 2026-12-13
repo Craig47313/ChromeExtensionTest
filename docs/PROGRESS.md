@@ -20,6 +20,8 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
   Screenshots light and dark.
 - Not verified: speed with several solved rows and a playing slider on a slow laptop (≈3–14 ms per row per frame here).
 - Known limits: see ARCHITECTURE (beyond ±10⁶, inside ±10⁻⁶, roots closer than the grid).
+- Note (added after the commit): the full run finished, `node tests/e2e/run.js` (AXE_PATH set): 16 files, 79 tests, all
+  passed.
 
 ## 2026-12-13: primes, factoring, divisors; vector products (Inkwell 1.59.0)
 
