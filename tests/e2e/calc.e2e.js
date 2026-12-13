@@ -671,6 +671,23 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'quadratic surds have exact forms: solutions, inequality ends, values and lists (1.66.0)'() {
+    const { ctx, page, errors } = await openInkwell({ width: 1100 });
+    await openCalc(page, ['', '(1 + sqrt(5))/2', 'tan(pi/8)', 'x^2 - 3x + 1 < 0', '[1, 2] + sqrt(2)']);
+    await typeIn(page, 1, 'x^2-x-1=0');
+    await page.waitForTimeout(300);
+    const solve = (n) => page.$$eval(`${row(n)} .row-solve .fit-item`, (c) => c.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    assert.deepEqual(await solve(1), ['x = −0.6180339887 = (1 − √5)/2', 'x = 1.618033989 = (1 + √5)/2']);
+    // typed in that form already: no second copy
+    assert.equal(await page.$(`${row(2)} .row-exact`), null);
+    assert.equal(await page.$eval(`${row(3)} .row-exact`, (b) => b.title), 'Exact value: click to copy sqrt(2) - 1');
+    assert.ok(await page.$(`${row(3)} .row-exact math msqrt`));
+    assert.deepEqual(await solve(4), ['0.3819660113 < x < 2.618033989 ((3 − √5)/2 < x < (3 + √5)/2)']);
+    assert.match(await page.$eval(`${row(5)} .row-exact`, (b) => b.title), /^Exact value: click to copy \[1 \+ sqrt\(2\), 2 \+ sqrt\(2\)\]$/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'an inequality in one variable shows where it holds, and long answers wrap (1.61.0)'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['', 'x^2 >= 2', 'sqrt(x) < 2', 'x^2 + 1 > 0', 'x^2 < -1', 'sin(x) > 0.5']);

@@ -440,8 +440,16 @@ holds an API key.
   2. a multiple of π: v/π = p/q with q ≤ 24, p ≤ 100 → `pi`, `3pi/4`, `-pi/6`, `2pi`;
   3. a square root: v² = p/q with q ≤ 100, p ≤ 10000 → √(p·q)/q, pulled apart by `squarePart` into a√b with b
      square-free, then a/q reduced → `sqrt(2)/2`, `2sqrt(3)`, `-2sqrt(5)/3`.
-  Not for integers, |v| < 1e-6 or ≥ 1e6, non-numbers (lists, matrices). Forms not found: sums (1 + √2), π², e, logs, √ of
-  π. A decimal typed by hand (0.3333333333) is 3e-11 off 1/3 and gets nothing.
+  4. (1.66.0) a quadratic surd (p + r√s)/q by `quadSurd(v)`: |v| ≤ 1000, q 1…12, s square-free 2…100 (`SQUARE_FREE`, 61
+     of them), r 1…12 with either sign, p = q·v ∓ r√s whole and ≠ 0, gcd(p, r, q) = 1; smallest q, then s, then r wins.
+     Text: `1 + sqrt(2)`, `sqrt(2) - 1` (a negative p goes last when r > 0), `-1 - sqrt(2)`, `(3 - sqrt(5))/2`,
+     `(-1 - sqrt(5))/2`, `(7 + 3sqrt(11))/12`; each parses back to the same double. ~17,000 candidates, so the test is
+     `SURD_TOL` = 1e-13·max(1, |q·v|), not EXACT_TOL: with EXACT_TOL a random decimal in ±100 got a surd 1 time in 7,000;
+     with SURD_TOL 0 in 600,000. Values computed to the last place pass (bisection roots, tan(π/8), cos(π/5)); one from a
+     numeric integral doesn't. Cost when nothing matches: ~0.15 ms per call (all four steps).
+  Not for integers, |v| < 1e-6 or ≥ 1e6, non-numbers (lists, matrices). Forms not found: two surds (√2 + √3), π², e, logs,
+  √ of π, 1 + π. A decimal typed by hand (0.3333333333) is 3e-11 off 1/3 and gets nothing.
+- `exactText` (calc.js) turns every `-` into `−` (1.66.0; before, only a leading one), for `(3 − √5)/2`.
 - Why 1e-11: the convergents with q ≤ 1000 are within ~1/q² ≥ 1e-6 of a random number, so a chance match at 1e-11 is about
   1 in 10⁵ per value; computed values like sin(60°) are within 2e-16 of √3/2.
 - Display: after the value button, `_exactEl(text)` adds a second `button.row-result.row-exact` holding `.val.val-exact`
@@ -457,7 +465,8 @@ holds an API key.
   −1.9999999999999996 is −2; a round-off 1e-17 is 0, and so is a real 1e-20); else `exactForm`; else a fraction p/q with
   q ≤ 1000, p ≤ 1e5 even when it terminates (0.6 → 3/5, for one style across the items); else the whole result is null.
   Also null unless at least one item came from `exactForm` (a decimal that doesn't end), for non-finite items and for more
-  than `EXACT_ITEMS_MAX` (144) items. calc.js: a list gets `_exactEl('[1/3, 2/3, 1]')` (typeset as one list); a matrix gets
+  than `EXACT_ITEMS_MAX` (144) items. It stops at the first item with no form (1.66.0: `exactForm` costs ~0.15 ms when
+  it finds nothing, so sin([1...144]) would otherwise spend ~20 ms). calc.js: a list gets `_exactEl('[1/3, 2/3, 1]')` (typeset as one list); a matrix gets
   `_exactMatrixEl(E)`: a second `.mat` grid inside `button.row-result.row-exact` > `.val.val-exact.val-matrix`, each cell
   `exactML(t)` (MathML; leading minus drawn as −), `aria-label` "exact values: row 1: −1, 2/3; row 2: 1, −1/3", a click
   copies `[[-1, 2/3], [1, -1/3]]` (`matrixText`, shared with the value button). `saysExact` hides it when the row text

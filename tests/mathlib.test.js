@@ -1719,3 +1719,41 @@ test('complex solutions of polynomial equations, as conjugate pairs (1.65.0)', (
   assert.deepEqual(M.polyRoots([0, 0, 1]), [{ re: 0, im: 0, m: 2 }]);
   assert.deepEqual(M.polyRoots([5]), []);
 });
+
+test('exact forms of quadratic surds (p + r√s)/q: (3 − √5)/2, 1 + √2, √2 − 1 (1.66.0)', () => {
+  const ex = M.exactForm;
+  assert.equal(ex((3 + Math.sqrt(5)) / 2), '(3 + sqrt(5))/2');
+  assert.equal(ex((3 - Math.sqrt(5)) / 2), '(3 - sqrt(5))/2');
+  assert.equal(ex(1 + Math.SQRT2), '1 + sqrt(2)');
+  assert.equal(ex(Math.SQRT2 - 1), 'sqrt(2) - 1');
+  assert.equal(ex(-1 - Math.SQRT2), '-1 - sqrt(2)');
+  assert.equal(ex(-(1 + Math.sqrt(5)) / 2), '(-1 - sqrt(5))/2');
+  assert.equal(ex(Math.cos(Math.PI / 5)), '(1 + sqrt(5))/4');
+  assert.equal(ex(Math.tan(Math.PI / 8)), 'sqrt(2) - 1');
+  assert.equal(ex((7 + 3 * Math.sqrt(11)) / 12), '(7 + 3sqrt(11))/12');
+  // the simpler forms still come first
+  assert.equal(ex(Math.SQRT2 / 2), 'sqrt(2)/2');
+  assert.equal(ex(1 / 3), '1/3');
+  assert.equal(ex(0.5), null);
+  // not: random decimals, too big, e, π + 1, two surds, off in the 9th place
+  for (const v of [0.1234567, Math.E, Math.PI + 1, Math.SQRT2 + Math.sqrt(3), 2000 + Math.SQRT2, (3 + Math.sqrt(5)) / 2 + 1e-9]) assert.equal(ex(v), null, String(v));
+  // no false surds among 20,000 random decimals in ±1, ±10, ±100
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 20000; i++) {
+    const v = (rnd() * 2 - 1) * 10 ** Math.floor(rnd() * 3);
+    const e = ex(v);
+    assert.ok(!(e && /[+-] /.test(e)), `${v} → ${e}`);
+  }
+  // each text is typed-in maths that gives the same number back
+  for (const v of [(3 - Math.sqrt(5)) / 2, Math.SQRT2 - 1, -(1 + Math.sqrt(5)) / 2, -1 - Math.SQRT2, (7 + 3 * Math.sqrt(11)) / 12]) {
+    const [r] = M.evaluate([{ text: ex(v) }]);
+    assert.ok(Math.abs(r.value - v) <= 1e-15 * Math.abs(v), `${ex(v)} = ${r.value}`);
+  }
+  // where they show up: solutions, the ends of an inequality, list items
+  assert.deepEqual(M.evaluate([{ text: 'x^2 - 3x + 1 = 0' }])[0].solutions.values.map(ex), ['(3 - sqrt(5))/2', '(3 + sqrt(5))/2']);
+  const pieces = M.evaluate([{ text: 'x^2 - x - 1 >= 0' }])[0].solutions.pieces;
+  assert.deepEqual([pieces[0].hi, pieces[1].lo].map(ex), ['(1 - sqrt(5))/2', '(1 + sqrt(5))/2']);
+  assert.deepEqual(M.exactItems(M.evaluate([{ text: '[1, 2] + sqrt(2)' }])[0].value), ['1 + sqrt(2)', '2 + sqrt(2)']);
+  assert.equal(M.exactItems([Math.SQRT2 - 1, 0.1234567, 1 / 3]), null, 'stops at an item with none');
+});

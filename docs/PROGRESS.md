@@ -5,6 +5,23 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: exact forms of quadratic surds (Inkwell 1.66.0)
+
+- What: `exactForm` now also finds (p + r√s)/q: `x^2 - x - 1 = 0` → x = −0.6180339887 = (1 − √5)/2 and x = 1.618033989 =
+  (1 + √5)/2; `x^2 - 3x + 1 < 0` → 0.3819660113 < x < 2.618033989 ((3 − √5)/2 < x < (3 + √5)/2); `tan(pi/8)` = √2 − 1;
+  `[1, 2] + sqrt(2)` = [1 + √2, 2 + √2]; cos(π/5) = (1 + √5)/4. Files: `lib/mathlib.js` (`SURD_TOL`, `SQUARE_FREE`,
+  `quadSurd` after `exactForm`; `exactItems` stops at the first item without a form), `calc.js` (`exactText` turns every
+  `-` into `−`), `manifest.json` 1.66.0. README; ARCHITECTURE "Exact values"; DECISIONS.
+- Found while testing: the first version used EXACT_TOL (1e-11 of q·v) and took 27 of 200,000 random decimals for surds
+  (e.g. 536.6204993504195 = 521 + 2√61). SURD_TOL 1e-13: none in 600,000. Separately, the old fraction step already
+  matches random decimals of size ~100 about 1 in 10⁴ (q ≤ 1000 at 1e-11 relative); left as it was (means of data are
+  real fractions).
+- Verified: unit tests 191 pass (+1: 9 surds, the simpler forms still first, 6 non-surds, a 20,000-decimal fuzz with no
+  false surd, every text parses back to the same double, solutions / inequality ends / list items, exactItems stops at
+  a non-exact item). None of the 75 help examples changes. E2E: calc.e2e +1 (solution chips with (1 − √5)/2, no copy
+  under a row typed as (1 + sqrt(5))/2, tan(pi/8)'s chip and its copy text `sqrt(2) - 1` with msqrt, the inequality's
+  bracketed exact ends, a list's exact chip). Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 85 tests, all passed.
+
 ## 2026-12-13: complex solutions of polynomial equations (Inkwell 1.65.0)
 
 - What: an equation in x (or y) alone that is a polynomial of degree 2 to 20 also lists its non-real solutions, one chip per

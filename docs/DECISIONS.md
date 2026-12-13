@@ -2,6 +2,17 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Quadratic surds in exactForm: a brute-force search with a tight tolerance (1.66.0)
+
+- Chosen: try every (p + r√s)/q with q, r ≤ 12 and square-free s ≤ 100, requiring p whole within 1e-13 of q·v. It is
+  general (any value: solutions, inequality ends, list items, cos(π/5)) and cheap enough (~0.15 ms). Rejected: the
+  quadratic formula from the polynomial's coefficients (exact by construction, but only for solutions of degree-2 rows,
+  not for x^4 − 6x² + 7 or tan(π/8)). Rejected: an integer-relation search (PSLQ/LLL on v², v, 1): more code, and it would
+  also need a size limit to avoid nonsense like (4127 + 93√7)/811.
+- Chosen: the tolerance 100× double precision instead of EXACT_TOL (1e-11), because the candidate count is ~17,000:
+  measured 1 false surd in 7,000 random decimals at 1e-11, none in 600,000 at 1e-13.
+- Left: two-surd forms ((√6 + √2)/4 = cos 15°), surds of π.
+
 ## Complex solutions: only for polynomials, found by Aberth on exact coefficients (1.65.0)
 
 - Chosen: list non-real solutions only when the row is structurally a polynomial in its variable (`polyDegree`), with its

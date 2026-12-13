@@ -258,7 +258,7 @@
   }
 
   // An exact form as plain text for a chip: sqrt(3)/2 → √3/2, 3pi/4 → 3π/4, -1/3 → −1/3.
-  const exactText = (t) => t.replace(/sqrt\((\d+)\)/g, '√$1').replace(/pi/g, 'π').replace(/^-/, '−');
+  const exactText = (t) => t.replace(/sqrt\((\d+)\)/g, '√$1').replace(/pi/g, 'π').replace(/-/g, '−');
 
   // A conjugate pair { re, im } as text (1.65.0): −1 ± 2i, ±i, 0.5 ± 0.8660254038i
   function complexText({ re, im }, digits = 10) {
