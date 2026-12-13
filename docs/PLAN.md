@@ -9,7 +9,7 @@ Last updated: 2026-12-13.
 
 1. Nothing in progress. Next: see "Next round" below; items 1–3 are done, the rest need a person or a decision. Found and done
    outside the list: piecewise functions (1.51.0), probability distributions with the TI-84 names (1.52.0), χ² and F, braces
-   read aloud (1.53.0), open and filled dots at piecewise boundaries (1.54.0), inverse χ², F, binomial and Poisson (1.55.0), tests and intervals (1.56.0), matrices (1.57.0), exact values beside decimals (1.58.0), primes, factoring and vectors (1.59.0), solutions under one-variable equations (1.60.0) and inequalities (1.61.0), limits (1.62.0; also fixed typed det(A)), exact lists and matrices (1.63.0).
+   read aloud (1.53.0), open and filled dots at piecewise boundaries (1.54.0), inverse χ², F, binomial and Poisson (1.55.0), tests and intervals (1.56.0), matrices (1.57.0), exact values beside decimals (1.58.0), primes, factoring and vectors (1.59.0), solutions under one-variable equations (1.60.0) and inequalities (1.61.0), limits (1.62.0; also fixed typed det(A)), exact lists and matrices (1.63.0), Taylor polynomials (1.64.0).
 
 ## Next round (from the session report, Version 3, 2026-12-12; rough priority)
 
@@ -41,6 +41,7 @@ Earlier round: points of interest round 3 (1.32), copy graph as image (1.33), ta
 - 1.59.0: isprime, factor (360 = 2³ · 3² · 5), divisors, primes; dot, cross, norm, unit, angle.
 - 1.60.0: an equation in x alone (or y alone) lists its real solutions under the row, with exact forms.
 - 1.61.0: an inequality in x alone shows where it holds (−2 < x < 2; x ≤ −√2 or x ≥ √2).
+- 1.64.0: `taylor(f, x, a, n)`: Taylor polynomials, drawn and written out with exact coefficients (Taylor-mode arithmetic).
 - 1.63.0: exact copies of lists and matrices ([1/3, 2/3]; rref and inv grids in fractions); every help example checked through the real editor.
 - 1.62.0: limits `lim(f, x, a[, ±1])`, numerically (Wynn ε), with why there is none; typed `det(A)` / `dim(A)` work again (broken since 1.57.0).
 - Session report republished as Version 5 (1.55–1.60, new plan).

@@ -5,6 +5,25 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: Taylor polynomials (Inkwell 1.64.0)
+
+- What: `taylor(f, x, a, n)` (also `taylor(f, n)` and `taylor(f, a, n)` in x) is the degree-n Taylor polynomial of f at a:
+  graphed, usable as `T(x) = taylor(…)`, and written out under the row with exact coefficients: `taylor(sin(x), x, 0, 5)`
+  = x − x³/6 + x⁵/120; tan to degree 12 gives …+ 1382x¹¹/155925; ln at 1 gives (x − 1) − (x − 1)²/2 + …; sin at π/4 gives
+  √2/2 + √2(x − π/4)/2 − …. Files: `lib/mathlib.js` (parser, walk/subst/simp/derive/hasCalculus/toML/prec/toLatex,
+  Taylor-mode arithmetic block, `jetOf`/`taylorCoefs`/`taylorAst` and the compile case, `paren` flag, example row),
+  `calc.js` (`taylor` in `OPERATOR_NAMES`), `manifest.json` 1.64.0. README; ARCHITECTURE "Taylor polynomials"; DECISIONS.
+- First version (prototype in a scratch copy, never committed): n symbolic derivatives with `derive` + `simp`. Correct but
+  tan to degree 9 took 362 ms and to degree 12 exhausted node's 8 GB heap. Replaced by Taylor-mode arithmetic: the same
+  rows plus a dozen more evaluate in ~8 ms.
+- Verified: unit tests 189 pass (+1: values against hand-computed polynomials for sin, cos, sqrt at 4, tan, e^x via T(1),
+  a slider, a user function, a two-parameter function, e^(sin x), atan, asin, degrees mode; the written form's x³/6,
+  1382/155925, (x − 1) brackets, √2; six errors; LaTeX both ways). E2E: calc.e2e +1 (types `taylor(sin(x),x,0,5` → stored
+  text, operator name, the written polynomial `=x−x36+x5120` with 2 fractions; ln at 0 is the row's error). Full run:
+  `node tests/e2e/run.js` (AXE_PATH set): 16 files, 83 tests, all passed.
+- Not verified: how the written-out form looks for degree 20 in the narrow rows panel (it is one long MathML line; the
+  row's own horizontal scroll applies, as for any long result).
+
 ## 2026-12-13: exact values of lists and matrices (Inkwell 1.63.0); editor round-trip audit
 
 - What: a list or matrix whose items have exact forms, at least one of them a decimal that doesn't end, shows an exact copy

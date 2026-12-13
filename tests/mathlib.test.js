@@ -1633,3 +1633,43 @@ test('exact values of lists and matrices, item by item (1.63.0)', () => {
   assert.equal(M.exactItems([1 / 3, NaN]), null);
   assert.equal(M.exactItems(new Array(145).fill(1 / 3)), null, 'at most 144 items');
 });
+
+test('Taylor polynomials: taylor(f, x, a, n) by Taylor-mode arithmetic, drawn and written out (1.64.0)', () => {
+  const rows = (texts, opts) => M.evaluate(texts.map((text) => ({ text })), opts);
+  const near = (a, b, tol = 1e-12) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} ≈ ${b}`);
+  const ml = (r) => M.toMathML(r.symbolic);
+  const [sin, cos, sqrt, tan] = rows(['taylor(sin(x), x, 0, 5)', 'taylor(cos(x), 6)', 'taylor(sqrt(x), 4, 2)', 'taylor(tan(x), x, 0, 12)']);
+  assert.equal(sin.kind, 'graph');
+  near(sin.fn(0.5), 0.5 - 0.5 ** 3 / 6 + 0.5 ** 5 / 120);
+  assert.match(ml(sin), /<mfrac><msup><mi>x<\/mi><mn>3<\/mn><\/msup><mn>6<\/mn><\/mfrac>/, 'x³/6 written as a fraction');
+  near(cos.fn(1), 1 - 1 / 2 + 1 / 24 - 1 / 720, 1e-12); // two arguments: degree 6 in x at 0
+  near(sqrt.fn(5), 2 + 1 / 4 - 1 / 64); // three arguments: in x at 4, degree 2
+  assert.match(ml(tan), /<mn>1382<\/mn>.*<mn>155925<\/mn>/, 'tan’s x¹¹ coefficient 1382/155925, exact');
+  near(tan.fn(0.3), Math.tan(0.3), 1e-9);
+  // functions, sliders, parameters, other rows
+  const r = rows(['T(x) = taylor(e^x, x, 0, 4)', 'T(1)', 'a = 2', 'taylor(e^(a x), x, 0, 3)', 'f(x) = x^2 + 1', 'taylor(sqrt(f(x)), x, 0, 4)', 'P(x, c) = taylor(e^x, x, c, 2)', 'P(1, 0)', 'taylor(e^(sin(x)), x, 0, 6)', 'taylor(atan(x), x, 0, 7)', 'taylor(asin(x), x, 0, 5)', 'taylor(ln(x), x, 1, 4)', 'taylor(sin(x), x, pi/4, 2)']);
+  near(r[1].value, 1 + 1 + 1 / 2 + 1 / 6 + 1 / 24);
+  near(r[3].fn(1), 1 + 2 + 2 + 4 / 3);
+  near(r[5].fn(0.5), 1 + 0.125 - 0.0078125);
+  near(r[7].value, 2.5);
+  near(r[8].fn(0.1), 1 + 0.1 + 0.01 / 2 - 0.0001 / 8 - 0.00001 / 15 - 0.000001 / 240);
+  near(r[9].fn(0.2), 0.2 - 0.008 / 3 + 0.00032 / 5 - 0.0000128 / 7);
+  near(r[10].fn(0.2), 0.2 + 0.008 / 6 + (3 * 0.00032) / 40);
+  assert.match(ml(r[11]), /^<math>(<mrow>)+<mo>\(<\/mo><mrow><mi>x<\/mi><mo>−<\/mo><mn>1<\/mn><\/mrow><mo>\)<\/mo>/, '(x − 1) keeps its brackets');
+  assert.match(ml(r[12]), /<msqrt><mn>2<\/mn><\/msqrt>/, '√2/2 at π/4');
+  // degrees: sin of x degrees
+  const [deg] = rows(['taylor(sin(x), x, 0, 3)'], { angle: 'deg' });
+  const k = Math.PI / 180;
+  near(deg.fn(30), 30 * k - (30 * k) ** 3 / 6);
+  // errors are the row's
+  const err = (t) => rows([t])[0].message;
+  assert.match(err('taylor(ln(x), x, 0, 3)'), /ln isn’t defined/);
+  assert.match(err('taylor(sin(x), x, 0, 21)'), /from 0 to 20/);
+  assert.match(err('taylor(sin(x), x, 0, 2.5)'), /whole number/);
+  assert.match(err('taylor(floor(x), x, 0, 2)'), /can’t expand floor/);
+  assert.match(err('taylor(sin(x))'), /taylor needs/);
+  assert.match(err('d/dx taylor(sin(x), x, 0, 3)'), /derivative of a Taylor polynomial/);
+  // LaTeX both ways
+  assert.equal(M.toLatex('taylor(sin(x), x, 0, 5)'), '\\operatorname{taylor}\\left(\\sin\\left(x\\right),x,0,5\\right)');
+  assert.equal(M.fromLatex('\\operatorname{taylor}\\left(\\sin\\left(x\\right),x,0,5\\right)'), 'taylor(sin(x),x,0,5)');
+});

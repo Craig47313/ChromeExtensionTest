@@ -313,6 +313,38 @@ holds an API key.
   repeats; the 4 pieces nearest 0". All chips in `.row-solve` have `white-space: normal` (1.61.0: the nowrap minor chip
   was wider than the rows panel and made it scroll sideways; an e2e test checks `scrollWidth <= clientWidth`).
 
+### Taylor polynomials (1.64.0; Taylor-mode arithmetic `j*` before the numeric integrals; `jetOf`, `taylorCoefs`, `taylorAst` in `evaluateRows`)
+
+- Syntax: `taylor(f, n)` (x at 0), `taylor(f, a, n)` (in x), `taylor(f, v, a, n)`. Parsed to `{ t: 'taylor', body, v,
+  lo: a, hi: n }` (`taylor` is in `SPECIAL`). Unlike lim/int the variable is NOT bound: the result is a polynomial in v,
+  so `y = taylor(sin(x), x, 0, 5)` and `T(x) = taylor(e^x, x, 0, 4)` graph, and `T(1)` works. `subst` may rename v (the
+  implicit/parametric code renames to x) but throws "A Taylor polynomial can’t be used here yet" for an expression;
+  `derive` throws "Can’t take the derivative of a Taylor polynomial yet" (so `d/dx taylor(…)` and `T'(x)` are errors).
+- Coefficients by Taylor-mode arithmetic ("jets"): a value is its first n+1 Taylor coefficients at the point, and every
+  operation works on those arrays: `jAdd`/`jSub`/`jScale`, `jMul` (Cauchy product), `jDiv`, `jExp`, `jLn`, `jPow` (whole
+  powers by repeated `jMul`, so x³ at 0 works; others by the recurrence y_k = Σ((p+1)j − k)a_j y_{k−j}/(k a₀); odd cube
+  roots of negatives), `jSinCos` (also sinh/cosh), `jIntegral`/`jDeriv` (atan, asin, acos from their derivatives), `jCall`
+  for the builtins (trig in degrees mode through `ang.in(1)`/`ang.out(1)`). Anything else (floor, piecewise, lists, sums)
+  → "taylor can’t expand floor". `TAYLOR_MAX` = 20.
+- `jetOf(ast, v, a, n, s, params, env)` walks the row's AST after `symbolicOf` (so d/dx and f′ are already algebra): v →
+  [a, 1, 0…]; a user function's call → its body with its parameters bound to the argument jets (`env`); other names
+  (sliders, compile params) → constants via `compile`. `taylorCoefs(node, params, s)` checks the degree (whole, 0…20) and
+  point (finite) and that every coefficient is finite ("taylor: it isn’t defined at x = 0").
+- compile `'taylor'`: Horner in (v − a) over the cached coefficients; recomputed only when the values of the compile
+  params other than v change (`P(x, c) = taylor(e^x, x, c, 2)`). With no such params they are computed at compile time,
+  so a bad point or degree is the row's error (otherwise a graph closure would throw per sample and draw nothing).
+- Written out (`res.symbolic`; `hasCalculus` counts taylor): `symbolicOf`'s resolve replaces the node with `taylorAst`:
+  terms with |c_k| > 1e-14·max|c| in ascending powers of (v − a) (just v at 0; `x + 1` for a = −1). Coefficient
+  `taylorCoefAst(c, k)`: D = c·k!; a whole D → D/k! reduced (tan's 62/2835 comes from D = 7936); a fraction D = p/q
+  (q ≤ 1000) → p/(q·k!) reduced; `exactForm(D)` of the form a·√b/q or a·π/q → combined with k!; else the decimal to 10
+  figures (e^x at −1: 0.3678794412). A term c·(v−a)^k with a fraction coefficient is drawn (c_top·(v−a)^k)/c_bottom
+  (x³/6, not (1/6)x³). The linear term (x − 1) keeps its brackets through a `paren: true` flag on the node, which
+  `toML`, `prec` and `simp` respect (nothing else sets it).
+- Display elsewhere: MathML `taylor(f, v, a, n)` as a function name with its arguments; LaTeX
+  `\operatorname{taylor}\left(…\right)` (round-trips; `taylor` is in calc.js `OPERATOR_NAMES`).
+- Cost: taylor(tan(x), x, 0, 12) and a dozen others evaluate in ~8 ms in total. A first version took repeated symbolic
+  derivatives (`derive` + `simp`): tan to degree 9 took 362 ms and degree 12 ran node out of memory (8 GB).
+
 ### Numeric limits (1.62.0; `limitSide`, `limitOf`, `wynnEstimates` after `integrate`; `limitReport` before `BUILTINS`)
 
 - Syntax: `lim(f, a)` (in x), `lim(f, v, a)`, `lim(f, v, a, side)` with side > 0 from above, < 0 from below (only its sign

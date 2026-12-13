@@ -718,6 +718,23 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'taylor(…) is typed as a name, drawn, and written out as a polynomial (1.64.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['', 'y = sin(x)', 'taylor(ln(x), x, 0, 3)']);
+    await typeIn(page, 1, 'taylor(sin(x),x,0,5');
+    await page.waitForTimeout(400);
+    assert.equal(await text(page, 1), 'taylor(sin(x),x,0,5)');
+    assert.ok(await page.$eval(`${row(1)} .row-mq`, (m) => [...m.querySelectorAll('.mq-operator-name')].map((o) => o.textContent).join('').startsWith('taylor')), 'taylor is an operator name');
+    // written out under the row: x − x³/6 + x⁵/120
+    const sym = await page.$eval(`${row(1)} .row-sym`, (s) => ({ fracs: s.querySelectorAll('mfrac').length, text: s.textContent.replace(/\s+/g, '') }));
+    assert.equal(sym.fracs, 2);
+    assert.match(sym.text, /^=x−x36\+x5120$/);
+    // a bad point is the row's error, not a blank graph
+    assert.match(await page.$eval(`${row(3)} .row-msg`, (m) => m.textContent), /ln isn’t defined/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

@@ -2,6 +2,20 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Taylor polynomials: Taylor-mode arithmetic, not repeated symbolic derivatives (1.64.0)
+
+- Chosen: compute the coefficients with truncated power series ("jets"): each operation has a recurrence on the
+  coefficient arrays, cost O(n²) per operation. Rejected: differentiating symbolically n times (`derive` exists) and
+  substituting the point: the expression trees grow exponentially (tan to degree 12 ran out of memory; degree 9 took
+  0.36 s), and it was the first prototype. Rejected: numeric differentiation (finite differences lose all accuracy by
+  the 5th derivative).
+- Chosen: the coefficients are numbers, then written exactly where they are (D/k! with D whole, a fraction, or a·√b, a·π),
+  else as 10-figure decimals. Rejected: keeping symbolic coefficients like e^(−1)/2 (they need the symbolic route above).
+- Chosen: `taylor(f, x, a, n)` with the same argument order as lim and int (expression, variable, point, degree), and
+  short forms `taylor(f, n)`, `taylor(f, a, n)` in x. Its variable stays free (it is the polynomial's variable).
+- Not supported, with a clear error: derivatives of a Taylor polynomial (d/dx taylor(…)), and expanding floor, abs at 0,
+  piecewise, sums, integrals, lists.
+
 ## Exact values in lists and matrices: all items or none, only when one doesn't end (1.63.0)
 
 - Chosen: a second, exact copy of the whole list or matrix (fractions, roots, π) beside the decimal one, only when every
