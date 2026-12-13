@@ -190,6 +190,42 @@ holds an API key.
   still a maximum.
 - Not done: open/closed dots at the ends of pieces (Desmos draws them); lists as conditions; `{x > 0}` right after `d/dx`.
 
+### Probability distributions (1.52.0; `DISTRIBUTIONS` in `lib/mathlib.js`, spread into `BUILTINS`)
+
+- Names and argument counts (TI-84 order): `erf(x)`; `normalpdf(x[, μ, σ])`, `normalcdf(lo, hi[, μ, σ])`, `invNorm(p[, μ, σ])`;
+  `binompdf(n, p, k)`, `binomcdf(n, p, k)`; `poissonpdf(μ, k)`, `poissoncdf(μ, k)`; `geometpdf(p, k)`, `geometcdf(p, k)` (k ≥ 1
+  trials); `tpdf(t, v)`, `tcdf(lo, hi, v)`, `invT(p, v)`. Ordinary (non-raw) builtins, so a list in any argument maps item by item.
+  `ALIASES.invnorm` / `ALIASES.invt` accept lower case. All 15 spellings are in `calc.js` `autoOperatorNames` (MathQuill needs
+  letters only, length ≥ 2; case kept).
+- Argument checks throw `MathError` with the function's name (`need`, `sigmaOk`, `probOk`, `countOk` n whole 0…1e7, `dfOk` v
+  finite > 0, `meanOk` 0 < μ ≤ 1e9; areas for invNorm / invT strictly between 0 and 1). A k that isn't a whole number gives 0 for
+  the pdfs and is floored for the cdfs (TI-84 behaviour); k < 0 → 0, binomcdf k ≥ n → 1.
+- Numerics (all checked against R values or independent sums, see the unit tests; ~1e-12 relative or better):
+  - `erf`: Taylor series for |x| < 2.5, else 1 − `erfc`; `erfc(x ≥ 2.5)` is a continued fraction (modified Lentz);
+    `erfc(Infinity)` is special-cased to 0 (the fraction gives ∞·0). `phi(z) = ½ erfc(−z/√2)`.
+  - `normalcdf` subtracts left tails when both ends are below the mean and right tails (`phi(−b)`) when above, so
+    `normalcdf(5, inf)` = 2.87e-7 to full precision, not 1 − 0.9999997. `lo > hi` gives a negative area.
+  - `invPhi`: Acklam's rational approximation (1e-9) plus one Halley step on `phi`.
+  - `lgamma`: Stirling after shifting z past 15; `stirlingTail(z)` is its series part. `lgammaDiff(a, b)` = lnΓ(a+b) − lnΓ(a)
+    written out from Stirling for a ≥ 15 (subtracting two lgamma values loses |lnΓ(a)|·1e-16, 1e-7 at a = 1e9). `lbeta(a, b)` uses it.
+  - `betaFront(x, a, b, y)` = x^a y^b / B(a, b). For min(a, b) ≥ 15 it uses Temme's form: `a·log1p(d/a) + b·log1p(−d/b) + ½ln(ab/(2π(a+b)))
+    − tails` with d = xb − ya; otherwise logs and `lbeta`. Without it `binompdf(1e7, 0.5, 5e6)` was off by 2e-8 relative.
+  - `ibeta(x, a, b, y = 1 − x)`: Numerical Recipes' betacf (modified Lentz), swapped to `1 − ibeta(y, b, a, x)` when
+    x > (a+1)/(a+b+2). Callers pass y when they know 1 − x better than the subtraction (t: y = t²/(v + t²); binomial: y = p).
+    The step cap is `200 + 10√max(a, b)` (it needs O(√max) steps near the mean).
+  - `binomcdf(n, p, k)` = I_{1−p}(n − k, k + 1), no sum. `binompdf` = betaFront(p, k, n − k)·n/(k(n − k)); k = 0 or n directly.
+  - `poissonLnPdf(μ, k)`: Stirling folded in for k ≥ 15 (`k·log1p((μ−k)/k) − (μ−k) − ½ln(2πk) − tail`). `poissoncdf` = Q(k+1, μ),
+    the upper regularized gamma: series for P when μ < k + 2 (then 1 − P), continued fraction for Q otherwise; front factor from
+    `poissonLnPdf`. Returns 1 when k > μ + 40√μ + 40. No sum over k, so `poissoncdf(5, 1e100)` is instant.
+  - `tcdfAt(t, v)`: ½ I_x(v/2, ½) for the tail with x = v/(v + t²). For v > 2e5 it uses Φ(t) − φ(t)(t³ + t)/(4v) instead (the
+    continued fraction needs ~√v steps; the Edgeworth error is ~5/v², measured 5e-12 at v = 1e5). `tdensity` uses `lgammaDiff(v/2, ½)`
+    and `log1p`. `invTAt`: Newton from `invPhi(p)` inside a bisection bracket.
+- Performance (node, this container): 1000 `binomcdf(1e7, 0.5, k)` in 19 ms; 1000 `poissoncdf(1e6, k)` near the mean in 21 ms;
+  400 mixed `invT` / `binomcdf(1e5, …)` in 13 ms. Fine for graphing per pixel.
+- `EXAMPLES` has a "Probability" section (7 rows), so the help panel lists them; `tests/mathlib.test.js` checks examples aren't errors.
+- Not done: inverse binomial / `invBinom`, chi-square and F distributions, `normalcdf` shading on the graph (TI's ShadeNorm),
+  `binompdf(n, p)` with no k (TI returns the whole list; here it is an argument-count error, use `binompdf(n, p, [0...n])`).
+
 ### Textbook function notation
 
 - **Powers on function names:** `parseTokens` `primary()`: a one-argument builtin followed by `^` reads the exponent with `unary()` then the argument (`functionArgument`: `(x)` or the next factor), so

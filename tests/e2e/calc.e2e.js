@@ -406,6 +406,40 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'probability functions with the TI-84 names give values, lists and curves, and type as names in the editor'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['normalcdf(60, 80, 70, 10)', 'y=normalpdf(x, 0, 0.5)', 'binompdf(4, 0.5, [0...4])', '']);
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no row is an error');
+    let out = await extra(page);
+    assert.match(out[0], /0\.682689492/, 'normalcdf');
+    assert.match(out[2], /0\.0625.*0\.25.*0\.375.*0\.25.*0\.0625/, 'binompdf over a list');
+    // the bell curve (σ = 0.5) passes (0.5, 0.484); its top (0, 0.798) has the maximum's dot
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const want = await page.$eval(`${row(2)} .row-icon`, (e) => (getComputedStyle(e).color.match(/\d+/g) || []).slice(0, 3).map(Number));
+    let hit = false;
+    for (const [dx, dy] of [[0, 0], [0, 0.025], [0, -0.025]]) {
+      const p = await pixel(0.5 + dx, 0.484 + dy);
+      if (Math.abs(p[0] - want[0]) + Math.abs(p[1] - want[1]) + Math.abs(p[2] - want[2]) <= 90) hit = true;
+    }
+    assert.ok(hit, 'the curve is drawn');
+    // typed: invNorm becomes one upright name, the bracket closes itself
+    await typeIn(page, 4, 'invNorm(0.975');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 4), 'invNorm(0.975)');
+    out = await extra(page);
+    assert.match(out[3], /1\.95996398/);
+    assert.match(await page.$eval(`${row(4)} .row-mq`, (e) => e.innerText), /invNorm/);
+    assert.ok(await page.$(`${row(4)} .mq-operator-name`), 'set as a function name, not i·n·v·N·o·r·m');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

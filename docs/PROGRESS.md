@@ -5,6 +5,26 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: probability distributions with the TI-84 names (Inkwell 1.52.0)
+
+- What: `erf`, `normalpdf`, `normalcdf`, `invNorm`, `binompdf`, `binomcdf`, `poissonpdf`, `poissoncdf`, `geometpdf`, `geometcdf`,
+  `tpdf`, `tcdf`, `invT` as builtins (`DISTRIBUTIONS` in `lib/mathlib.js`, spread at the end of `BUILTINS`); `invnorm` / `invt`
+  aliases; all in `calc.js` `autoOperatorNames`; a "Probability" section in `EXAMPLES` (help panel). Why: stats students use these
+  daily and the calculator had no way to get a normal or binomial probability. Details in ARCHITECTURE "Probability distributions".
+- How it went: the first, textbook version was checked against reference values and was wrong in three places, all fixed:
+  `normalcdf(-inf, 0)` was NaN (`erfc(Infinity)` → ∞·0 in the continued fraction); `tcdf` with ≥ 1e12 df drifted (lgamma
+  differences lose digits, and the continued fraction needs ~√v steps) → `lgammaDiff`, passing 1 − x exactly, and an Edgeworth term
+  above 2e5 df; `binompdf(1e7, ½, 5e6)` was off 2e-8 and `binomcdf` there 8e-9 → Temme's form in `betaFront`. `poissoncdf` went
+  from a k-term sum (capped at k ≤ 1e6) to the incomplete gamma. Two of my remembered "expected" values were wrong
+  (`tcdf(-2, 2, 10)`, `poissoncdf(1000, 1000)`); I checked them by Simpson integration and log-space summation before trusting either.
+- Tests: `tests/mathlib.test.js` +2 (33 reference values at 1e-10 relative, lists, graph rows; big n / μ / df, the 2e5 switch,
+  every error message, LaTeX round trip); `calc.e2e.js` +1 ("probability functions with the TI-84 names…": values, a list, the bell
+  curve's pixels, `invNorm(0.975` typed in the editor → one operator name, `= 1.959963985`).
+- Verified: unit tests 176 pass. E2E `node tests/e2e/run.js calc a11y` (with AXE_PATH): 2 files, 30 tests, all passed.
+- Not verified: how the help panel's new section reads on a narrow window (it is the same list markup as the others); a TI-84
+  side-by-side (values were compared with R's and with independent computations instead).
+- Left: invBinom, χ² and F distributions, shading the area for normalcdf on the graph.
+
 ## 2026-12-13: piecewise functions; jumps drawn as breaks (Inkwell 1.51.0)
 
 - Found by probing the evaluator for gaps after the Version 3 list ran out of items I could do alone: `y = {x < 0: -x, x}` was an

@@ -2,6 +2,21 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Probability distributions: TI-84 names, own numerics, no library (1.52.0)
+
+- Chosen: the TI-84 function names and argument orders (`normalcdf(lo, hi, μ, σ)`, `binompdf(n, p, k)`, `invT(p, df)`), because
+  that is what stats classes teach and what students already type; lower-case `invnorm` / `invt` as aliases.
+- Chosen: own implementations (~250 lines in `lib/mathlib.js`) of erf/erfc, the normal quantile, the regularized incomplete beta and
+  gamma, with Stirling folded in wherever big arguments would cancel (`lgammaDiff`, Temme's `betaFront`, `poissonLnPdf`) and an
+  Edgeworth term for t with > 2e5 df. Reason: no network/vendor additions (the extension stays self-contained and small), and the
+  naive versions were measurably wrong (binompdf(1e7, ½, 5e6) off 2e-8; tcdf with 1e12 df off 1.6e-6; poissoncdf summing k terms
+  needed a cap on k). Checked against R reference values and independent sums in the unit tests.
+- Rejected: jStat or a similar library (a dependency to vendor and audit for ~15 functions); summing pmf terms for the cdfs (slow
+  for big k, and loses digits in the upper tail); Desmos's names (`normaldist(μ, σ).cdf(x)` objects) — a bigger language change
+  for little gain over the TI names.
+- Rejected for now: `binompdf(n, p)` with no k returning the whole list (TI does it), because builtins have a fixed minimum argument
+  count shared with the item-by-item list mapping; `binompdf(n, p, [0...n])` does the same.
+
 ## Piecewise: Desmos braces, a parser node, and jumps lift the pen (1.51.0)
 
 - Chosen: Desmos's notation `{cond: value, …, default}` parsed into an AST node `pw` with a flat `items` list, so the generic walkers

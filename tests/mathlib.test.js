@@ -1097,3 +1097,76 @@ test('piecewise mistakes say what is wrong, and the editor round trip keeps it',
   for (const x of [-2, 0.5, 3]) near(a.fn(x), b.fn(x));
   assert.match(M.typeset(text), /<mo>\{<\/mo>.*<mo>:<\/mo>.*<mo>≤<\/mo>.*<mo>\}<\/mo>/);
 });
+
+test('probability distributions with the TI-84 names: normal, binomial, Poisson, geometric, t (1.52.0)', () => {
+  // reference values from R (pnorm, qnorm, dbinom, pbinom, ppois, pt, qt) or exact sums; 1e-10 relative
+  const close = (text, want) => {
+    const got = value(text);
+    assert.ok(Math.abs(got - want) <= 1e-10 * Math.abs(want), `${text} = ${got}, want ${want}`); // relative, also for tiny tails
+  };
+  close('erf(1)', 0.8427007929497149);
+  close('erf(-0.5)', -0.5204998778130465);
+  close('normalpdf(0)', 0.3989422804014327);
+  close('normalpdf(1, 0, 2)', 0.17603266338214976);
+  close('normalcdf(-1.96, 1.96)', 0.9500042097035591);
+  close('normalcdf(60, 80, 70, 10)', 0.6826894921370859);
+  assert.equal(value('normalcdf(-inf, 0)'), 0.5);
+  assert.equal(value('normalcdf(-inf, inf)'), 1);
+  close('normalcdf(5, inf)', 2.866515718791939e-7); // the right tail from the left one, not 1 − 0.9999997
+  close('normalcdf(-inf, -8)', 6.22096057427178e-16);
+  close('invNorm(0.975)', 1.959963984540054);
+  close('invNorm(1e-10)', -6.361340902404056);
+  close('invNorm(0.9, 100, 15)', 119.22327348316901);
+  close('invnorm(0.975)', 1.959963984540054);
+  close('binompdf(10, 0.5, 5)', 0.24609375);
+  close('binomcdf(10, 0.5, 5)', 0.623046875);
+  close('binompdf(20, 0.3, 0)', 0.0007979226629761189);
+  close('binomcdf(100, 0.1, 10)', 0.5831555122719784);
+  assert.equal(value('binompdf(10, 0.5, 2.5)'), 0);
+  assert.equal(value('binomcdf(10, 0.5, -1)'), 0);
+  assert.equal(value('binomcdf(10, 0.5, 10)'), 1);
+  close('poissonpdf(3, 2)', 0.22404180765538775);
+  close('poissoncdf(3, 2)', 0.42319008112684353);
+  close('poissoncdf(10, 25)', 0.9999823197275836);
+  close('geometpdf(0.2, 3)', 0.128);
+  close('geometcdf(0.2, 3)', 0.488);
+  close('tpdf(0, 1)', 0.3183098861837907);
+  close('tcdf(-2, 2, 10)', 0.9266119652292509);
+  close('tcdf(-inf, 1.812461123, 10)', 0.95);
+  close('invT(0.975, 10)', 2.2281388519649385);
+  close('invT(0.05, 3)', -2.3533634348018264);
+  close('invT(0.999, 1)', 318.3088389855);
+  // a list in any argument gives a list; a graph row uses x
+  assert.equal(value('binompdf(4, 0.5, [0...4])').length, 5);
+  near(value('total(binompdf(4, 0.5, [0...4]))'), 1, 1e-12);
+  const bell = rowOf('y = normalpdf(x, 1, 2)');
+  assert.equal(bell.kind, 'graph');
+  near(bell.fn(1), 0.19947114020071635, 1e-12);
+});
+
+test('distributions stay accurate for big n, μ and degrees of freedom, and say which argument is wrong', () => {
+  // the central binomial probability: √(2/(πn))·(1 − 1/(4n)); P(X ≤ n/2) = ½ + ½ P(X = n/2)
+  const central = value('binompdf(10000000, 0.5, 5000000)');
+  near(central, Math.sqrt(2 / (Math.PI * 1e7)) * (1 - 1 / 4e7), 1e-9);
+  near(value('binomcdf(10000000, 0.5, 5000000)'), 0.5 + central / 2, 1e-11);
+  // Poisson by the incomplete gamma: no sum over k terms, so a huge k is fine
+  near(value('poissoncdf(1000, 1000)'), 0.5084093671647247, 1e-10);
+  assert.equal(value('poissoncdf(5, 1e100)'), 1);
+  // t with very many degrees of freedom tends to the normal
+  near(value('tcdf(-1.96, 1.96, 1e15)'), value('normalcdf(-1.96, 1.96)'), 1e-12);
+  near(value('invT(0.975, 1e9)'), 1.959963984540054, 1e-8);
+  near(value('tpdf(1, 1e20)'), value('normalpdf(1)'), 1e-12);
+  // continuous across the switch to the large-v formula at v = 2e5
+  near(value('tcdf(-inf, 1.96, 199999)'), value('tcdf(-inf, 1.96, 200001)'), 1e-11);
+  const err = (text) => rowOf(text).message;
+  assert.match(err('normalpdf(0, 0, 0)'), /normalpdf: σ .* more than 0/);
+  assert.match(err('binompdf(10, 1.5, 2)'), /binompdf: p must be from 0 to 1/);
+  assert.match(err('binompdf(2.5, 0.5, 1)'), /n must be a whole number/);
+  assert.match(err('invNorm(1)'), /between 0 and 1/);
+  assert.match(err('tcdf(0, 1, 0)'), /degrees of freedom/);
+  assert.match(err('tpdf(0, inf)'), /degrees of freedom/);
+  assert.match(err('poissonpdf(0, 1)'), /μ \(the mean\)/);
+  assert.match(err('binompdf(10, 0.5)'), /takes 3 arguments/);
+  // the editor round trip keeps the names
+  assert.equal(M.fromLatex(M.toLatex('invNorm(0.975, 100, 15)')), 'invNorm(0.975,100,15)');
+});
