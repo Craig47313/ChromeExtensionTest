@@ -519,6 +519,37 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'matrices: typed as rows in brackets, shown as a grid, det / inverse / rref, copied back as text (1.57.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['', 'det(A)', 'A^(-1)', 'rref([[2, 1, 5], [1, -1, 1]])', 'chisqtest([[20, 30], [30, 20]])']);
+    await typeIn(page, 1, 'A=[[4,7],[2,6');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 1), 'A=[[4,7],[2,6]]', 'the closing brackets come with the opening ones');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no row is an error');
+    // the matrix result is a MathML grid: 2 rows of 2
+    // the matrix result is a grid (its columns in the CSS), read out row by row
+    const grid = (n) =>
+      page.$eval(`${row(n)} .row-result .val-matrix .mat`, (g) => {
+        const cols = getComputedStyle(g).gridTemplateColumns.split(' ').length;
+        const cells = [...g.children].map((c) => c.textContent);
+        return cells.reduce((rows, c, i) => (i % cols ? rows[rows.length - 1].push(c) : rows.push([c]), rows), []);
+      });
+    assert.deepEqual(await grid(1), [['4', '7'], ['2', '6']]);
+    assert.deepEqual(await grid(3), [['0.6', '−0.7'], ['−0.2', '0.4']]);
+    assert.deepEqual(await grid(4), [['1', '0', '2'], ['0', '1', '1']], 'x = 2, y = 1');
+    assert.equal(await page.getAttribute(`${row(1)} .val-matrix`, 'aria-label'), '2 by 2 matrix: row 1: 4, 7; row 2: 2, 6');
+    const out = await extra(page);
+    assert.match(out[1], /^=\s*10\b/, 'det');
+    assert.match(out[4], /χ² = 4 df = 1 p = 0\.0455/, 'χ² test of independence');
+    // a click copies the matrix as text that pastes back as the same matrix
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.click(`${row(3)} .row-result`);
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    assert.match(copied, /^\[\[0\.6\d*, -0\.7\d*\], \[-0\.2\d*, 0\.4\d*\]\]$/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

@@ -276,6 +276,44 @@ holds an API key.
   `binompdf(n, p)` with no k (TI returns the whole list; here it is an argument-count error, use `binompdf(n, p, [0...n])`).
 
 
+### Matrices (1.57.0; `Matrix` class and helpers in `lib/mathlib.js` before the tests block)
+
+- Value type: `class Matrix { rows }` (getters `m`, `n`), deliberately not an array, so list code (`zip`, item-by-item
+  builtins, `needList`) never takes a matrix for a list of lists. `isMatrix(v)`; `makeMatrix(rows)` checks equal row
+  lengths, numbers only, 1…`MAX_MATRIX` (100) rows and columns. Exported as `InkMath.isMatrix`.
+- Made by a bracket literal or comprehension whose items are all lists: `listOrMatrix(v)` (replaces `needNumbers(…, 'A
+  list')` in the 'list' and 'comp' cases). `[[1, 2], [3, 4]]`, `[[1...3], [4...6]]`, `[[n, n^2] for n = [1...3]]`. Mixed
+  (`[1, [2]]`) is an error that names the matrix form; a list can't hold a matrix. Behaviour change: `[[1] for n = [1, 2]]`
+  was an error and is now a 2×1 matrix.
+- Arithmetic: the 'bin' case calls `matrixOp(op, x, y)` when either side is a matrix (checked before the list path).
+  `+ −` need two matrices of the same shape; `*` is the matrix product, a number scales, a list is a column on the right
+  (`A * v` → list) or a row on the left (`v * A` → list); `/` only by a number; `^` needs a whole number (`matPow`: square
+  and multiply, negative powers through `inverse`, |k| ≤ 1e6). Unary minus maps. A bracket right after a value is still an
+  index (`A [[1], [2]]` is `A[…]`), so products need `*`.
+- `arith(op, x, y)` is the 'bin' semantics as a function; `sum`/`prod` accumulate with it when a term isn't a number (they
+  used to do `acc + list`, which joined lists as text: `sum([n, 2n], n, 1, 3)` gave "01,22,43,6"; now [6, 12]).
+- Indexing: `A[i]` row i as a list, `A[i][j]` an entry, `A[[2, 1]]` those rows as a matrix (a missing row is an error, a
+  missing single index is NaN as for lists). Filters (`A[A > 1]`) are list-only.
+- Builtins (raw, take the matrix as is): `det` (elimination with partial pivoting, product of pivots × swap sign; 0 when a
+  pivot is ≤ 1e-12·max|entry|·max(m, n), so `det([[0.1, 0.2], [0.3, 0.6]])` is exactly 0), `inv` (Gauss–Jordan on [A | I];
+  error "has no inverse" when singular), `rref` (same elimination with `reduced`; entries within the tolerance set to 0),
+  `transpose`, `trace`, `dim` ([m, n], or [length] for a list), `identity(n)`. `eliminate(A, reduced)` → `{ R, sign,
+  pivots }` is shared. Non-raw builtins (`sin`, `abs`, `mean`…) refuse a matrix with a message (`abs` adds "for the
+  determinant |A| write det(A)": TI-84's abs of a matrix is item by item, textbooks' |A| is the determinant, so neither).
+- Where a matrix can't go, it says so: a curve (`scalar`), `x = …`, a point's coordinate, a `{ }` condition (`scalarArg`),
+  `!`.
+- `chisqtest(O)` (in `STAT_REPORTS`): expected = row total × column total / grand total, df = (r − 1)(c − 1), p from
+  `regGamma`; items χ², df, p, `expected` (text, 4 significant figures) and a minor warning item when any expected count < 5.
+- Display (`calc.js` `matrixEl(A)`): `.val.val-matrix` holding `.mat`, a CSS grid (`grid-template-columns: repeat(n,
+  auto)`) of entries (6 significant figures) whose square brackets are `::before` / `::after` borders (`app.css`). Not
+  MathML: `<mo>[</mo>` only stretches with a math font installed (it didn't in this container). `role="img"` with
+  `aria-label` "2 by 2 matrix: row 1: 4, 7; row 2: 2, 6"; more than 12 rows or columns shows "m×n matrix". A click copies
+  `[[a, b], [c, d]]` (full precision), which pastes back as the same matrix. `format(A)` gives the same shape (≤ 12 rows).
+- The editor: `[` already makes a bracket pair, so `A=[[4,7],[2,6` types as `A=[[4,7],[2,6]]`. The input row shows nested
+  brackets, not a grid (MathQuill 0.10.1 has no matrix environment). Names `det inv transpose rref trace dim identity
+  chisqtest` are in `OPERATOR_NAMES`.
+- Not done: matrices in tables; `ref`, eigenvalues, `augment`; complex entries; elementwise abs/rounding of a matrix.
+
 ### Tests and intervals (1.56.0; `STAT_REPORTS` in `lib/mathlib.js`, `STAT_TESTS` spread into `BUILTINS`)
 
 - `STAT_REPORTS` maps name → `[min args, max args, report(args)]`; `report` returns `{ value, items }`. `STAT_TESTS` wraps
@@ -306,7 +344,7 @@ holds an API key.
   chip has all digits), `.minor` chips smaller and muted (`app.css`), labels that are words (`/^[a-z]{2,}( |$)/i`: df, margin,
   level) upright, symbols in `<i>`.
 - Errors name the function and say what is expected (`T_USAGE`, `Z_USAGE`, `I_USAGE`, `ZI_USAGE`; s = 0 → "the spread is 0").
-- Not done: pooled two-sample t; paired t (write `ttest(L₁ − L₂, 0)`); χ² test of independence (needs matrices);
+- Not done: pooled two-sample t; paired t (write `ttest(L₁ − L₂, 0)`); (χ² independence: `chisqtest`, 1.57.0, under Matrices);
   linear-regression t-test; ANOVA; 2-sample F test; z interval for two means.
 ### Textbook function notation
 

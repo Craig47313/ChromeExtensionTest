@@ -615,7 +615,7 @@ test('lists: [body for n = list] makes one item per item', () => {
   assert.deepEqual(v('(L, [k^2 for k = L])').points, [[1, 1], [2, 4], [3, 9]]);
   assert.equal(v('[x for x = [1, 2]]').kind, 'value', 'the loop variable is bound: x here is not a graph');
   assert.match(v('[n for n = 5]').message, /put a list/);
-  assert.match(v('[[1] for n = [1, 2]]').message, /can’t hold a list/);
+  assert.deepEqual(v('[[1] for n = [1, 2]]').value.rows, [[1], [1]], 'rows from a comprehension make a matrix (1.57.0; was an error)');
   assert.match(v('[n for 3 = [1]]').message, /put a variable/);
   assert.match(v('[m for m = [1, 2]] + n').message, /Undefined variable “n”/, 'the variable is local to the brackets');
   for (const text of ['[n^2 for n = [1...5]]', '[2k + 1 for k = L]']) {
@@ -1338,4 +1338,69 @@ test('tests and intervals: ttest, ztest, proptest, chisqgof, tinterval, zinterva
   assert.match(rowOf('tinterval(5, 1, 10, 150)').message, /confidence level/);
   assert.match(rowOf('chisqgof([1, 2], [1, 2, 3])').message, /same length/);
   assert.match(rowOf('ztest(1, 0, 10, 1)').message, /ztest: σ/);
+});
+
+test('matrices: [[1, 2], [3, 4]], products, det, inverse, rref, powers, χ² test of independence (1.57.0)', () => {
+  const rows = (text) => {
+    const r = rowOf(text);
+    assert.ok(r.value && r.value.rows, `${text} is a matrix: ${r.kind} ${r.message || ''}`);
+    return r.value.rows;
+  };
+  const near2 = (got, want, tol = 1e-12) => {
+    assert.equal(got.length, want.length);
+    got.forEach((r, i) => r.forEach((v, j) => assert.ok(Math.abs(v - want[i][j]) <= tol * Math.max(1, Math.abs(want[i][j])), `[${i}][${j}] ${v} ≠ ${want[i][j]}`)));
+  };
+  assert.deepEqual(rows('[[1, 2], [3, 4]]'), [[1, 2], [3, 4]]);
+  assert.deepEqual(rows('[[n, n^2] for n = [1...3]]'), [[1, 1], [2, 4], [3, 9]]); // a comprehension of rows
+  assert.deepEqual(rows('[[1...3], [4...6]]'), [[1, 2, 3], [4, 5, 6]]);
+  assert.match(rowOf('[[1, 2], [3]]').message, /same number of entries \(2, 1\)/);
+  assert.match(rowOf('[[1, 2], 3]').message, /every row/);
+  // arithmetic: + − need the same shape; × is the matrix product; a number scales
+  assert.deepEqual(rows('[[1, 2], [3, 4]] + [[10, 20], [30, 40]]'), [[11, 22], [33, 44]]);
+  assert.deepEqual(rows('[[1, 2], [3, 4]] * [[5, 6], [7, 8]]'), [[19, 22], [43, 50]]);
+  assert.match(rowOf('[[1, 2], [3, 4]] [[5, 6], [7, 8]]').message, /inside L\[ \]/, 'a bracket right after a value is an index, as for lists: multiply with *');
+  assert.deepEqual(rows('2 [[1, 2], [3, 4]] - [[1, 0], [0, 1]]'), [[1, 4], [6, 7]]);
+  assert.deepEqual(rows('-[[1, 2], [3, 4]] / 2'), [[-0.5, -1], [-1.5, -2]]);
+  assert.deepEqual(rows('[[1, 2, 3], [4, 5, 6]] * [[1], [0], [-1]]'), [[-2], [-2]]);
+  assert.deepEqual(value('[[1, 2], [3, 4]] * [5, 6]'), [17, 39]); // a list is a column
+  assert.deepEqual(value('[5, 6] * [[1, 2], [3, 4]]'), [23, 34]); // or a row on the left
+  assert.match(rowOf('[[1, 2], [3, 4]] * [[1, 2, 3]]').message, /2×2 matrix by a 1×3/);
+  assert.match(rowOf('[[1, 2], [3, 4]] + 1').message, /both sides need to be matrices/);
+  assert.match(rowOf('[[1, 2]] + [[1], [2]]').message, /same shape/);
+  // det, inverse, powers
+  assert.equal(value('det([[1, 2], [3, 4]])'), -2);
+  assert.ok(Math.abs(value('det([[2, -3, 1], [2, 0, -1], [1, 4, 5]])') - 49) < 1e-12);
+  assert.equal(value('det([[1, 2], [2, 4]])'), 0);
+  assert.equal(value('det([[0.1, 0.2], [0.3, 0.6]])'), 0, 'singular from decimals');
+  near2(rows('inv([[4, 7], [2, 6]])'), [[0.6, -0.7], [-0.2, 0.4]]);
+  near2(rows('[[4, 7], [2, 6]]^(-1)'), [[0.6, -0.7], [-0.2, 0.4]]);
+  near2(rows('[[2, 1, 1], [1, 3, 2], [1, 0, 0]] inv([[2, 1, 1], [1, 3, 2], [1, 0, 0]])'), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+  assert.match(rowOf('inv([[1, 2], [2, 4]])').message, /no inverse/);
+  assert.match(rowOf('det([[1, 2, 3], [4, 5, 6]])').message, /square matrix \(this one is 2×3\)/);
+  assert.deepEqual(rows('[[1, 1], [1, 0]]^10'), [[89, 55], [55, 34]]); // Fibonacci
+  assert.deepEqual(rows('[[1, 2], [3, 4]]^0'), [[1, 0], [0, 1]]);
+  // rref solves a system: 2x + y = 5, x − y = 1 → x = 2, y = 1
+  near2(rows('rref([[2, 1, 5], [1, -1, 1]])'), [[1, 0, 2], [0, 1, 1]]);
+  near2(rows('rref([[1, 2, 3], [2, 4, 6], [1, 1, 1]])'), [[1, 0, -1], [0, 1, 2], [0, 0, 0]]);
+  near2([value('inv([[2, 1], [1, -1]]) * [5, 1]')], [[2, 1]]); // x = A⁻¹ b
+  // the rest: transpose, identity, dim, trace, indexing
+  assert.deepEqual(rows('transpose([[1, 2, 3], [4, 5, 6]])'), [[1, 4], [2, 5], [3, 6]]);
+  assert.deepEqual(rows('identity(3)'), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+  assert.deepEqual(value('dim([[1, 2, 3], [4, 5, 6]])'), [2, 3]);
+  assert.equal(value('trace([[1, 2], [3, 4]])'), 5);
+  assert.deepEqual(value('[[1, 2], [3, 4]][2]'), [3, 4]);
+  assert.equal(value('[[1, 2], [3, 4]][2][1]'), 3);
+  assert.match(rowOf('sin([[1, 2], [3, 4]])').message, /sin.*matrix/);
+  // through rows: A = …, then use A
+  const r = M.evaluate(['A = [[2, 0], [0, 3]]', 'B = A^2 + A', 'det(B)'].map((text) => ({ text })));
+  assert.deepEqual(r[1].value.rows, [[6, 0], [0, 12]]);
+  assert.equal(r[2].value, 72);
+  assert.equal(M.format(r[0].value), '[[2, 0], [0, 3]]');
+  // χ² test of independence: expected = row total × column total / grand total; with 1 df, p = 2 − 2Φ(√χ²)
+  const t = rowOf('chisqtest([[20, 30], [30, 20]])');
+  assert.ok(Math.abs(t.report[0].value - 4) < 1e-12, 'χ² = 4 · (5²/25)');
+  assert.equal(t.report[1].value, 1);
+  assert.ok(Math.abs(t.value - 2 * value('normalcdf(2, inf)')) < 1e-12);
+  assert.equal(t.report[3].value, '[[25, 25], [25, 25]]');
+  assert.match(rowOf('chisqtest([1, 2])').message, /matrix of counts/);
 });

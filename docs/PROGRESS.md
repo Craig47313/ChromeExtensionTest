@@ -5,6 +5,26 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: matrices (Inkwell 1.57.0)
+
+- What: `[[1, 2], [3, 4]]` makes a matrix (a `Matrix` class, not nested arrays); `+ − *` (matrix product; a list is a
+  column or a row), number scaling, `^` whole powers and −1; `det`, `inv`, `rref`, `transpose`, `trace`, `dim`,
+  `identity`; `A[i]`, `A[i][j]`, `A[[i, j]]`; `chisqtest(A)` (χ² test of independence). Results drawn as a grid with CSS
+  brackets (`calc.js` `matrixEl`, `.mat` in `app.css`), read out by an aria-label, copied as `[[…], […]]`. EXAMPLES section
+  "Matrices" (8 rows); README bullet. ARCHITECTURE "Matrices"; DECISIONS entry.
+- Behaviour changes: `[[1] for n = [1, 2]]` is now a 2×1 matrix (was "can’t hold a list"; the unit test was updated).
+  `sum`/`prod` of list or matrix terms now add item by item / as matrices; before, `sum([n, 2n], n, 1, 3)` returned the
+  text "01,22,43,6" (pre-existing bug found while checking where matrices can reach).
+- Found on the way: MathML `<mtable>` brackets didn't stretch in Chromium here (no math font), and the entries came out
+  small, so the grid is HTML/CSS. A bracket right after a value is an index (`A [[5, 6], [7, 8]]` is `A[…]`), so
+  products need `*`; documented, and a test pins the error.
+- Verified: unit tests 182 pass (+1 test, ~45 checks: products, det 49 for a 3×3, singular from decimals → 0, inverse
+  and A·A⁻¹ = I, Fibonacci from [[1, 1], [1, 0]]^10, rref of a dependent system, χ² = 4 → p = 2(1 − Φ(2))). Probed 33
+  edge cases by hand (matrix in a curve, point, condition, x = …, sum, user function, factorial, filters): each a value or
+  a clear error. E2E: calc.e2e +1 (typed `A=[[4,7],[2,6`, grids for A, A⁻¹, rref, aria-label, det, χ² chips, clipboard).
+  Looked at light and dark screenshots. Full e2e run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 76 tests, all passed.
+- Not verified: with a screen reader (the aria-label is only checked as text); very large matrices for speed (capped at 100×100).
+
 ## 2026-12-13: tests and confidence intervals; names with int / pi / prod inside type whole (Inkwell 1.56.0)
 
 - What: `ttest`, `ztest`, `proptest`, `chisqgof`, `tinterval`, `zinterval`, `propinterval` (`STAT_REPORTS` in

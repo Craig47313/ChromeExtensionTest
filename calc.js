@@ -97,7 +97,7 @@
   // How a table's y column is drawn (saved on the column only when it differs from the default).
   // MathQuill: letters that become a symbol as soon as they are typed, and words set upright as one function name
   const AUTO_COMMANDS = ['pi', 'tau', 'phi', 'theta', 'sqrt', 'int', 'infty', 'sum', 'prod'];
-  const OPERATOR_NAMES = 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius erf normalpdf normalcdf invNorm binompdf binomcdf poissonpdf poissoncdf geometpdf geometcdf tpdf tcdf invT invnorm invt chisqpdf chisqcdf Fpdf Fcdf fpdf fcdf invBinom invPoisson invChisq invF invbinom invpoisson invchisq invf ttest ztest proptest chisqgof tinterval zinterval propinterval'.split(' ');
+  const OPERATOR_NAMES = 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius erf normalpdf normalcdf invNorm binompdf binomcdf poissonpdf poissoncdf geometpdf geometcdf tpdf tcdf invT invnorm invt chisqpdf chisqcdf Fpdf Fcdf fpdf fcdf invBinom invPoisson invChisq invF invbinom invpoisson invchisq invf ttest ztest proptest chisqgof tinterval zinterval propinterval det inv transpose rref trace dim identity chisqtest'.split(' ');
   // An auto-command inside a longer name: MathQuill makes the symbol as soon as its letters are typed, so intercept became
   // ∫ercept, product Πuct and tinterval t∫erval. While the letters before the caret plus the typed one still start a longer
   // name, the letter is written plainly (write() runs no auto-commands) and remembered in e.held; when the next key doesn't
@@ -234,6 +234,17 @@
     }
     for (const c of [].concat(children)) if (c != null) n.append(c);
     return n;
+  }
+
+  // A matrix result: its entries in a grid between square brackets drawn in CSS (MathML brackets only stretch with a math
+  // font installed), read out row by row; a big one only by its size.
+  function matrixEl(A) {
+    const [m, n] = [A.rows.length, A.rows[0].length];
+    if (m > 12 || n > 12) return el('span', { class: 'val' }, `${m}×${n} matrix`);
+    const shown = A.rows.map((r) => r.map((v) => InkMath.format(v, 6)));
+    const label = `${m} by ${n} matrix: ${shown.map((r, i) => `row ${i + 1}: ${r.join(', ')}`).join('; ')}`;
+    const grid = el('span', { class: 'mat', style: `grid-template-columns: repeat(${n}, auto)`, 'aria-hidden': 'true' }, shown.flat().map((t) => el('span', {}, t)));
+    return el('span', { class: 'val val-matrix', role: 'img', 'aria-label': label }, grid);
   }
 
   class CalcEditor {
@@ -1545,10 +1556,13 @@
       if (res.kind === 'histogram' || res.kind === 'boxplot') extra.appendChild(this._statsEl(res));
       if (res.symbolic && res.kind !== 'error') extra.appendChild(el('div', { class: 'row-sym', title: 'The derivative, worked out', html: `<span class="eq">=</span>${InkMath.toMathML(res.symbolic)}` }));
       if (res.kind === 'value' || (res.kind === 'def' && res.value !== undefined)) {
-        const val = el('span', { class: 'val' }, InkMath.format(res.value));
+        const matrix = InkMath.isMatrix(res.value);
+        const val = matrix ? matrixEl(res.value) : el('span', { class: 'val' }, InkMath.format(res.value));
         const out = el('button', { class: 'row-result', title: 'Copy result', html: '<span class="eq">=</span>' }, val);
         out.addEventListener('click', () => {
-          navigator.clipboard.writeText(Array.isArray(res.value) ? res.value.join(', ') : String(res.value)).catch(() => {});
+          // a matrix as rows in brackets, ready to paste back: [[1, 2], [3, 4]]
+          const text = matrix ? `[${res.value.rows.map((r) => `[${r.join(', ')}]`).join(', ')}]` : Array.isArray(res.value) ? res.value.join(', ') : String(res.value);
+          navigator.clipboard.writeText(text).catch(() => {});
           out.classList.add('copied');
           setTimeout(() => out.classList.remove('copied'), 900);
         });

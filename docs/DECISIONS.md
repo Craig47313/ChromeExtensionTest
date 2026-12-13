@@ -2,6 +2,21 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Matrices: nested brackets, a class of their own, * is the matrix product (1.57.0)
+
+- Chosen: `[[1, 2], [3, 4]]` (rows in brackets, as in Desmos's matrix calculator, NumPy and most CAS) rather than a
+  matrix editor or TI's `[[1,2][3,4]]`: it types with the brackets the editor already has and copies as text.
+- Chosen: a `Matrix` class, not nested arrays: every list path (`zip`, builtins mapping item by item, `needList`)
+  checks `Array.isArray`, and a nested array there turned `+` into string joining. A class falls through to explicit
+  checks; the few places that must refuse a matrix say so.
+- Chosen: `*` between matrices is the matrix product (TI-84 and every textbook), while `*` between lists stays item by
+  item. A list next to a matrix is a vector (column on the right, row on the left), so `inv(A) * b` solves Ax = b.
+  Rejected: item-by-item `*` for matrices (nobody writes that in a maths class) and a separate `matmul`.
+- Chosen: the result drawn as a CSS grid with border brackets, not MathML `<mtable>`: MathML fences only stretch with
+  a math font, which a school laptop may not have (this container didn't: the brackets stayed one line tall).
+- Chosen: `|A|` stays an error that points to `det(A)`. Textbooks mean the determinant; the TI-84's abs is item by item.
+  Guessing either would be wrong for someone.
+
 ## Tests and intervals: functions whose value is p or [lo, hi], with the details under the row (1.56.0)
 
 - Chosen: typed functions (`ttest(L, 5)`) rather than a form like the TI-84's STAT TESTS menu: a row is the unit here, a
