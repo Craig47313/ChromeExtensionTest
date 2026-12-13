@@ -202,16 +202,19 @@ holds an API key.
   open = `theme.bg` fill + 2 px ring in the curve colour; drawn right after the curve, so POI dots sit on top.
 - Not done: lists as conditions; `{x > 0}` right after `d/dx`; dots for parametric / implicit piecewise rows.
 
-### Probability distributions (1.52.0, χ² and F 1.53.0; `DISTRIBUTIONS` in `lib/mathlib.js`, spread into `BUILTINS`)
+### Probability distributions (1.52.0, χ² and F 1.53.0, inverses 1.55.0; `DISTRIBUTIONS` in `lib/mathlib.js`, spread into `BUILTINS`)
 
 - Names and argument counts (TI-84 order): `erf(x)`; `normalpdf(x[, μ, σ])`, `normalcdf(lo, hi[, μ, σ])`, `invNorm(p[, μ, σ])`;
   `binompdf(n, p, k)`, `binomcdf(n, p, k)`; `poissonpdf(μ, k)`, `poissoncdf(μ, k)`; `geometpdf(p, k)`, `geometcdf(p, k)` (k ≥ 1
   trials); `tpdf(t, v)`, `tcdf(lo, hi, v)`, `invT(p, v)`; `chisqpdf(x, k)`, `chisqcdf(lo, hi, k)`; `Fpdf(x, d1, d2)`,
-  `Fcdf(lo, hi, d1, d2)` (TI writes χ²pdf; `chisq` because the editor turns a digit after letters into a subscript). Ordinary
-  (non-raw) builtins, so a list in any argument maps item by item. `ALIASES` `invnorm`, `invt`, `fpdf`, `fcdf` accept lower case.
+  `Fcdf(lo, hi, d1, d2)` (TI writes χ²pdf; `chisq` because the editor turns a digit after letters into a subscript);
+  inverses (1.55.0) `invChisq(p, k)`, `invF(p, d1, d2)` (area to the left), `invBinom(area, n, p)`, `invPoisson(area, μ)`
+  (smallest whole k whose cdf reaches the area, TI-Nspire meaning). Ordinary (non-raw) builtins, so a list in any argument
+  maps item by item. `ALIASES` `invnorm`, `invt`, `fpdf`, `fcdf`, `invbinom`, `invpoisson`, `invchisq`, `invf` accept lower case.
   All the spellings are in `calc.js` `autoOperatorNames` (MathQuill needs letters only, length ≥ 2; case kept).
 - Argument checks throw `MathError` with the function's name (`need`, `sigmaOk`, `probOk`, `countOk` n whole 0…1e7, `dfOk` v
-  finite > 0, `meanOk` 0 < μ ≤ 1e9; areas for invNorm / invT strictly between 0 and 1). A k that isn't a whole number gives 0 for
+  finite > 0, `meanOk` 0 < μ ≤ 1e9; areas for invNorm / invT / invChisq / invF strictly between 0 and 1, invBinom 0…1,
+  invPoisson 0 to < 1). A k that isn't a whole number gives 0 for
   the pdfs and is floored for the cdfs (TI-84 behaviour); k < 0 → 0, binomcdf k ≥ n → 1.
 - Numerics (all checked against R values or independent sums, see the unit tests; ~1e-12 relative or better):
   - `erf`: Taylor series for |x| < 2.5, else 1 − `erfc`; `erfc(x ≥ 2.5)` is a continued fraction (modified Lentz);
@@ -241,11 +244,23 @@ holds an API key.
   - `tcdfAt(t, v)`: ½ I_x(v/2, ½) for the tail with x = v/(v + t²). For v > 2e5 it uses Φ(t) − φ(t)(t³ + t)/(4v) instead (the
     continued fraction needs ~√v steps; the Edgeworth error is ~5/v², measured 5e-12 at v = 1e5). `tdensity` uses `lgammaDiff(v/2, ½)`
     and `log1p`. `invTAt`: Newton from `invPhi(p)` inside a bisection bracket.
+  - `invertArea(p, sides, density, x0)` (1.55.0): the x ≥ 0 with left area p, for any `sides(x)` = [left, right] area.
+    Above p = ½ it solves right(x) = 1 − p, so a far right tail keeps its digits. Newton from x0 inside a bracket [lo, hi];
+    a step that leaves it bisects (or doubles x while hi is still ∞); stops when the bracket is 4e-16 relative or a step is
+    1e-15 relative, at most 400 steps. Gotcha found on the way: the bracket test must skip hi = ∞ (∞ − x ≤ 4e-16·∞ is true
+    and returned the start value, 2% off).
+  - `invChisqAt(p, k)`: start at Wilson–Hilferty k(1 − c + z√c)³, c = 2/(9k), or (where that is below k/2) the small-x end
+    2(p·Γ(k/2 + 1))^(2/k), capped at k; then `invertArea` on `regGamma(k/2, x/2)`. `invFAt(p, d1, d2)` starts at
+    invChisq(p, d1)/d1 and inverts `fSides`. Round trips over k 0.1…1e6, d 0.5…1e5, p 1e-9…1 − 1e-6: within 2e-12 relative.
+  - `smallestReaching(area, cdf, top)`: binary search for the smallest k in [0, top] with cdf(k) ≥ area − 1e-12·min(area,
+    1 − area) (the slack lets a typed-back cdf value give its own k; see DECISIONS). top = n for invBinom, ⌈μ + 40√μ + 40⌉
+    for invPoisson (where poissoncdf is 1). ~24–31 cdf calls.
 - Performance (node, this container): 1000 `binomcdf(1e7, 0.5, k)` in 19 ms; 1000 `poissoncdf(1e6, k)` near the mean in 21 ms;
-  400 mixed `invT` / `binomcdf(1e5, …)` in 13 ms. Fine for graphing per pixel.
-- `EXAMPLES` has a "Probability" section (9 rows, including the shaded area `y <= normalpdf(x) {y >= 0, -1 <= x <= 1}`, an
+  400 mixed `invT` / `binomcdf(1e5, …)` in 13 ms. 1000 each (1.55.0): `invChisq(p, 7)` 25 ms, `invChisq(p, 1e5)` 39 ms,
+  `invF(p, 3, 12)` 28 ms, `invBinom(p, 1e7, 0.3)` 81 ms, `invPoisson(p, 1e6)` 89 ms. Fine for graphing per pixel.
+- `EXAMPLES` has a "Probability" section (10 rows, `invChisq(0.95, 1)` added in 1.55.0, including the shaded area `y <= normalpdf(x) {y >= 0, -1 <= x <= 1}`, an
   inequality with a restriction), so the help panel lists them; `tests/mathlib.test.js` checks examples aren't errors.
-- Not done: inverse binomial / `invBinom`, inverse χ² and F, a one-step `shadeNorm` (the inequality row does it),
+- Not done: `invT` / `invNorm` with a tail argument (TI-Nspire's LEFT/RIGHT/CENTER; write 1 − p), a one-step `shadeNorm` (the inequality row does it),
   `binompdf(n, p)` with no k (TI returns the whole list; here it is an argument-count error, use `binompdf(n, p, [0...n])`).
 
 ### Textbook function notation

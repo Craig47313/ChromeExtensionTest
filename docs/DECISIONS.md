@@ -2,6 +2,23 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Inverse distributions: TI-Nspire names and meanings, one root finder (1.55.0)
+
+- Chosen: `invBinom(area, n, p)` = the smallest k with binomcdf(n, p, k) ≥ area, as the TI-Nspire reference guide defines it
+  (from memory, not checked on a device; the TI-84 DISTR menu has no invBinom as far as I know). `invPoisson(area, μ)` the
+  same way (Casio calculators call it InvPoissonCD). Argument order follows the
+  matching cdf minus k, so a student can swap one for the other. Rejected: returning a fractional k by interpolation (no
+  textbook does), and R's names (`qbinom`), which no school calculator uses.
+- Chosen: `invChisq(area, df)` and `invF(area, df1, df2)`: area to the left, like `invNorm` and `invT`. `chisq` for χ² as in
+  `chisqcdf` (a digit after letters becomes a subscript in the editor).
+- Chosen: one generic `invertArea` (Newton inside a bisection bracket, comparing right tails above ½) for χ² and F, instead of
+  special-purpose formulas (Best & Roberts for χ², via ibeta inversion for F): the cdfs already keep both tails exact, so
+  Newton on them gives full precision with ~5–10 cdf calls, and there is one piece of code to test.
+- Chosen: a slack of 1e-12·min(area, 1 − area) in the discrete search, so a cdf value typed back (`invBinom(0.171875, 10,
+  0.5)` = 3) gives its own k even if binomcdf is off in the last bits. Measured: binomcdf is within 1.6e-13 of exact BigInt
+  sums (n ≤ 150, p = k/16). Rejected: a plain 1e-12·area slack, which merged neighbouring k near area 1 (n = 40, p = 0.05,
+  k = 17 and 18 differ by less than 1e-12 there); and no slack, which made 0.171875 give 4 when the computed cdf was 1 ulp low.
+
 ## Open and filled dots at piecewise boundaries, found from the conditions (1.54.0)
 
 - Chosen: draw textbook dots (filled where the value is, open at a limit it misses) automatically for piecewise rows. Desmos,

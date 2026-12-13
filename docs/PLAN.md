@@ -9,7 +9,7 @@ Last updated: 2026-12-13.
 
 1. Nothing in progress. Next: see "Next round" below; items 1–3 are done, the rest need a person or a decision. Found and done
    outside the list: piecewise functions (1.51.0), probability distributions with the TI-84 names (1.52.0), χ² and F, braces
-   read aloud (1.53.0), open and filled dots at piecewise boundaries (1.54.0).
+   read aloud (1.53.0), open and filled dots at piecewise boundaries (1.54.0), inverse χ², F, binomial and Poisson (1.55.0).
 
 ## Next round (from the session report, Version 3, 2026-12-12; rough priority)
 
@@ -34,6 +34,7 @@ Earlier round: points of interest round 3 (1.32), copy graph as image (1.33), ta
 - 1.53.0: chisqpdf/chisqcdf, Fpdf/Fcdf; right tails of t by symmetry; piecewise rows and restrictions named in words for the graph's keyboard trace; a shaded-area example.
 - 1.54.0: open and filled dots where a piecewise curve jumps or ends at a condition's boundary; no points of interest at holes.
 - 1.54.1: no points of interest at a hole when a grid sample lands exactly on it.
+- 1.55.0: invChisq, invF, invBinom, invPoisson (critical values without a table).
 - 1.50.0: drag a point whose coordinates are expressions of sliders (solved for the slider while dragging).
 - 1.49.0: slider speed (¼×–4×) and how ▶ plays (back and forth, loop, once), saved in `row.slider`.
 - e2e runs pinned to a late-morning time zone: the Timecheck queue tests failed in CI after 21:00 UTC (1.47's red run).

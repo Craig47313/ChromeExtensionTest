@@ -472,6 +472,24 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'critical values without a table: invChisq, invBinom, invPoisson, and invF typed as one name (1.55.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['invChisq(0.95, 1)', 'invBinom(0.171875, 10, 0.5)', 'invpoisson(0.95, 1000)', '']);
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no row is an error');
+    let out = await extra(page);
+    assert.match(out[0], /3\.84145882/, 'χ² with 5% above it, 1 df');
+    assert.match(out[1], /(^|[^\d.])3($|[^\d.])/, 'binomcdf(10, 0.5, 3) typed back gives 3');
+    assert.match(out[2], /1052/, 'Poisson');
+    await typeIn(page, 4, 'invF(0.95, 2, 10');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 4), 'invF(0.95,2,10)');
+    out = await extra(page);
+    assert.match(out[3], /4\.10282101/);
+    assert.ok(await page.$(`${row(4)} .mq-operator-name`), 'set as a function name, not i·n·v·F');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

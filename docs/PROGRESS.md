@@ -5,6 +5,25 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: critical values without a table: invChisq, invF, invBinom, invPoisson (Inkwell 1.55.0)
+
+- What: four inverse distributions in `DISTRIBUTIONS` (`lib/mathlib.js`): `invChisq(area, df)`, `invF(area, df1, df2)` (area to
+  the left), `invBinom(area, n, p)`, `invPoisson(area, μ)` (smallest k whose cdf reaches the area). Lower-case aliases; all
+  eight spellings in `calc.js` `autoOperatorNames`; an EXAMPLES row; README. Numerics in ARCHITECTURE (`invertArea`,
+  `invChisqAt`, `invFAt`, `smallestReaching`); choices in DECISIONS.
+- Why: item 2 of the Version 4 report plan; students look these up in tables (χ² critical values, F tables).
+- Found on the way: the bracket stop test returned the start value while the top of the bracket was still ∞ (invChisq(0.95,
+  1) gave 3.7468 instead of 3.8415); and a 1e-12·area slack merged neighbouring k near area 1. Both fixed before commit.
+- Verified: R reference values (qchisq 0.95 for 1 and 10 df, 0.05 for 10 df; qf 0.95 for (2, 10), (5, 20)) to 1e-12; closed
+  forms (χ²₂, F(1, 1), χ²₁ near 0); round trips over wide df and both tails within 1e-10 in the test (2e-12 measured);
+  invBinom of every binomcdf value typed back gives its k (n = 7, 40, 1000). binomcdf checked against exact BigInt sums
+  (n ≤ 150, p = k/16): worst 1.6e-13 relative. Unit tests: 180 pass (`node --test tests/*.test.js
+  timecheck/tests/planner.test.js`). E2E: calc.e2e +1 test (values, typed `invF` set as one name). `node tests/e2e/run.js
+  calc a11y` (with AXE_PATH): 32 tests, 31 passed; the new one failed on its own expectation (editor text is stored without
+  spaces after commas, `invF(0.95,2,10)`), fixed, and passed when rerun alone.
+- Not verified: the TI-Nspire's exact invBinom definition (from memory of its reference guide, not a device).
+- Left: `invNorm` / `invT` with a tail argument (Nspire's LEFT / RIGHT / CENTER); statistical tests and intervals (next).
+
 ## 2026-12-13: no points of interest at a hole a grid sample lands on (Inkwell 1.54.1)
 
 - Found while taking report screenshots: with the view at cx = 0.5, `y = {x != 3: (x^2 - 9)/(x - 3) - 8, 1}` still showed a zero at

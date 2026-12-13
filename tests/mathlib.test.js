@@ -1207,3 +1207,65 @@ test('χ² and F distributions (chisqpdf, chisqcdf, Fpdf, Fcdf) and far right ta
   // the shaded area under a bell curve is an inequality row with a restriction
   assert.equal(rowOf('y <= normalpdf(x) {y >= 0, -1 <= x <= 1}').kind, 'implicit');
 });
+
+test('inverse distributions: invChisq, invF, invBinom, invPoisson (1.55.0)', () => {
+  const close = (text, want, tol = 1e-12) => {
+    const got = value(text);
+    assert.ok(Math.abs(got - want) <= tol * Math.abs(want), `${text} = ${got}, want ${want}`);
+  };
+  // R's qchisq and qf
+  close('invChisq(0.95, 1)', 3.841458820694124);
+  close('invChisq(0.95, 10)', 18.307038053275146);
+  close('invChisq(0.05, 10)', 3.940299136119064);
+  close('invF(0.95, 2, 10)', 4.102821015130399);
+  close('invF(0.95, 5, 20)', 2.7108898372096917);
+  close('invf(0.5, 4, 4)', 1); // F(d, d) has median 1
+  // closed forms: χ²₂ has P = 1 − e^(−x/2); F(1, 1) has P = (2/π) atan √x; χ²₁ near 0 has P ≈ √(2x/π)
+  close('invChisq(0.99, 2)', -2 * Math.log(0.01));
+  close('invChisq(1 - 1e-12, 2)', -2 * Math.log(1e-12), 1e-4); // the area is typed as 0.999999999999, so only a few digits are given
+  close('invF(0.999, 1, 1)', Math.tan(0.999 * Math.PI / 2) ** 2, 1e-9);
+  close('invchisq(1e-10, 1)', (Math.PI / 2) * 1e-20, 1e-9);
+  // round trips through the area, for small and huge degrees of freedom and both far tails
+  for (const k of [0.1, 1, 3, 30, 1e4, 1e6]) {
+    for (const p of [1e-9, 0.01, 0.5, 0.9, 0.999999]) {
+      const x = value(`invChisq(${p}, ${k})`);
+      const back = p > 0.5 ? value(`chisqcdf(${x}, inf, ${k})`) : value(`chisqcdf(0, ${x}, ${k})`);
+      near(back, p > 0.5 ? 1 - p : p, 1e-11);
+      assert.ok(Math.abs(back - (p > 0.5 ? 1 - p : p)) <= 1e-10 * (p > 0.5 ? 1 - p : p), `χ² ${k} ${p}: ${back}`);
+    }
+  }
+  for (const [d1, d2] of [[0.5, 3], [1, 1], [3, 30], [100, 4], [1e4, 1e5]]) {
+    for (const p of [1e-9, 0.05, 0.5, 0.95, 1 - 1e-6]) {
+      const x = value(`invF(${p}, ${d1}, ${d2})`);
+      const back = p > 0.5 ? value(`Fcdf(${x}, inf, ${d1}, ${d2})`) : value(`Fcdf(0, ${x}, ${d1}, ${d2})`);
+      assert.ok(Math.abs(back - (p > 0.5 ? 1 - p : p)) <= 1e-10 * (p > 0.5 ? 1 - p : p), `F ${d1} ${d2} ${p}: ${back}`);
+    }
+  }
+  // discrete: the smallest k whose cdf reaches the area (TI-Nspire's invBinom); a cdf value typed back gives its own k
+  assert.equal(value('invBinom(0.171875, 10, 0.5)'), 3); // binomcdf(10, 0.5, 3) = 176/1024
+  assert.equal(value('invBinom(0.172, 10, 0.5)'), 4);
+  assert.equal(value('invBinom(0.5, 10, 0.5)'), 5);
+  assert.equal(value('invBinom(0, 10, 0.5)'), 0);
+  assert.equal(value('invBinom(1, 10, 0.5)'), 10);
+  assert.equal(value('invBinom(0.3, 20, 0)'), 0);
+  assert.equal(value('invBinom(0.3, 20, 1)'), 20);
+  assert.equal(value('invbinom(0.95, 10000000, 0.5)'), 5002601);
+  for (const [n, p] of [[7, 0.3], [40, 0.05], [1000, 0.5]]) {
+    for (let k = 0; k <= Math.min(n, 60); k += 3) {
+      const area = value(`binomcdf(${n}, ${p}, ${k})`);
+      if (area < 1 && area > value(`binomcdf(${n}, ${p}, ${k - 1})`)) assert.equal(value(`invBinom(${area}, ${n}, ${p})`), k, `n ${n} p ${p} k ${k}`);
+    }
+  }
+  assert.equal(value('invPoisson(0.5, 4)'), 4);
+  assert.equal(value('invPoisson(0.95, 1000)'), 1052);
+  assert.equal(value('invpoisson(0, 3)'), 0);
+  const k = value('invPoisson(0.9, 1e9)');
+  assert.ok(value(`poissoncdf(1e9, ${k})`) >= 0.9 && value(`poissoncdf(1e9, ${k - 1})`) < 0.9);
+  // mistakes name the function and the argument
+  assert.match(rowOf('invChisq(1, 3)').message, /invChisq: the area must be between 0 and 1/);
+  assert.match(rowOf('invF(0.5, 0, 2)').message, /invF: the degrees of freedom/);
+  assert.match(rowOf('invBinom(0.5, 10.5, 0.5)').message, /invBinom: n must be a whole number/);
+  assert.match(rowOf('invBinom(1.5, 10, 0.5)').message, /invBinom: the area must be from 0 to 1/);
+  assert.match(rowOf('invPoisson(1, 3)').message, /invPoisson: the area must be from 0 to less than 1/);
+  assert.match(rowOf('invPoisson(0.5, 0)').message, /invPoisson: μ/);
+});
