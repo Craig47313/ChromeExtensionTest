@@ -9,7 +9,7 @@ Last updated: 2026-12-13.
 
 1. Nothing in progress. Next: see "Next round" below; items 1–3 are done, the rest need a person or a decision. Found and done
    outside the list: piecewise functions (1.51.0), probability distributions with the TI-84 names (1.52.0), χ² and F, braces
-   read aloud (1.53.0), open and filled dots at piecewise boundaries (1.54.0), inverse χ², F, binomial and Poisson (1.55.0), tests and intervals (1.56.0), matrices (1.57.0).
+   read aloud (1.53.0), open and filled dots at piecewise boundaries (1.54.0), inverse χ², F, binomial and Poisson (1.55.0), tests and intervals (1.56.0), matrices (1.57.0), exact values beside decimals (1.58.0).
 
 ## Next round (from the session report, Version 3, 2026-12-12; rough priority)
 
@@ -37,6 +37,7 @@ Earlier round: points of interest round 3 (1.32), copy graph as image (1.33), ta
 - 1.55.0: invChisq, invF, invBinom, invPoisson (critical values without a table).
 - 1.56.0: tests and intervals (ttest, ztest, proptest, chisqgof, tinterval, zinterval, propinterval); typing intercept / product no longer makes ∫ / Π.
 - 1.57.0: matrices (`[[1, 2], [3, 4]]`, products, det, inv, rref, powers, chisqtest); sum/prod of lists fixed.
+- 1.58.0: exact values beside decimals (= √3/2, = 3π/4, = 13/21).
 - 1.50.0: drag a point whose coordinates are expressions of sliders (solved for the slider while dragging).
 - 1.49.0: slider speed (¼×–4×) and how ▶ plays (back and forth, loop, once), saved in `row.slider`.
 - e2e runs pinned to a late-morning time zone: the Timecheck queue tests failed in CI after 21:00 UTC (1.47's red run).

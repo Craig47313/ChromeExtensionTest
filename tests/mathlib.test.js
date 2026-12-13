@@ -1404,3 +1404,31 @@ test('matrices: [[1, 2], [3, 4]], products, det, inverse, rref, powers, χ² tes
   assert.equal(t.report[3].value, '[[25, 25], [25, 25]]');
   assert.match(rowOf('chisqtest([1, 2])').message, /matrix of counts/);
 });
+
+test('exact values: fractions, multiples of π, square roots (1.58.0)', () => {
+  const ex = (text, opts) => M.exactForm(value(text, opts));
+  assert.equal(ex('1/3'), '1/3');
+  assert.equal(ex('2/7 + 1/3'), '13/21');
+  assert.equal(ex('-5/6'), '-5/6');
+  assert.equal(ex('100/3'), '100/3');
+  assert.equal(ex('22/7'), '22/7');
+  assert.equal(ex('atan(1)'), 'pi/4');
+  assert.equal(ex('acos(-1/2)'), '2pi/3');
+  assert.equal(ex('-pi/6'), '-pi/6');
+  assert.equal(ex('2pi'), '2pi');
+  assert.equal(ex('sin(60°)'), 'sqrt(3)/2');
+  assert.equal(ex('cos(150°)'), '-sqrt(3)/2');
+  assert.equal(ex('sin(pi/4)'), 'sqrt(2)/2');
+  assert.equal(ex('sqrt(12)'), '2sqrt(3)');
+  assert.equal(ex('sqrt(8)/3'), '2sqrt(2)/3');
+  assert.equal(ex('sqrt(2/3)'), 'sqrt(6)/3');
+  assert.equal(ex('tan(30°)'), 'sqrt(3)/3');
+  // nothing when the decimal already shows the value, or no small exact form is within 1e-11
+  for (const t of ['0.5', '1.25', '0.1 + 0.2', '7', 'e', 'ln(2)', '0.3333333333', '10^-7', '123456.5/3', 'pi^2']) assert.equal(ex(t), null, t);
+  for (const v of [NaN, Infinity, [1, 2], '1/3']) assert.equal(M.exactForm(v), null);
+  // each form typed back gives the same number
+  for (const t of ['13/21', '2pi/3', '-sqrt(3)/2', '2sqrt(2)/3', 'sqrt(6)/3']) {
+    const v = value(t);
+    assert.ok(Math.abs(value(M.exactForm(v)) - v) <= 1e-15 * Math.abs(v), t);
+  }
+});

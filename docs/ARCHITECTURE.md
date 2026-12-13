@@ -276,6 +276,28 @@ holds an API key.
   `binompdf(n, p)` with no k (TI returns the whole list; here it is an argument-count error, use `binompdf(n, p, [0...n])`).
 
 
+### Exact values (1.58.0; `exactForm` in `lib/mathlib.js` after `format`, `_exactEl` / `saysExact` in `calc.js`)
+
+- `InkMath.exactForm(v)` → row text for the exact number a decimal stands for, or null. Checked in this order, each by the
+  convergents of a continued fraction (`smallFraction(x, maxDen)`) accepted only within `EXACT_TOL` = 1e-11 relative:
+  1. a fraction p/q with q ≤ 1000 and p ≤ 1e5; null (stop) if q has no prime factors but 2 and 5 (`terminates`: 0.5,
+     1.25, 0.1 + 0.2 = 3/10, so the decimal already says it);
+  2. a multiple of π: v/π = p/q with q ≤ 24, p ≤ 100 → `pi`, `3pi/4`, `-pi/6`, `2pi`;
+  3. a square root: v² = p/q with q ≤ 100, p ≤ 10000 → √(p·q)/q, pulled apart by `squarePart` into a√b with b
+     square-free, then a/q reduced → `sqrt(2)/2`, `2sqrt(3)`, `-2sqrt(5)/3`.
+  Not for integers, |v| < 1e-6 or ≥ 1e6, non-numbers (lists, matrices). Forms not found: sums (1 + √2), π², e, logs, √ of
+  π. A decimal typed by hand (0.3333333333) is 3e-11 off 1/3 and gets nothing.
+- Why 1e-11: the convergents with q ≤ 1000 are within ~1/q² ≥ 1e-6 of a random number, so a chance match at 1e-11 is about
+  1 in 10⁵ per value; computed values like sin(60°) are within 2e-16 of √3/2.
+- Display: after the value button, `_exactEl(text)` adds a second `button.row-result.row-exact` holding `.val.val-exact`
+  with `InkMath.typeset(text)` (a leading `-` is drawn as `<mo>−</mo>` before the fraction, not in its numerator).
+  `math-style: normal` in `app.css`, or inline `mfrac` is tiny. Dashed border, no fill. A click copies the row text
+  (`sqrt(3)/2`). Only on 'value' rows and 'def' rows with a number, not on test/interval rows (`res.report`).
+- `saysExact(text, isDef, exact)` skips it when the row already says that form (spaces and brackets removed, π → pi; for a
+  def row only the part after the first `=`): `1/3`, `a = 3pi/4`, the editor's `(3pi)/4` and `-(pi)/6`. `b = sqrt(8)/3`
+  still shows `= 2√2/3` (a different form).
+- Tests that read `.row-extra` text see the MathML's text run together: `=0.8660254038 =32` for sin(60°).
+
 ### Matrices (1.57.0; `Matrix` class and helpers in `lib/mathlib.js` before the tests block)
 
 - Value type: `class Matrix { rows }` (getters `m`, `n`), deliberately not an array, so list code (`zip`, item-by-item

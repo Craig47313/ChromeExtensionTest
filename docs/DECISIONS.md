@@ -2,6 +2,20 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Exact values: shown beside the decimal, found numerically, three forms only (1.58.0)
+
+- Chosen: show the exact form next to the decimal (`= 0.8660254038 = √3/2`) rather than a toggle (Desmos's fraction
+  button, TI's ►Frac): students check answers against a book that says √3/2, and a toggle is a step they don't know to
+  take. The decimal stays first because other rows use it and it is what most rows need.
+- Chosen: recognise the number afterwards (continued fractions on v, v/π, v²) rather than carry exact arithmetic
+  through evaluation: no symbolic engine to keep in step with every builtin, and the same code covers sin(60°), acos(−½),
+  sums of fractions and anything else that lands on a small exact value. Cost: a 1e-11 tolerance instead of proof, and
+  only three shapes (p/q, pπ/q, a√b/q). Sums like 1 + √2 and π² are left out: more shapes means more chance matches.
+- Chosen: nothing for terminating decimals (0.5, 0.1 + 0.2) or when the row already reads as the form (`1/3`): it would
+  repeat what is on screen.
+- Rejected: a global "fractions" setting: one more thing in Calc settings, and the TI behaviour (fractions only when
+  asked) is what this replaces.
+
 ## Matrices: nested brackets, a class of their own, * is the matrix product (1.57.0)
 
 - Chosen: `[[1, 2], [3, 4]]` (rows in brackets, as in Desmos's matrix calculator, NumPy and most CAS) rather than a

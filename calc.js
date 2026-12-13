@@ -247,6 +247,13 @@
     return el('span', { class: 'val val-matrix', role: 'img', 'aria-label': label }, grid);
   }
 
+  // Whether a row already says its exact value (a row `1/3` or `a = 3pi/4` needs no "= 1/3" after its decimal). Compared
+  // without spaces and brackets, so the editor's `(3pi)/4` and `-(pi)/6` count.
+  function saysExact(text, isDef, exact) {
+    const bare = (s) => s.replace(/[\s()]/g, '').replace(/π/g, 'pi').replace(/−/g, '-');
+    return bare(isDef ? text.slice(text.indexOf('=') + 1) : text) === bare(exact);
+  }
+
   class CalcEditor {
     constructor({ rowsEl, canvas, graphEl, onChange, onTypesetChange, onNotice, onTonesChange }) {
       this.rowsEl = rowsEl;
@@ -1567,6 +1574,8 @@
           setTimeout(() => out.classList.remove('copied'), 900);
         });
         extra.appendChild(out);
+        const exact = !res.report && typeof res.value === 'number' ? InkMath.exactForm(res.value) : null;
+        if (exact && !saysExact(row.text, res.kind === 'def', exact)) extra.append(' ', this._exactEl(exact));
         if (res.report) extra.appendChild(this._reportEl(res.report));
       } else if (res.kind === 'slider') {
         extra.appendChild(this._limitsFor === row.id ? this._limitsEl(row, res) : this._slider(row, res));
@@ -1608,6 +1617,20 @@
         );
       }
       return wrap;
+    }
+
+    // The exact value after the decimal (= √3/2), typeset; a click copies it as row text (sqrt(3)/2) to paste back.
+    _exactEl(text) {
+      const neg = text.startsWith('-');
+      let ml = InkMath.typeset(neg ? text.slice(1) : text) || '';
+      if (neg) ml = ml.replace('<math>', '<math><mo>−</mo>');
+      const btn = el('button', { class: 'row-result row-exact', title: `Exact value: click to copy ${text}`, html: `<span class="eq">=</span><span class="val val-exact">${ml}</span>` });
+      btn.addEventListener('click', () => {
+        navigator.clipboard.writeText(text).catch(() => {});
+        btn.classList.add('copied');
+        setTimeout(() => btn.classList.remove('copied'), 900);
+      });
+      return btn;
     }
 
     // What a test or interval row shows under its value: the statistic, df, p for each alternative (the one the row asks

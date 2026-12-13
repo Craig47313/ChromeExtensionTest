@@ -5,6 +5,21 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: exact values beside decimals (Inkwell 1.58.0)
+
+- What: a value row whose number is a small fraction, a multiple of π or a square root shows it after the decimal:
+  `sin(60°)` = 0.8660254038 = √3/2, `atan(1)` = … = π/4, `2/7 + 1/3` = … = 13/21. `InkMath.exactForm(v)` (`lib/mathlib.js`,
+  after `format`) returns row text (`sqrt(3)/2`); `calc.js` `_exactEl` typesets it in a second, dashed `.row-result.row-exact`
+  button that copies that text; `saysExact` leaves it off when the row already reads that way (`1/3`, `a = 3pi/4`).
+  Nothing for terminating decimals, integers, lists, matrices or test rows. README bullet; ARCHITECTURE "Exact values";
+  DECISIONS entry.
+- Verified: unit tests 183 pass (+1 test: 16 forms incl. cos(150°) → −√3/2, sqrt(2/3) → √6/3, 10 values that must get
+  nothing incl. 0.1 + 0.2, e, ln 2, π², 0.3333333333 typed; each form typed back equals the value to 1e-15). Screenshots
+  in light and dark (first try: inline `mfrac` was tiny; fixed with `math-style: normal`). E2E: calc.e2e +1 (types `2/7` → `+1/3`; titles of the exact buttons on 7 rows, incl. none for `1/3`, `0.1 + 0.2`, `a = 3pi/4`; mfrac / mi / msqrt and the leading `<mo>−</mo>`; clipboard `-sqrt(3)/2` and the decimal still copied as a number). `node tests/e2e/run.js calc fit stats table graphkeys a11y` (7 files incl. ptable) all passed with the chip in place, before the new test was added; the new test alone passes.
+- Not verified: how a screen reader reads the MathML in the button (Chromium exposes MathML; not listened to).
+- Known limits: sums (1 + √2), π², e, logs and √ inside π forms aren't recognised; 1e-11 is a tolerance, not a proof
+  (chance match ≈ 1 in 10⁵ per value).
+
 ## 2026-12-13: matrices (Inkwell 1.57.0)
 
 - What: `[[1, 2], [3, 4]]` makes a matrix (a `Matrix` class, not nested arrays); `+ − *` (matrix product; a list is a

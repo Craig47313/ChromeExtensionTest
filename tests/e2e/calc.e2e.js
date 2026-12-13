@@ -550,6 +550,39 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'exact values: a fraction, a multiple of π or a root beside the decimal, copied as row text (1.58.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['', 'atan(1)', 'cos(150°)', '1/3', '0.1 + 0.2', 'b = sqrt(8)/3', 'a = 3pi/4']);
+    await typeIn(page, 1, '2/7');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('+1/3');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 1), '2/7+1/3');
+    const exact = (n) => page.$$eval(`${row(n)} .row-exact`, (b) => b.map((x) => x.title.replace('Exact value: click to copy ', '')));
+    assert.deepEqual(await exact(1), ['13/21']);
+    assert.deepEqual(await exact(2), ['pi/4']);
+    assert.deepEqual(await exact(3), ['-sqrt(3)/2']);
+    assert.deepEqual(await exact(4), [], 'the row already says 1/3');
+    assert.deepEqual(await exact(5), [], '0.3 shows the value exactly');
+    assert.deepEqual(await exact(6), ['2sqrt(2)/3'], 'a simpler form than the one typed');
+    assert.deepEqual(await exact(7), [], 'the row already says 3π/4');
+    // typeset: a fraction, π, a root with the minus sign in front of the fraction
+    assert.ok(await page.$(`${row(1)} .row-exact math mfrac`));
+    assert.ok(await page.$(`${row(2)} .row-exact math mi`));
+    assert.equal(await page.$eval(`${row(3)} .row-exact math`, (m) => `${m.firstElementChild.tagName}:${m.firstElementChild.textContent}`), 'mo:−');
+    assert.ok(await page.$(`${row(3)} .row-exact msqrt`));
+    // the decimal still comes first and copies as a number; the exact value copies as text that types back
+    const out = await extra(page);
+    assert.match(out[0], /^=\s*0\.619047619\b/);
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.click(`${row(3)} .row-exact`);
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '-sqrt(3)/2');
+    await page.click(`${row(1)} .row-result:not(.row-exact)`);
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^0\.6190476190476\d*$/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);
