@@ -400,6 +400,16 @@ holds an API key.
   def row only the part after the first `=`): `1/3`, `a = 3pi/4`, the editor's `(3pi)/4` and `-(pi)/6`. `b = sqrt(8)/3`
   still shows `= 2√2/3` (a different form).
 - Tests that read `.row-extra` text see the MathML's text run together: `=0.8660254038 =32` for sin(60°).
+- Lists and matrices (1.63.0): `InkMath.exactItems(value)` → the items as exact text in the same shape (an array, or
+  `{ rows }` for a matrix), or null. Per item: within `EXACT_TOL`·max(1,|v|) of an integer → the integer (inv's
+  −1.9999999999999996 is −2; a round-off 1e-17 is 0, and so is a real 1e-20); else `exactForm`; else a fraction p/q with
+  q ≤ 1000, p ≤ 1e5 even when it terminates (0.6 → 3/5, for one style across the items); else the whole result is null.
+  Also null unless at least one item came from `exactForm` (a decimal that doesn't end), for non-finite items and for more
+  than `EXACT_ITEMS_MAX` (144) items. calc.js: a list gets `_exactEl('[1/3, 2/3, 1]')` (typeset as one list); a matrix gets
+  `_exactMatrixEl(E)`: a second `.mat` grid inside `button.row-result.row-exact` > `.val.val-exact.val-matrix`, each cell
+  `exactML(t)` (MathML; leading minus drawn as −), `aria-label` "exact values: row 1: −1, 2/3; row 2: 1, −1/3", a click
+  copies `[[-1, 2/3], [1, -1/3]]` (`matrixText`, shared with the value button). `saysExact` hides it when the row text
+  already is that list (`[1/3, 2/3]`). Not on rows with a report.
 
 ### Matrices (1.57.0; `Matrix` class and helpers in `lib/mathlib.js` before the tests block)
 

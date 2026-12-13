@@ -1615,3 +1615,21 @@ test('limits: lim(f, x, a[, side]) numerically, with why there is none (1.62.0)'
   assert.equal(M.fromLatex('\\dim\\left(A\\right)'), 'dim(A)');
   assert.equal(M.evaluate([{ text: M.fromLatex('\\det\\left(\\left[\\left[1,2\\right],\\left[3,4\\right]\\right]\\right)') }])[0].value, -2);
 });
+
+test('exact values of lists and matrices, item by item (1.63.0)', () => {
+  const ex = (text) => M.exactItems(M.evaluate([{ text }])[0].value);
+  assert.deepEqual(ex('[1...5]/3'), ['1/3', '2/3', '1', '4/3', '5/3']);
+  assert.deepEqual(ex('sqrt([1, 2, 3, 4])'), ['1', 'sqrt(2)', 'sqrt(3)', '2']);
+  assert.deepEqual(ex('[sin(60°), cos(60°)]'), ['sqrt(3)/2', '1/2'], 'a terminating item is written as a fraction too');
+  assert.deepEqual(ex('[pi/4, -pi/2]'), ['pi/4', '-pi/2']);
+  assert.deepEqual(ex('inv([[1, 2], [3, 3]])'), { rows: [['-1', '2/3'], ['1', '-1/3']] }, 'round-off near integers is the integer');
+  assert.deepEqual(ex('rref([[1, 2, 1], [3, 3, 1]])'), { rows: [['1', '0', '-1/3'], ['0', '1', '2/3']] });
+  // nothing to add: integers, decimals that end, an item with no exact form, not a list
+  assert.equal(ex('[1, 2, 3]'), null);
+  assert.equal(ex('[0.5, 0.25]'), null);
+  assert.equal(ex('inv([[1, 2], [3, 4]])'), null, '−2, 1, 1.5, −0.5: the decimals already say it');
+  assert.equal(ex('[1/3, 0.1234567]'), null);
+  assert.equal(ex('7/3'), null);
+  assert.equal(M.exactItems([1 / 3, NaN]), null);
+  assert.equal(M.exactItems(new Array(145).fill(1 / 3)), null, 'at most 144 items');
+});

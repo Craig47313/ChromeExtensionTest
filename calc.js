@@ -247,6 +247,16 @@
     return el('span', { class: 'val val-matrix', role: 'img', 'aria-label': label }, grid);
   }
 
+  // A matrix as rows in brackets, ready to paste back: [[1, 2], [3, 4]]
+  const matrixText = (A) => `[${A.rows.map((r) => `[${r.join(', ')}]`).join(', ')}]`;
+
+  // An exact form typeset (MathML), a leading minus as a real minus sign
+  function exactML(text) {
+    const neg = text.startsWith('-');
+    const ml = InkMath.typeset(neg ? text.slice(1) : text) || '';
+    return neg ? ml.replace('<math>', '<math><mo>−</mo>') : ml;
+  }
+
   // An exact form as plain text for a chip: sqrt(3)/2 → √3/2, 3pi/4 → 3π/4, -1/3 → −1/3.
   const exactText = (t) => t.replace(/sqrt\((\d+)\)/g, '√$1').replace(/pi/g, 'π').replace(/^-/, '−');
 
@@ -1572,14 +1582,20 @@
         const out = el('button', { class: 'row-result', title: 'Copy result', html: '<span class="eq">=</span>' }, val);
         out.addEventListener('click', () => {
           // a matrix as rows in brackets, ready to paste back: [[1, 2], [3, 4]]
-          const text = matrix ? `[${res.value.rows.map((r) => `[${r.join(', ')}]`).join(', ')}]` : Array.isArray(res.value) ? res.value.join(', ') : String(res.value);
+          const text = matrix ? matrixText(res.value) : Array.isArray(res.value) ? res.value.join(', ') : String(res.value);
           navigator.clipboard.writeText(text).catch(() => {});
           out.classList.add('copied');
           setTimeout(() => out.classList.remove('copied'), 900);
         });
         extra.appendChild(out);
-        const exact = !res.report && typeof res.value === 'number' ? InkMath.exactForm(res.value) : null;
-        if (exact && !saysExact(row.text, res.kind === 'def', exact)) extra.append(' ', this._exactEl(exact));
+        if (!res.report) {
+          // a number's exact form, or (1.63.0) a list's or matrix's, item by item: [1/3, 2/3], rref with thirds
+          const exact = typeof res.value === 'number' ? InkMath.exactForm(res.value) : InkMath.exactItems(res.value);
+          const said = (t) => saysExact(row.text, res.kind === 'def', t);
+          if (typeof exact === 'string' && !said(exact)) extra.append(' ', this._exactEl(exact));
+          else if (Array.isArray(exact) && !said(`[${exact.join(', ')}]`)) extra.append(' ', this._exactEl(`[${exact.join(', ')}]`));
+          else if (exact && exact.rows && !said(matrixText(exact))) extra.append(' ', this._exactMatrixEl(exact));
+        }
         if (res.report) extra.appendChild(this._reportEl(res.report));
       } else if (res.kind === 'slider') {
         extra.appendChild(this._limitsFor === row.id ? this._limitsEl(row, res) : this._slider(row, res));
@@ -1625,10 +1641,21 @@
 
     // The exact value after the decimal (= √3/2), typeset; a click copies it as row text (sqrt(3)/2) to paste back.
     _exactEl(text) {
-      const neg = text.startsWith('-');
-      let ml = InkMath.typeset(neg ? text.slice(1) : text) || '';
-      if (neg) ml = ml.replace('<math>', '<math><mo>−</mo>');
-      const btn = el('button', { class: 'row-result row-exact', title: `Exact value: click to copy ${text}`, html: `<span class="eq">=</span><span class="val val-exact">${ml}</span>` });
+      const btn = el('button', { class: 'row-result row-exact', title: `Exact value: click to copy ${text}`, html: `<span class="eq">=</span><span class="val val-exact">${exactML(text)}</span>` });
+      return this._copyOnClick(btn, text);
+    }
+
+    // A matrix's exact values (1.63.0) as a second grid, each cell typeset; a click copies [[1, 0, 1/3], [0, 1, 2/3]]
+    _exactMatrixEl(E) {
+      const text = matrixText(E);
+      const n = E.rows[0].length;
+      const label = `exact values: ${E.rows.map((r, i) => `row ${i + 1}: ${r.map(exactText).join(', ')}`).join('; ')}`;
+      const grid = el('span', { class: 'mat', style: `grid-template-columns: repeat(${n}, auto)`, 'aria-hidden': 'true' }, E.rows.flat().map((t) => el('span', { html: exactML(t) })));
+      const btn = el('button', { class: 'row-result row-exact', title: `Exact values: click to copy ${text}`, html: '<span class="eq">=</span>' }, el('span', { class: 'val val-exact val-matrix', role: 'img', 'aria-label': label }, grid));
+      return this._copyOnClick(btn, text);
+    }
+
+    _copyOnClick(btn, text) {
       btn.addEventListener('click', () => {
         navigator.clipboard.writeText(text).catch(() => {});
         btn.classList.add('copied');

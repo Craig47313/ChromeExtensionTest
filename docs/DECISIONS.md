@@ -2,6 +2,17 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Exact values in lists and matrices: all items or none, only when one doesn't end (1.63.0)
+
+- Chosen: a second, exact copy of the whole list or matrix (fractions, roots, π) beside the decimal one, only when every
+  item has an exact form and at least one of them is a decimal that doesn't end. Reason: rref and inverses in an algebra
+  class are full of thirds and sevenths, and 0.333333 in a grid hides them; but a half-exact grid (1/3 next to 0.1234)
+  reads as wrong, and a copy of a grid of integers and 0.5s adds nothing.
+- Chosen: inside that copy, terminating items are written as fractions too (0.6 → 3/5) so the grid has one style.
+  Rejected: fractions only for the items that need them (1/3 next to 0.6 in one grid looks inconsistent).
+- Rejected: replacing the decimals with the exact values (the decimal grid is what the TI-84 and Desmos show and what
+  tests compare against; the exact one is the extra).
+
 ## Limits: numeric (Wynn's ε on a halving sequence), a number anywhere, the reasons under the row (1.62.0)
 
 - Chosen: numbers, not algebra. The app has no symbolic simplifier able to do l'Hôpital or series in general, and a numeric

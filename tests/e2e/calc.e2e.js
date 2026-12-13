@@ -697,6 +697,27 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'lists and matrices show exact values item by item when a decimal can’t (1.63.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['[1...4]/3', 'inv([[1, 2], [3, 3]])', '[1/3, 2/3]', 'inv([[1, 2], [3, 4]])', 'sqrt([2, 4])']);
+    const exact = (n) => page.$(`${row(n)} .row-exact`);
+    // a list: one chip, typeset, with fractions
+    assert.ok(await exact(1));
+    assert.equal(await page.$$eval(`${row(1)} .row-exact mfrac`, (f) => f.length), 3, '1/3, 2/3, 4/3 as fractions; 1 stays 1');
+    assert.match(await page.$eval(`${row(1)} .row-exact`, (b) => b.title), /\[1\/3, 2\/3, 1, 4\/3\]/);
+    // a matrix: a second grid, each cell typeset, read as rows
+    assert.equal(await page.$$eval(`${row(2)} .row-exact .mat > span`, (c) => c.length), 4);
+    assert.equal(await page.$eval(`${row(2)} .row-exact .val-matrix`, (v) => v.getAttribute('aria-label')), 'exact values: row 1: −1, 2/3; row 2: 1, −1/3');
+    assert.match(await page.$eval(`${row(2)} .row-exact`, (b) => b.title), /\[\[-1, 2\/3\], \[1, -1\/3\]\]/);
+    // nothing when the row already says it, or the decimals end
+    assert.equal(await exact(3), null, '[1/3, 2/3] says it already');
+    assert.equal(await exact(4), null, '−2, 1, 1.5, −0.5');
+    assert.ok(await page.$(`${row(5)} .row-exact msqrt`), '√2 typeset');
+    assert.ok(await page.$eval('#calcRows', (r) => r.scrollWidth <= r.clientWidth), 'no horizontal scroll in the rows');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

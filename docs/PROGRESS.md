@@ -5,6 +5,26 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: exact values of lists and matrices (Inkwell 1.63.0); editor round-trip audit
+
+- What: a list or matrix whose items have exact forms, at least one of them a decimal that doesn't end, shows an exact copy
+  after the decimal one: `[1...4]/3` → `= [1/3, 2/3, 1, 4/3]` (one typeset chip), `inv([[1, 2], [3, 3]])` and
+  `rref([[1, 2, 1], [3, 3, 1]])` → a second grid with typeset fractions. `exactItems` in `lib/mathlib.js` (exported);
+  `_exactMatrixEl`, `exactML`, `matrixText`, `_copyOnClick` in `calc.js` (`_exactEl` and the value button's copy now share
+  them); `.row-exact .val-exact .mat` spacing in `app.css`. README; ARCHITECTURE ("Exact values", new bullet); DECISIONS.
+- Audit (task from the det bug in 1.62): every help-panel example (73) plus 62 more rows covering each function family
+  were opened in the real editor, read back with MathQuill's `latex()`, run through `fromLatex` and evaluated; all 135 gave
+  the same result as their stored text (scratchpad script, not committed: it would duplicate the e2e tests' coverage at
+  a minute a run). So the det/dim/lim gap was the only name MathQuill rewrote. Typing keystrokes (where `/` and `^`
+  move the cursor) is not covered by it.
+- Verified: unit tests 188 pass (+1: 11 lists/matrices incl. round-off near integers from inv, a terminating item written
+  as a fraction, nulls for integers, ending decimals, a non-exact item, NaN, 145 items). E2E: calc.e2e +1 (list chip with
+  3 mfrac; a 2×2 exact grid, its aria-label and copy text; none for `[1/3, 2/3]` and `inv([[1, 2], [3, 4]])`; √ typeset;
+  no sideways scroll); the 1.57 matrices and 1.58 exact tests pass after the refactor. Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 82 tests, all passed.
+  Screenshot light.
+- Not verified: the copy (clipboard) in a real Chrome (headless e2e can't read the clipboard; the button's title holds
+  the same text and is checked).
+
 ## 2026-12-13: limits, and a typed det(A) works again (Inkwell 1.62.0)
 
 - What: `lim(f, x, a)` (or `lim(f, a)` in x; a fourth argument 1 / −1 for one side; `inf` for ∞) works out a limit
