@@ -484,6 +484,11 @@ dialog input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 .row-limits .lim-name { font: italic 14px "Cambria Math", "Times New Roman", serif; color: var(--text); }
 .row-limits .lim-step-wrap { display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; }
 .row-limits .lim-done { height: 26px; padding: 0 10px; }
+.row-limits .lim-sel {
+  height: 26px; padding: 0 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text);
+  font: 12px system-ui, sans-serif;
+}
+.row-limits .lim-sel:focus { border-color: var(--accent); outline: none; }
 .row-sliders { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 13px; color: var(--muted); }
 .row-sliders .chip { font: italic 600 15px "Cambria Math", "Times New Roman", serif; min-width: 34px; }
 .row-sliders .chip.primary { font: 600 12px system-ui, sans-serif; }

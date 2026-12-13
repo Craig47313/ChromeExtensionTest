@@ -5,6 +5,26 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: slider speed and play mode (Inkwell 1.49.0)
+
+- Next-round item 3 of the report (Version 3). The limits editor (click either end of a slider) has two more controls after the
+  step: `.lim-speed` (¼× ½× 1× 2× 4×) and `.lim-mode` (back and forth / loop / once). Saved in `row.slider.speed` and
+  `row.slider.mode`; the defaults (1×, back and forth) are not stored, so older notes and the saved shape of untouched sliders are
+  unchanged.
+- `calc.js`: `SPEEDS`, `MODES`, `sliderLimits()` keeps a valid speed / mode; `_limitsEl` builds the two selects and `apply()` passes
+  them; `_startPlay` freezes `mode` and `speed` in the player and, in loop / once mode, starts from the low end when the value is
+  already at the top; `_playTick` multiplies by `speed`; at the top, loop shows the top for one frame then jumps to the low end
+  (`p.wrap`), once sets `p.done` and the tick stops it after `update()` (saved through `_stopPlay`). The ▶ title says what the mode
+  does. `app.css`: `.row-limits .lim-sel`.
+- Test: `calc.e2e.js` "a slider plays faster, loops, or plays once to the top and stops; the choices are saved": 0…5 step 1 at 4×
+  once (4 → 5 then stops, saved 5; ▶ again goes 0,1,…,5 and stops), loop at 2× (0…5 then 0 again, still playing), reopening shows
+  the choices, 1× back and forth saves `{ min, max, step }` only.
+- Verified: unit tests 171 pass; the new test passed 3 runs in a row (12.2–12.4 s) next to the other two slider tests;
+  `node tests/e2e/run.js a11y` passed (axe audits the open limits editor, now with the selects). Looked at the editor in light and
+  dark (screenshot): one extra line under the fields, fits the row at the default width.
+- Not verified: how the native `<select>` looks on macOS / Windows Chrome (checked in headless Chromium on Linux only); a screen
+  reader reading the two selects (they have aria-labels "a: play speed", "a: how ▶ plays").
+
 ## 2026-12-13: e2e runs no longer depend on the hour (CI fix)
 
 - CI failed on the 1.47.0 commit (ad460cb) in `queue.e2e.js`, "reorder … set a time": "a block at 11 PM comes last". It was not

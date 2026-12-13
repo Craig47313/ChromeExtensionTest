@@ -818,6 +818,85 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'a slider plays faster, loops, or plays once to the top and stops; the choices are saved'() {
+    const { ctx, page, errors } = await openInkwell();
+    const id = await openCalc(page, ['a = 4', 'b = 10a']);
+    const savedRows = () => page.evaluate(async (id) => (await Store.get(id)).calc.rows, id);
+    const play = `${row(1)} .sl-play`;
+    const watch = async (ms) => {
+      const seen = [];
+      const t0 = Date.now();
+      while (Date.now() - t0 < ms) {
+        const t = await text(page, 1);
+        if (seen[seen.length - 1] !== t) seen.push(t);
+        await page.waitForTimeout(20);
+      }
+      return seen;
+    };
+    const values = (n) => Array.from({ length: n }, (_, i) => `a = ${i}`);
+
+    // 0 ≤ a ≤ 5, step 1, 4× (the whole range in 1.25 s), once
+    await page.click(`${row(1)} .sl-lo`);
+    await page.fill(`${row(1)} .lim-min`, '0');
+    await page.fill(`${row(1)} .lim-max`, '5');
+    await page.fill(`${row(1)} .lim-step`, '1');
+    assert.equal(await page.getAttribute(`${row(1)} .lim-speed`, 'aria-label'), 'a: play speed');
+    assert.equal(await page.$eval(`${row(1)} .lim-mode`, (s) => s.value), 'bounce', 'back and forth by default');
+    await page.selectOption(`${row(1)} .lim-speed`, '4');
+    await page.selectOption(`${row(1)} .lim-mode`, 'once');
+    await page.click(`${row(1)} .lim-done`);
+    await page.waitForTimeout(700);
+    assert.equal(await page.$(`${row(1)} .row-limits`), null, 'Done closes the editor');
+    assert.deepEqual((await savedRows())[0].slider, { min: 0, max: 5, step: 1, speed: 4, mode: 'once' });
+    assert.match(await page.getAttribute(play, 'title'), /once/);
+
+    // once, from 4: up to 5, then it stops by itself and the 5 is saved
+    await page.click(play);
+    let seen = await watch(700);
+    assert.ok(seen.every((t) => t === 'a = 4' || t === 'a = 5') && seen[seen.length - 1] === 'a = 5', `${seen}`);
+    assert.equal(await page.getAttribute(play, 'aria-label'), 'Play a', 'stopped at the top');
+    await page.waitForTimeout(700);
+    assert.equal((await savedRows())[0].text, 'a = 5');
+
+    // ▶ at the top: from the bottom again, every step, 4× fast, and stops at 5
+    await page.click(play);
+    seen = await watch(1900);
+    if (seen[0] === 'a = 5') seen.shift(); // before the first frame
+    assert.deepEqual(seen, values(6), `${seen}`);
+    assert.equal(await page.getAttribute(play, 'aria-label'), 'Play a');
+
+    // loop at 2×: up to the top, then from the bottom again without stopping
+    await page.click(`${row(1)} .sl-lo`);
+    await page.selectOption(`${row(1)} .lim-speed`, '2');
+    await page.selectOption(`${row(1)} .lim-mode`, 'loop');
+    await page.click(`${row(1)} .lim-done`);
+    await page.waitForTimeout(200);
+    await page.click(play);
+    seen = await watch(3400);
+    if (seen[0] === 'a = 5') seen.shift();
+    assert.deepEqual(seen.slice(0, 7), [...values(6), 'a = 0'], `${seen}`);
+    assert.equal(await page.getAttribute(play, 'aria-label'), 'Pause a', 'still playing');
+    await page.click(play);
+    await page.waitForTimeout(700);
+    assert.deepEqual((await savedRows())[0].slider, { min: 0, max: 5, step: 1, speed: 2, mode: 'loop' });
+
+    // opening the note again: the editor shows the choices; 1× back and forth is the default and is not stored
+    await page.evaluate(async (id) => Store.requestOpen(id), id);
+    await page.waitForTimeout(700);
+    assert.match(await page.getAttribute(play, 'title'), /again from the bottom/);
+    await page.click(`${row(1)} .sl-hi`);
+    assert.equal(await page.$eval(`${row(1)} .lim-speed`, (s) => s.value), '2');
+    assert.equal(await page.$eval(`${row(1)} .lim-mode`, (s) => s.value), 'loop');
+    await page.selectOption(`${row(1)} .lim-speed`, '1');
+    await page.selectOption(`${row(1)} .lim-mode`, 'bounce');
+    await page.click(`${row(1)} .lim-done`);
+    await page.waitForTimeout(700);
+    assert.deepEqual((await savedRows())[0].slider, { min: 0, max: 5, step: 1 });
+    assert.match(await page.getAttribute(play, 'title'), /back and forth/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'a deleted expression, table or a cleared calc comes back with Undo; not once the rows have changed since'() {
     const { ctx, page, errors } = await openInkwell();
     const id = await openCalc(page, ['y = x^2', 'a = 3', 'b = a + 1']);

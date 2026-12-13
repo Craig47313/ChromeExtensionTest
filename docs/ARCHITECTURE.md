@@ -70,7 +70,9 @@ holds an API key.
 - **Sliders** (`_slider`, `_fillSlider`, `_sliderBounds`, `_sliderValue`, `_limitsEl`, play: `togglePlay`/`_startPlay`/`_stopPlay`/
   `_playTick`; 1.45.0). A row whose result is `kind: 'slider'` (plain `name = number`) shows `.row-slider`: ▶ `.sl-play`, the low end
   `.sl-lo` (a button), the `<input type=range class=sl-range>`, the high end `.sl-hi` (a span; same click, one tab stop is enough).
-  - Range: `row.slider` (`{ min?, max?, step? }`, cleaned by `sliderLimits()` on load: finite, min < max, step > 0, else dropped) else
+  - Range: `row.slider` (`{ min?, max?, step?, speed?, mode? }`, cleaned by `sliderLimits()` on load and on apply: finite, min < max,
+    step > 0, `speed` ∈ `SPEEDS` (0.25, 0.5, 2, 4; 1 is the default and not stored), `mode` 'loop' | 'once' ('bounce' is the default and
+    not stored); anything else dropped) else
     automatic from the value as before (`niceBound`: [−10, 10] for |v| ≤ 10, else ±the next round number); always widened to include the
     value (typing `a = 50` past the limits shows 50 as the end; not saved). Without a step the range has 200 positions and values round to
     1/200 of the range, 6 significant figures (as before); with one, values are `min + k·step` (12 significant figures to drop float noise).
@@ -82,9 +84,13 @@ holds an API key.
   - Limits editor (`.row-limits`, role=group): clicking either end opens it (`_openLimits`, focuses min or max). Fields accept anything
     `InkMath.quick` reads (`2pi`); blank min/max = automatic, blank step = none. Enter / Done applies (invalid fields get `.bad`, nothing
     applied: unreadable, max ≤ min, step ≤ 0), Escape cancels, focus leaving applies if valid else cancels. A value outside new limits is
-    moved to the nearest end (row text rewritten); it is not snapped to a new step.
-  - Play: `this._players` (Map row id → `{ lo, hi, step, name, v, dir }`, the range frozen at start), one `requestAnimationFrame` loop
-    (`_playFrame`). Each frame: `v += dir·(hi−lo)·dt/PLAY_MS` (PLAY_MS = 5000, dt capped at 100 ms), bounce at the ends, the text
+    moved to the nearest end (row text rewritten); it is not snapped to a new step. Two `<select>`s after the step (1.49.0): `.lim-speed`
+    (¼× ½× 1× 2× 4×) and `.lim-mode` (back and forth / loop / once), read in `apply()`; the ▶ title says what the mode does.
+  - Play: `this._players` (Map row id → `{ lo, hi, step, name, v, dir, mode, speed }`, the range, speed and mode frozen at start), one
+    `requestAnimationFrame` loop (`_playFrame`). Each frame: `v += dir·(hi−lo)·dt·speed/PLAY_MS` (PLAY_MS = 5000, dt capped at 100 ms).
+    At the top: 'bounce' turns round (and turns round again at the bottom); 'loop' shows the top for one frame (`p.wrap`) then jumps to
+    lo; 'once' sets `p.done` and the tick stops it after `update()` (`_stopPlay`, which saves). In loop and once mode ▶ on a value already
+    at the top starts from lo (`_startPlay`). Then the text
     `name = _sliderValue(v)` written with `_pushText` (no `onChange`), then one `update()` for all sliders. Stops: ▶ again (saves once via
     `onChange`), a drag on the range, typing in the row (`_textChanged`), the row deleted or no longer a slider (checked each frame),
     `load()` (another note). The play state is not saved. `graph.setAnimating(true)` while any plays: `_contourGrid` uses the coarse

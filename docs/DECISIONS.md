@@ -2,6 +2,17 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Slider play options: in the limits editor, defaults not stored (1.49.0)
+
+- Chosen: speed (¼×–4×) and mode (back and forth / loop / once) as two `<select>`s in the limits editor, saved in `row.slider` only
+  when they differ from 1× / back and forth. The editor is already where a slider's settings live; native selects are keyboard and
+  screen-reader friendly without extra code; not storing defaults keeps old notes byte-identical.
+- Loop shows the top value for one frame before jumping to the bottom (`p.wrap`), so a slider with a step reaches its last value
+  instead of rounding past it. Once stops at the top and saves; ▶ on a value at the top restarts from the bottom (in loop / once).
+- Rejected: a free speed number (harder to read, needs validation; five steps cover slow demos to quick sweeps); a per-slider
+  long-press menu on ▶ (hidden, no keyboard route); a "seconds per sweep" field (the same thing as the speed, since a sweep of any
+  range takes PLAY_MS / speed, but typed and validated).
+
 ## Draggable points: only coordinates that are a slider's bare variable (1.46.0)
 
 - Chosen: `(a, b)`, `(a, 3)`, `(a, a^2)` drag; the coordinate must be the variable itself. Cheap to detect from the row text, predictable,

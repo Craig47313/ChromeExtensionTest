@@ -47,12 +47,29 @@
   const PLAY_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>';
   const PAUSE_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.6v9H2.5zM6.9 1.5h2.6v9H6.9z" fill="currentColor"/></svg>';
 
-  // A row's saved slider limits: { min?, max?, step? } with finite numbers, min < max, step > 0; null when there are none.
+  // How a slider plays (1.49.0): speed multiplies 1 / PLAY_MS; mode is what happens at the high end.
+  const SPEEDS = [
+    [0.25, '¼×'],
+    [0.5, '½×'],
+    [1, '1×'],
+    [2, '2×'],
+    [4, '4×'],
+  ];
+  const MODES = [
+    ['bounce', 'back and forth'],
+    ['loop', 'loop'],
+    ['once', 'once'],
+  ];
+
+  // A row's saved slider settings: { min?, max?, step?, speed?, mode? } with finite numbers, min < max, step > 0, speed one of
+  // SPEEDS but 1, mode 'loop' or 'once' (defaults are not stored); null when there are none.
   function sliderLimits(v) {
     if (!v || typeof v !== 'object') return null;
     const out = {};
     for (const k of ['min', 'max', 'step']) if (Number.isFinite(v[k])) out[k] = v[k];
     if (!(out.step > 0)) delete out.step;
+    if (v.speed !== 1 && SPEEDS.some(([s]) => s === v.speed)) out.speed = v.speed;
+    if (v.mode === 'loop' || v.mode === 'once') out.mode = v.mode;
     if ('min' in out && 'max' in out && !(out.max > out.min)) {
       delete out.min;
       delete out.max;
@@ -1448,7 +1465,8 @@
       play.innerHTML = p ? PAUSE_SVG : PLAY_SVG;
       play.classList.toggle('on', !!p);
       play.setAttribute('aria-label', `${p ? 'Pause' : 'Play'} ${name}`);
-      play.title = p ? 'Pause' : 'Play: move the value back and forth';
+      const how = (row.slider && row.slider.mode) || 'bounce';
+      play.title = p ? 'Pause' : how === 'loop' ? 'Play: up to the top, then again from the bottom' : how === 'once' ? 'Play once, up to the top' : 'Play: move the value back and forth';
       range.min = b.lo;
       range.max = b.hi;
       range.step = b.step || (b.hi - b.lo) / 200;
@@ -1492,7 +1510,22 @@
       const max = field('lim-max', `${name}: highest value`, fmt(b.hi));
       const step = field('lim-step', `${name}: step (blank for any)`, b.step ? fmt(b.step) : '', 'any');
       const done = el('button', { class: 'chip lim-done', type: 'button' }, 'Done');
-      const wrap = el('div', { class: 'row-limits', role: 'group' }, [min, el('span', { class: 'lim-name' }, ` ≤ ${name} ≤ `), max, el('span', { class: 'lim-step-wrap' }, [el('span', { class: 'lim-label' }, 'step'), step]), done]);
+      const own = row.slider || {};
+      const choice = (cls, label, options, value) => {
+        const s = el('select', { class: `lim-sel ${cls}` }, options.map(([v, text]) => el('option', { value: String(v), selected: v === value }, text)));
+        s.setAttribute('aria-label', label);
+        return s;
+      };
+      const speed = choice('lim-speed', `${name}: play speed`, SPEEDS, own.speed || 1);
+      const mode = choice('lim-mode', `${name}: how ▶ plays`, MODES, own.mode || 'bounce');
+      const wrap = el('div', { class: 'row-limits', role: 'group' }, [
+        min,
+        el('span', { class: 'lim-name' }, ` ≤ ${name} ≤ `),
+        max,
+        el('span', { class: 'lim-step-wrap' }, [el('span', { class: 'lim-label' }, 'step'), step]),
+        el('span', { class: 'lim-step-wrap' }, [el('span', { class: 'lim-label', 'aria-hidden': 'true' }, '▶'), speed, mode]),
+        done,
+      ]);
       wrap.setAttribute('aria-label', `Limits of ${name}`);
       const read = (i) => {
         const t = i.value.trim();
@@ -1518,7 +1551,7 @@
         max.classList.toggle('bad', badHi || order);
         step.classList.toggle('bad', badStep);
         if (badLo || badHi || order || badStep) return false;
-        const limits = sliderLimits({ min: lo ?? undefined, max: hi ?? undefined, step: st ?? undefined });
+        const limits = sliderLimits({ min: lo ?? undefined, max: hi ?? undefined, step: st ?? undefined, speed: Number(speed.value), mode: mode.value });
         if (limits) row.slider = limits;
         else delete row.slider;
         // a value outside the new limits moves to the nearest end
@@ -1578,7 +1611,11 @@
       if (!res || res.kind !== 'slider') return;
       const b = this._sliderBounds(row, res.value);
       this._keepRange(row, b.lo, b.hi);
-      this._players.set(row.id, { ...b, name: res.name, v: res.value, dir: res.value >= b.hi ? -1 : 1 });
+      const own = row.slider || {};
+      const mode = own.mode || 'bounce';
+      // loop and once start again from the low end when the value is already at the top
+      const restart = mode !== 'bounce' && res.value >= b.hi;
+      this._players.set(row.id, { ...b, name: res.name, v: restart ? b.lo : res.value, dir: res.value >= b.hi && !restart ? -1 : 1, mode, speed: own.speed || 1 });
       this._refreshRow(row);
       this.graph.setAnimating(true);
       if (!this._playFrame) {
@@ -1619,10 +1656,15 @@
           this._players.delete(id); // row deleted or no longer a slider
           continue;
         }
-        p.v += (p.dir * (p.hi - p.lo) * dt) / PLAY_MS;
+        if (p.wrap) {
+          p.v = p.lo; // loop: the top was shown for one frame, now from the bottom again
+          p.wrap = false;
+        } else p.v += (p.dir * (p.hi - p.lo) * dt * p.speed) / PLAY_MS;
         if (p.v >= p.hi) {
           p.v = p.hi;
-          p.dir = -1;
+          if (p.mode === 'loop') p.wrap = true;
+          else if (p.mode === 'once') p.done = true;
+          else p.dir = -1;
         } else if (p.v <= p.lo) {
           p.v = p.lo;
           p.dir = 1;
@@ -1635,6 +1677,7 @@
         }
       }
       if (changed) this.update();
+      for (const [id, p] of [...this._players]) if (p.done) this._stopPlay(id); // "once" reached the top: stop and save
       if (this._players.size) this._playFrame = requestAnimationFrame((t) => this._playTick(t));
       else this.graph.setAnimating(false);
     }

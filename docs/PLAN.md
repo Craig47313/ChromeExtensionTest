@@ -3,7 +3,7 @@
 What is being worked on now, what is queued, and why. Update it when a task starts or finishes. History lives in
 `PROGRESS.md`; how things work lives in `ARCHITECTURE.md`. This file is the "what next".
 
-Last updated: 2026-12-12.
+Last updated: 2026-12-13.
 
 ## Now
 
@@ -13,7 +13,7 @@ Last updated: 2026-12-12.
 
 1. ~~Move a draggable point from the keyboard~~ done in 1.48.0 (Enter picks it up, arrows move it, Escape puts it back).
 2. Drag points whose coordinates are expressions, `(2a + 1, b)`: solve for the slider numerically per pointer move.
-3. Slider speed and play once / loop: options in the limits editor, saved in `row.slider`.
+3. ~~Slider speed and play once / loop~~ done in 1.49.0 (¼×–4×, back and forth / loop / once, in the limits editor).
 4. Weighted fits: waiting on a notation (see DECISIONS, "2026-12-12: fits over part of the data; no weights yet").
 5. Hear the graph with a real screen reader (NVDA / VoiceOver), including ▶ and the limits editor; listen to the tones. **Needs a person.**
 6. Heavy equations and a playing slider on a slow school laptop. **Needs a person.**
@@ -26,6 +26,9 @@ Earlier round: points of interest round 3 (1.32), copy graph as image (1.33), ta
 (1.35), small parser gaps (1.35, 1.36, 1.38), fit over part of the data (1.37).
 
 ## Done this session (2026-12-12), newest first
+
+- 1.49.0: slider speed (¼×–4×) and how ▶ plays (back and forth, loop, once), saved in `row.slider`.
+- e2e runs pinned to a late-morning time zone: the Timecheck queue tests failed in CI after 21:00 UTC (1.47's red run).
 
 - 1.48.0: a slider point moves from the keyboard (Enter picks it up, arrows, Enter / Escape).
 - Session report republished (Version 3): 1.40–1.47, new screenshot of sliders and points, new next-round plan.
