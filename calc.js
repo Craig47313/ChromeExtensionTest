@@ -260,6 +260,29 @@
   // An exact form as plain text for a chip: sqrt(3)/2 → √3/2, 3pi/4 → 3π/4, -1/3 → −1/3.
   const exactText = (t) => t.replace(/sqrt\((\d+)\)/g, '√$1').replace(/pi/g, 'π').replace(/^-/, '−');
 
+  // A conjugate pair { re, im } as text (1.65.0): −1 ± 2i, ±i, 0.5 ± 0.8660254038i
+  function complexText({ re, im }, digits = 10) {
+    const i = InkMath.format(im, digits) === '1' ? 'i' : `${InkMath.format(im, digits)}i`;
+    return re === 0 ? `±${i}` : `${InkMath.format(re, digits)} ± ${i}`;
+  }
+  // …and its exact form when a part has one and neither part is left as a long decimal: −1/2 ± (√3/2)i, ±i√2; null when
+  // the decimals already say it all
+  function complexExact({ re, im }) {
+    const part = (v) => {
+      const e = InkMath.exactForm(v);
+      if (e) return { text: exactText(e), exact: true };
+      if (Number.isInteger(v)) return { text: InkMath.format(v), exact: false };
+      // a short decimal beside an exact part reads better as a fraction: −1/2 ± (√3/2)i
+      const q = [2, 3, 4, 5, 6, 8, 10].find((d) => Math.abs(v * d - Math.round(v * d)) <= 1e-12 * Math.max(1, Math.abs(v * d)));
+      return q ? { text: `${Math.round(v * q) < 0 ? '−' : ''}${Math.abs(Math.round(v * q))}/${q}`, exact: false } : null;
+    };
+    const [a, b] = [re === 0 ? { text: '0', exact: false } : part(re), part(im)];
+    if (!a || !b || (!a.exact && !b.exact)) return null;
+    const surd = /^(\d*)√(\d+)$/.exec(b.text);
+    const i = b.text === '1' ? 'i' : surd ? `${surd[1]}i√${surd[2]}` : /^[\d.]+$/.test(b.text) ? `${b.text}i` : `(${b.text})i`;
+    return re === 0 ? `±${i}` : `${a.text} ± ${i}`;
+  }
+
   // Whether a row already says its exact value (a row `1/3` or `a = 3pi/4` needs no "= 1/3" after its decimal). Compared
   // without spaces and brackets, so the editor's `(3pi)/4` and `-(pi)/6` count.
   function saysExact(text, isDef, exact) {
@@ -1667,7 +1690,8 @@
     // Under an equation in one variable (x^2 = 2): its real solutions, each with its exact form when it has one
     // (x = 1.414213562 = √2), a stretch where it always holds, or why there is nothing to list.
     _solveEl(sol) {
-      const wrap = el('div', { class: 'row-fit row-report row-solve', title: 'Real solutions, searched from −1,000,000 to 1,000,000' });
+      const title = `Real solutions, searched from −1,000,000 to 1,000,000${sol.complex ? '; complex ones from the polynomial’s roots' : ''}`;
+      const wrap = el('div', { class: 'row-fit row-report row-solve', title });
       const v = () => el('i', {}, sol.v);
       const chip = (kids, cls = '') => wrap.append(el('span', { class: `fit-item${cls}` }, kids), ' ');
       if (sol.pieces) return this._solveSetEl(sol, wrap, v, chip);
@@ -1682,6 +1706,14 @@
         const items = sol.values.map((r) => `${InkMath.format(r, 6)}${exact(r) ? ` (${exactText(exact(r))})` : ''}`);
         chip([v(), ` = ${items.join(', ')}${sol.more ? ', …' : ''}`], ' solve-list');
       }
+      // a polynomial's non-real solutions (1.65.0), one chip per conjugate pair: x = −1 ± 2i, then the exact form
+      const cx = sol.complex || [];
+      if (cx.length <= 3) {
+        for (const z of cx) {
+          const ex = complexExact(z);
+          chip([v(), ` = ${complexText(z)}`, ex ? el('span', { class: 'note' }, ` = ${ex}`) : ''], ' solve-complex');
+        }
+      } else chip([v(), ` = ${cx.map((z) => complexText(z, 6)).join(', ')}`], ' solve-list solve-complex');
       if (sol.more) chip(`there are more; these are the ${sol.values.length} nearest 0`, ' minor');
       if (!sol.all && !sol.values.length && !(sol.stretches || []).length) chip('no real solution', ' minor');
       return wrap;

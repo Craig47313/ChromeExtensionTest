@@ -1673,3 +1673,49 @@ test('Taylor polynomials: taylor(f, x, a, n) by Taylor-mode arithmetic, drawn an
   assert.equal(M.toLatex('taylor(sin(x), x, 0, 5)'), '\\operatorname{taylor}\\left(\\sin\\left(x\\right),x,0,5\\right)');
   assert.equal(M.fromLatex('\\operatorname{taylor}\\left(\\sin\\left(x\\right),x,0,5\\right)'), 'taylor(sin(x),x,0,5)');
 });
+
+test('complex solutions of polynomial equations, as conjugate pairs (1.65.0)', () => {
+  const sol = (t, rows = []) => M.evaluate([...rows, t].map((text) => ({ text }))).at(-1).solutions;
+  const near = (a, b, tol = 1e-12) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} ≈ ${b}`);
+  assert.deepEqual(sol('x^2 + 2x + 5 = 0').complex, [{ re: -1, im: 2, m: 1 }]);
+  assert.deepEqual(sol('x^2 + 2x + 5 = 0').values, []);
+  assert.deepEqual(sol('x^2 + 1 = 0').complex, [{ re: 0, im: 1, m: 1 }]);
+  assert.deepEqual(sol('y^2 + 4 = 0').complex, [{ re: 0, im: 2, m: 1 }], 'in y alone too');
+  const cube = sol('x^3 = 1');
+  assert.deepEqual(cube.values, [1]);
+  assert.equal(cube.complex.length, 1);
+  near(cube.complex[0].re, -0.5);
+  near(cube.complex[0].im, Math.sqrt(3) / 2);
+  // real and complex together; each pair once, sorted by real part
+  const four = sol('x^4 = 16');
+  assert.deepEqual([four.values, four.complex], [[-2, 2], [{ re: 0, im: 2, m: 1 }]]);
+  const twenty = sol('x^20 = 1');
+  assert.equal(twenty.complex.length, 9);
+  for (const z of twenty.complex) near(Math.hypot(z.re, z.im), 1);
+  assert.ok(twenty.complex.every((z, i, a) => i === 0 || a[i - 1].re <= z.re));
+  // a multiple root is merged and polished to the last digit: (x² + 1)³ → ±i three times; (x − 1)³ has no complex part
+  assert.deepEqual(sol('(x^2 + 1)^3 = 0').complex, [{ re: 0, im: 1, m: 3 }]);
+  assert.deepEqual(sol('(x^2 + 2x + 5)^2 = 0').complex, [{ re: -1, im: 2, m: 2 }]);
+  assert.equal(sol('(x - 1)^3 = 0').complex, undefined);
+  assert.equal(sol('(x - 1)^4 (x^2 + 1) = 0').complex.length, 1);
+  assert.equal(sol('(x-1)(x-2)(x-3)(x-4)(x-5)(x-6)(x-7)(x-8)(x-9)(x-10) = 0').complex, undefined, 'all real, even past the 6 listed');
+  // sliders, user functions and Taylor polynomials are polynomials too
+  const s = sol('a x^2 + 1 = 0', ['a = 2']).complex[0];
+  near(s.im, Math.SQRT1_2);
+  assert.deepEqual(sol('0 = f(x)', ['f(t) = t^2 + 1']).complex, [{ re: 0, im: 1, m: 1 }]);
+  assert.deepEqual(sol('g(x) + 4 = 0', ['g(x) = x^2']).complex, [{ re: 0, im: 2, m: 1 }], 'a parameter named x');
+  near(sol('taylor(cos(x), x, 0, 2) = 2').complex[0].im, Math.SQRT2);
+  near(sol('x^n + 1 = 0', ['n = 2']).complex[0].im, 1);
+  // not polynomials, or nothing complex to add
+  for (const t of ['abs(x^2 + 1) = 0', 'sqrt(x^4) = 1', 'sin(x) = 2', '2^x = -1', '1/x^2 = -1', 'x^21 = 1', '2x + 1 = 0', 'x^2 = 2', 'x^(1/2) = -1'])
+    assert.equal(sol(t).complex, undefined, t);
+  assert.equal(sol('x^2 + 1 = 0 {x > 0}').complex, undefined, 'a restriction says nothing about complex x');
+  assert.equal(sol('x^2 + y = 0'), undefined, 'a curve in x and y lists nothing');
+  // polyRoots directly: ascending coefficients, roots with multiplicities
+  const r = M.polyRoots([1, 0, 1]).sort((a, b) => a.im - b.im);
+  assert.equal(r.length, 2);
+  near(r[0].im, -1);
+  near(r[1].im, 1);
+  assert.deepEqual(M.polyRoots([0, 0, 1]), [{ re: 0, im: 0, m: 2 }]);
+  assert.deepEqual(M.polyRoots([5]), []);
+});

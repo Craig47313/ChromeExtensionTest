@@ -625,7 +625,7 @@ module.exports = {
     assert.deepEqual(await solve(1), ['x = −1.414213562 = −√2', 'x = 1.414213562 = √2']);
     assert.deepEqual(await solve(2), ['x = −5.75959 (−11π/6), −3.66519 (−7π/6), 0.523599 (π/6), 2.61799 (5π/6), 6.80678 (13π/6), 8.90118 (17π/6), …', 'there are more; these are the 6 nearest 0']);
     assert.deepEqual(await solve(3), ['y = −3', 'y = 2']);
-    assert.deepEqual(await solve(4), ['no real solution']);
+    assert.deepEqual(await solve(4), ['x = ±i', 'no real solution'], 'a polynomial: its complex solutions too (1.65.0)');
     assert.deepEqual(await solve(5), [], 'a curve in x and y lists nothing');
     assert.deepEqual(await solve(6), ['x = −2', 'x = 2'], 'follows the slider');
     // moving the slider changes them: a = 8 → x = ±1
@@ -636,6 +636,37 @@ module.exports = {
     });
     await page.waitForTimeout(300);
     assert.deepEqual(await solve(6), ['x = −1', 'x = 1']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
+  async 'a polynomial equation also lists its complex solutions, in pairs, with exact forms (1.65.0)'() {
+    const { ctx, page, errors } = await openInkwell({ width: 1100 });
+    await openCalc(page, ['', 'x^3 = 1', 'x^2 + x + 1 = 0 {x > 0}', 'x^20 = 1', 'a x^2 + 2x + 5 = 0', 'a = 1', 'x^2 + 2 = 0']);
+    await typeIn(page, 1, 'x^2+2x+5=0');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 1), 'x^2+2x+5=0');
+    const solve = (n) => page.$$eval(`${row(n)} .row-solve .fit-item`, (c) => c.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    assert.deepEqual(await solve(1), ['x = −1 ± 2i', 'no real solution']);
+    assert.match(await page.$eval(`${row(1)} .row-solve`, (w) => w.title), /complex ones/);
+    assert.deepEqual(await solve(2), ['x = 1', 'x = −0.5 ± 0.8660254038i = −1/2 ± (√3/2)i']);
+    assert.deepEqual(await solve(3), ['no real solution'], 'not under a restriction');
+    const twenty = await solve(4);
+    assert.deepEqual(twenty.slice(0, 2), ['x = −1', 'x = 1']);
+    assert.match(twenty[2], /^x = −0\.951057 ± 0\.309017i, −0\.809017 ± 0\.587785i, .*, 0\.951057 ± 0\.309017i$/);
+    assert.equal(twenty[2].split(',').length, 9);
+    assert.deepEqual(await solve(7), ['x = ±1.414213562i = ±i√2', 'no real solution']);
+    // the long list wraps inside the rows panel
+    assert.ok(await page.$eval('#calcRows', (r) => r.scrollWidth <= r.clientWidth + 1), 'no sideways scroll');
+    // follows the slider: a = 2 → 2x² + 2x + 5 = 0 → x = −0.5 ± 1.5i
+    assert.deepEqual(await solve(5), ['x = −1 ± 2i', 'no real solution']);
+    await page.evaluate(() => {
+      const r = document.querySelectorAll('#calcRows .calc-row')[5].querySelector('input[type=range]');
+      r.value = 2;
+      r.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForTimeout(300);
+    assert.deepEqual(await solve(5), ['x = −0.5 ± 1.5i', 'no real solution']);
     assert.deepEqual(errors, []);
     await ctx.close();
   },

@@ -9,7 +9,7 @@ Last updated: 2026-12-13.
 
 1. Nothing in progress. Next: see "Next round" below; items 1–3 are done, the rest need a person or a decision. Found and done
    outside the list: piecewise functions (1.51.0), probability distributions with the TI-84 names (1.52.0), χ² and F, braces
-   read aloud (1.53.0), open and filled dots at piecewise boundaries (1.54.0), inverse χ², F, binomial and Poisson (1.55.0), tests and intervals (1.56.0), matrices (1.57.0), exact values beside decimals (1.58.0), primes, factoring and vectors (1.59.0), solutions under one-variable equations (1.60.0) and inequalities (1.61.0), limits (1.62.0; also fixed typed det(A)), exact lists and matrices (1.63.0), Taylor polynomials (1.64.0).
+   read aloud (1.53.0), open and filled dots at piecewise boundaries (1.54.0), inverse χ², F, binomial and Poisson (1.55.0), tests and intervals (1.56.0), matrices (1.57.0), exact values beside decimals (1.58.0), primes, factoring and vectors (1.59.0), solutions under one-variable equations (1.60.0) and inequalities (1.61.0), limits (1.62.0; also fixed typed det(A)), exact lists and matrices (1.63.0), Taylor polynomials (1.64.0), complex solutions of polynomial equations (1.65.0).
 
 ## Next round (from the session report, Version 3, 2026-12-12; rough priority)
 

@@ -2,6 +2,19 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Complex solutions: only for polynomials, found by Aberth on exact coefficients (1.65.0)
+
+- Chosen: list non-real solutions only when the row is structurally a polynomial in its variable (`polyDegree`), with its
+  coefficients from jets. Rejected: a complex Newton search on any expression (needs complex versions of every builtin,
+  and for sin(x) = 2 there are infinitely many; not worth it). Rejected: fitting a polynomial to samples and checking it
+  at test points (a first idea): `abs(x^2 + 1) = 0.5` agrees with x² + 0.5 on the real line, so it would have listed
+  ±0.707i, which are not solutions of the equation as typed.
+- Chosen: Aberth–Ehrlich (all roots together, no deflation), then merging clusters and Newton on the (m − 1)-th derivative
+  for multiple roots. Rejected: Durand–Kerner (slower, same results), companion-matrix eigenvalues (needs a QR eigen solver
+  we don't have), deflation one root at a time (error builds up).
+- Chosen: show each conjugate pair once as `a ± bi`; multiplicity is not shown (real solutions don't show it either).
+- Chosen: no complex solutions under a restriction (`{x > 0}` is about real x), for degree 1, or above degree 20.
+
 ## Taylor polynomials: Taylor-mode arithmetic, not repeated symbolic derivatives (1.64.0)
 
 - Chosen: compute the coefficients with truncated power series ("jets"): each operation has a recurrence on the

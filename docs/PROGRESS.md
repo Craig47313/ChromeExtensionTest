@@ -5,6 +5,26 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: complex solutions of polynomial equations (Inkwell 1.65.0)
+
+- What: an equation in x (or y) alone that is a polynomial of degree 2 to 20 also lists its non-real solutions, one chip per
+  conjugate pair, after the real ones: `x^2 + 2x + 5 = 0` → x = −1 ± 2i; `x^3 = 1` → x = 1 and x = −0.5 ± 0.8660254038i
+  = −1/2 ± (√3/2)i; `x^2 + 2 = 0` → ±1.414213562i = ±i√2; `x^20 = 1` → ±1 and one list of 9 pairs. Follows sliders.
+  Files: `lib/mathlib.js` (`POLY_MAX`, `POLY_CLUSTER`, `polyRoots`, `polish`, `complexPairs` before the numeric integrals;
+  `polyDegree`, `polyCoefs` in `evaluateRows`; the implicit case; example row; `polyRoots` exported), `calc.js`
+  (`complexText`, `complexExact`, `_solveEl`), `manifest.json` 1.65.0. README; ARCHITECTURE (solutions section); DECISIONS.
+- Found while testing: multiple roots came back off by 4e-10 ((x² + 1)²) and 3e-7 ((x² + 1)³) from the cluster's mean;
+  fixed with Newton on the (m − 1)-th derivative (`polish`), now exact. A triple real root ((x − 1)³) came back as three
+  points, two slightly off the axis; they are dropped because they sit on a real solution.
+- Verified: unit tests 190 pass (+1: pairs for quadratics, cubics, x^4 = 16, x^20 = 1 (9 pairs on the unit circle, sorted),
+  multiple roots exact, (x − 1)³ and the degree-10 Wilkinson-style product have none, sliders, user functions (also with a
+  parameter named x), a Taylor row, x^n with a slider n; none for abs(x² + 1), sqrt(x⁴), sin, 2^x, 1/x², x^21, degree 1,
+  x^(1/2), a restriction; `polyRoots` directly). E2E: calc.e2e +1 (typed `x^2+2x+5=0`, the chips' text with exact forms,
+  title, restriction, the 9-pair list wraps with no sideways scroll, a slider moves the pair to −0.5 ± 1.5i); the 1.60 test's
+  `x^2 = -1` now expects `x = ±i` before "no real solution". Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 84 tests, all passed.
+- Not verified: ill-conditioned high-degree polynomials (clustered roots of degree ~20 with large coefficients) may give
+  complex parts that are round-off; nothing checks the conditioning.
+
 ## 2026-12-13: Taylor polynomials (Inkwell 1.64.0)
 
 - What: `taylor(f, x, a, n)` (also `taylor(f, n)` and `taylor(f, a, n)` in x) is the degree-n Taylor polynomial of f at a:

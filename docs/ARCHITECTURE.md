@@ -298,6 +298,26 @@ holds an API key.
   4 or more: one wrapping chip (`.solve-list`, `white-space: normal`) `x = −5.75959 (−11π/6), …` at 6 figures. Minor chips:
   "there are more; these are the 6 nearest 0", "no real solution". `all` → "true for every x"; a stretch → "x from 2 to 3"
   (it doesn't say whether the ends are included).
+- Complex solutions (1.65.0): for `=` with no restriction and not `all`, `polyCoefs(p.ast, v)` (in `evaluateRows`) asks
+  `polyDegree(symbolicOf(ast), v)` whether the row is a polynomial in v: only numbers, other names (sliders), + − ×,
+  ÷ by something without v, whole-number powers 0…64 (the exponent is evaluated, so `x^n` with a slider n counts) and
+  user functions of those (their parameters get the arguments' degrees). abs, sqrt, piecewise, sums etc. of v → −1, so
+  `abs(x^2 + 1) = 0` and `sqrt(x^4) = 1` are not polynomials even though they agree with one on the real line. Degree 2…
+  `POLY_MAX` (20) → coefficients by `jetOf(sym, v, 0, d, {}, new Set())` (exact for a polynomial: the jets of degree d
+  hold the whole thing). Taylor rows count (symbolicOf writes them out first).
+- `polyRoots(c)` (module level, exported): exact-zero bottom coefficients → roots at 0; top coefficients ≤ 1e-14 of the
+  largest dropped (cancellation); the rest by Aberth–Ehrlich from a circle of radius |c₀/c_d|^(1/d), angle offset 0.4, up
+  to 600 sweeps until no root moves more than 1e-16 relative. Roots within `POLY_CLUSTER` (1e-4, relative) merge into one
+  `{ re, im, m }`, and `polish` runs Newton on the (m − 1)-th derivative from the cluster's mean while |value| shrinks:
+  without it (x² + 1)² gave re = 4e-10 and (x² + 1)³ gave 0.9999997i. `complexPairs(c, reals)` keeps im > 1e-9·|z|, drops
+  a root within POLY_CLUSTER of a real solution from `solveOne` (a triple real root comes back as three points, two just
+  off the axis), averages each root with its nearest conjugate, snaps re ≤ 1e-12·|z| to 0, sorts by re then im →
+  `solutions.complex = [{ re, im > 0, m }]` (absent when empty). Cost ~1–2 ms per row (x^20 = 1: 1.3 ms).
+- Display: one chip per pair (`.solve-complex`) `x = −1 ± 2i`, `x = ±i`, then the exact form when a part has one:
+  `complexExact` in `calc.js` → `−1/2 ± (√3/2)i`, `±i√2`, `−√2/2 ± (√2/2)i` (a short decimal next to an exact part
+  becomes a fraction with denominator ≤ 10; nothing when neither part is exact). More than 3 pairs → one wrapping
+  `.solve-list` chip at 6 figures. They come after the real chips and before "there are more" / "no real solution". The
+  wrapper's title adds "; complex ones from the polynomial’s roots". `m` is not shown.
 
 - Inequalities (1.61.0): the same 'implicit' branch, any `rel` other than `=` → `solutions = { v, rel, pieces, more }` from
   `solveRelation(g, rel)`. Both solvers share `solveGrid()` (built once, cached in `SOLVE_GRID`). For each pair of
