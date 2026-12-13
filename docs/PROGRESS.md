@@ -5,6 +5,17 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: no points of interest at a hole a grid sample lands on (Inkwell 1.54.1)
+
+- Found while taking report screenshots: with the view at cx = 0.5, `y = {x != 3: (x^2 - 9)/(x - 3) - 8, 1}` still showed a zero at
+  (3, 0) and a maximum at (3.05, −1.95). A grid sample fell exactly on 3 (value 1, a spike): bisection returned 3 itself, and
+  1.54.0's `holeAt` compared h(3) with h(3). Now `brokenAt(h, b)` compares the boundary's value with both sides, `holeAt` uses it,
+  and `brokenIn` skips an extremum whose sample bracket holds a broken boundary (`lib/poi.js`).
+- Tests: `tests/graph-poi.test.js` hole test +3 checks (`{x != 3: x - 5, 1}` in the default view, where sample 260 is exactly 3:
+  nothing within 0.1 of x = 3, the zero at 5 stays; a continuous boundary keeps its zero). The new checks fail on 1.54.0's
+  `lib/poi.js` and pass now.
+- Verified: unit tests 179 pass. E2E `node tests/e2e/run.js calc graphkeys stats fit`: 4 files, 41 tests, all passed.
+
 ## 2026-12-13: open and filled dots at piecewise boundaries; no POIs at holes (Inkwell 1.54.0)
 
 - What: graph rows with a piecewise part carry `breaks` (from the conditions, `pwBreaks` in `evaluate`), and `lib/graph.js`

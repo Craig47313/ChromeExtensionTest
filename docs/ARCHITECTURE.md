@@ -187,9 +187,11 @@ holds an API key.
   `<mo>{</mo> … <mo>:</mo> … <mo>}</mo>`.
 - Drawing: see "Jumps in y = f(x)" under the redraw cache. POIs: `lib/poi.js` `jumpAt(h, x)` (values 1e-9 of the view either side
   differ by more than 1 px) drops a zero, crossing or extremum found at a jump; a continuous corner (`{x < 1: x^3, 2 - x}` at 1) is
-  still a maximum. `holeAt(h, x, breaks)` (1.54.0) drops a zero, crossing (sign change or touch) or extremum within view·1e-6 of a
-  boundary in `item.breaks` where the value at the boundary differs by over 1 px from the value beside it (`{x != 4: x - 4, 1}` has
-  no zero at the hole (4, 0); a sample landing exactly on 4 used to make `touches` see a dip there).
+  still a maximum. `brokenAt(h, b)` (1.54.0): h has no value at boundary b, or h(b ∓ hair) differs from h(b) by over 1 px.
+  `holeAt(h, x, breaks)` drops a zero, crossing (sign change or touch) or extremum within view·1e-6 of such a boundary; `brokenIn`
+  skips an extremum whose sample bracket [xs[i−1], xs[i+1]] contains one. (`{x != 4: x - 4, 1}` has no zero at the hole (4, 0).
+  1.54.1: when a grid sample lands exactly on the boundary its value is a spike; 1.54.0 compared the hole's value with itself there
+  and still showed a zero at (3, 0) and a "maximum" beside it for `{x != 3: x - 5, 1}`.)
 - Open and filled dots (1.54.0): `evaluate` adds `breaks` (sorted, deduped numbers) to a `graph` result whose AST has a `pw` node
   (`pwBreaks` / `withBreaks` inside `evaluate`): each condition term that is the curve's variable, next to a term that doesn't use it
   (`x < 1`, `0 <= x <= a`), evaluated with the sheet's values; calls `f(x)` of the sheet's one-variable functions are followed

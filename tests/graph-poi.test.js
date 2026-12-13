@@ -241,6 +241,12 @@ test('a hole is not a point of interest either: {x != 4: x - 4, 1} has no zero a
   assert.ok(!has(p, 0, 0, 'min'), 'no minimum at the hole (0, 0)');
   assert.ok(has(p, 4.5, 0.5, 'intersection'), 'a real crossing next to it stays');
   assert.ok(has(pois(['y = {x != 0: x - 4, 1}']), 4, 0, 'zero'), 'a zero away from the hole stays');
+  // a grid sample lands exactly on 3 (the view is −10…10 in 400 steps): its value 1 is a spike, not a zero, maximum or minimum
+  const spike = pois(['y = {x != 3: x - 5, 1}']);
+  assert.ok(!spike.some((q) => Math.abs(q.x - 3) < 0.1), `nothing at the hole x = 3: ${JSON.stringify(spike)}`);
+  assert.ok(has(spike, 5, 0, 'zero'));
+  // a boundary the curve is continuous at keeps its zero
+  assert.ok(has(pois(['y = {x < 1: x - 1, 2x - 2}']), 1, 0, 'zero'));
 });
 
 test('jump dots: filled at the value, open at the limit it misses, none where the curve is continuous (1.54.0)', () => {
