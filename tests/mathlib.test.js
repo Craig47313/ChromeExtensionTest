@@ -1547,3 +1547,71 @@ test('where an inequality in one variable holds (1.61.0)', () => {
   assert.equal(M.exactForm(s.pieces[2].lo), 'pi/6');
   assert.equal(M.exactForm(s.pieces[2].hi), '5pi/6');
 });
+
+test('limits: lim(f, x, a[, side]) numerically, with why there is none (1.62.0)', () => {
+  const one = (text, rows = []) => M.evaluate([{ text }, ...rows.map((t) => ({ text: t }))])[0];
+  const val = (text, rows) => one(text, rows).value;
+  const near = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} ≈ ${b}`);
+  assert.equal(val('lim(sin(x)/x, x, 0)'), 1);
+  assert.equal(val('lim(sin(x)/x, 0)'), 1, 'two arguments: in x');
+  assert.equal(val('lim((1 - cos(x))/x^2, x, 0)'), 0.5);
+  assert.equal(val('lim((x^2 - 4)/(x - 2), x, 2)'), 4, 'a hole');
+  assert.equal(val('lim((x^3 - 1)/(x - 1), x, 1)'), 3);
+  near(val('lim((1 + 1/n)^n, n, inf)'), Math.E);
+  near(val('lim((1 + x)^(1/x), x, 0)'), Math.E);
+  near(val('lim((2^x - 1)/x, x, 0)'), Math.LN2);
+  assert.equal(val('lim(sqrt(x^2 + x) - x, x, inf)'), 0.5);
+  assert.equal(val('lim(3x^2/(x^2 + 1), x, inf)'), 3);
+  assert.equal(val('lim(e^x, x, -inf)'), 0);
+  assert.equal(val('lim(ln(x)/x, x, inf)'), 0);
+  assert.equal(val('lim(x sin(1/x), x, 0)'), 0, 'squeezed');
+  assert.equal(val('lim(sin(x)/x, x, inf)'), 0, 'squeezed at ∞');
+  assert.equal(val('lim(x^x, x, 0, 1)'), 1);
+  assert.equal(val('lim(x ln(x), x, 0, 1)'), 0);
+  // infinite
+  assert.equal(val('lim(1/x^2, x, 0)'), Infinity);
+  assert.equal(val('lim(ln(x), x, 0, 1)'), -Infinity);
+  assert.equal(val('lim(sqrt(x), x, inf)'), Infinity);
+  assert.equal(val('lim(x^0.1, x, inf)'), Infinity, 'slow growth is not mistaken for 0');
+  assert.equal(val('lim(1/x, x, 0, -1)'), -Infinity);
+  // one side
+  assert.equal(val('lim(floor(x), x, 2, -1)'), 1);
+  assert.equal(val('lim(floor(x), x, 2, 1)'), 2);
+  assert.equal(val('lim(abs(x)/x, x, 0, 1)'), 1);
+  // none, and why
+  const names = (r) => r.report.map((i) => (i.value === undefined ? i.name : `${i.name} = ${i.value}`));
+  let r = one('lim(abs(x)/x, x, 0)');
+  assert.ok(Number.isNaN(r.value));
+  assert.deepEqual(names(r), ['from the left = -1', 'from the right = 1', 'the two sides differ, so there is no limit']);
+  assert.deepEqual(names(one('lim(1/x, x, 0)')), ['from the left = -Infinity', 'from the right = Infinity', 'the two sides differ, so there is no limit']);
+  r = one('lim(sqrt(x), x, 0)');
+  assert.equal(r.value, 0, 'only one side is defined: its value');
+  assert.deepEqual(names(r), ['only from the right: it isn’t defined to the left of x = 0']);
+  assert.deepEqual(names(one('lim(sin(1/x), x, 0)')), ['no limit: it keeps changing as x → 0']);
+  assert.deepEqual(names(one('lim(sin(x), x, inf)')), ['no limit: it keeps changing as x → ∞']);
+  assert.deepEqual(names(one('lim(sqrt(x), x, -1)')), ['it isn’t defined near x = −1']);
+  assert.deepEqual(names(one('lim(sin(1/x), x, 0, 1)')), ['no limit: it keeps changing as x → 0⁺']);
+  assert.equal(one('lim(sin(x)/x, x, 0)').report, undefined, 'a plain limit has no chips, so its exact form shows');
+  // with sliders, in a definition, as a function (the derivative from its definition), and bound like int's variable
+  assert.equal(val('lim((x^a - 1)/(x - 1), x, 1)', ['a = 3']), 3);
+  const rows = M.evaluate(['f(x) = lim((sin(x + h) - sin(x))/h, h, 0)', 'f(1)', 'x = 5', 'lim(x^2, x, 2)', 'L = lim(x/sin(3x), x, 0)'].map((text) => ({ text })));
+  assert.equal(rows[0].kind, 'graph');
+  near(rows[1].value, Math.cos(1));
+  assert.equal(rows[3].value, 4, 'the limit’s own x, not the row x = 5');
+  near(rows[4].value, 1 / 3);
+  assert.equal(M.exactForm(rows[4].value), '1/3');
+  // errors, typesetting, LaTeX both ways
+  assert.equal(one('lim(sin(x)/x)').kind, 'error');
+  assert.equal(one('lim(x, 1, 2, 3, 4)').kind, 'error');
+  assert.equal(one('lim([1, 2] x, x, 0)').kind, 'error');
+  assert.match(M.typeset('lim(sin(x)/x, x, 0, 1)'), /<munder><mi mathvariant="normal">lim<\/mi><mrow><mi>x<\/mi><mo>→<\/mo><msup><mn>0<\/mn><mo>\+<\/mo><\/msup>/);
+  assert.equal(M.toLatex('lim(sin(x)/x, x, 0)'), '\\lim\\left(\\frac{\\sin\\left(x\\right)}{x},x,0\\right)');
+  assert.equal(M.fromLatex('\\lim\\left(\\frac{\\sin\\left(x\\right)}{x},x,0\\right)'), 'lim(sin(x)/x,x,0)');
+  assert.equal(M.fromLatex('\\lim_{x\\to0}\\frac{\\sin x}{x}'), 'lim((sin x)/x, x, 0)');
+  assert.equal(M.fromLatex('\\lim_{x\\to 0^+}\\ln x'), 'lim(ln x, x, 0, +1)');
+  assert.equal(M.fromLatex('\\lim_{n\\to\\infty}\\left(1+\\frac{1}{n}\\right)^n + 1'), 'lim((1+1/n)^n , n, inf)+ 1');
+  // MathQuill writes det, dim and lim as \det, \dim, \lim: a typed det(A) used to arrive as "\det(A)" and not parse
+  assert.equal(M.fromLatex('\\det\\left(A\\right)'), 'det(A)');
+  assert.equal(M.fromLatex('\\dim\\left(A\\right)'), 'dim(A)');
+  assert.equal(M.evaluate([{ text: M.fromLatex('\\det\\left(\\left[\\left[1,2\\right],\\left[3,4\\right]\\right]\\right)') }])[0].value, -2);
+});

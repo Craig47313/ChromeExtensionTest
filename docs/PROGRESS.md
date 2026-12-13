@@ -5,6 +5,35 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: limits, and a typed det(A) works again (Inkwell 1.62.0)
+
+- What: `lim(f, x, a)` (or `lim(f, a)` in x; a fourth argument 1 / −1 for one side; `inf` for ∞) works out a limit
+  numerically: `lim(sin(x)/x, x, 0)` = 1, `lim((1 + 1/n)^n, n, inf)` = 2.718281828, `lim(x/sin(3x), x, 0)` =
+  0.3333333333 = 1/3, `lim(1/x^2, x, 0)` = ∞. When there is none the row shows "= undefined" with chips saying why: "from
+  the left = −1 · from the right = 1 · the two sides differ, so there is no limit", "no limit: it keeps changing as
+  x → 0", "it isn’t defined near x = −1"; `lim(sqrt(x), x, 0)` = 0 "only from the right: …". It is a number anywhere, so
+  `f(x) = lim((sin(x + h) − sin(x))/h, h, 0)` graphs cos x. Typeset as lim under x → 0⁺; pasted `\lim_{x\to 0^+}` LaTeX is
+  read. Files: `lib/mathlib.js` (limit block after `integrate`, parser, walk/subst/simp/derive/compile/prec/toML/toLatex/
+  fromLatex, `limitReport` via `statReport`, example row in Calculus), `calc.js` (`lim` in `OPERATOR_NAMES`; `_reportEl`
+  shows a value-less item as a sentence), `app.css` (minor report chips wrap), `manifest.json` 1.62.0. README;
+  ARCHITECTURE "Numeric limits"; DECISIONS entry.
+- Bug fixed on the way (since 1.57.0): typing `det(A)` or `dim(A)` in the editor stored `\det(A)` and the row showed
+  nothing. MathQuill writes the names on its own built-in operator list as `\det`, `\dim` (and `\lim`), and `fromLatex`
+  passed unknown commands through with the backslash. The 1.57 e2e test opened the rows as stored text and never typed
+  det, so it didn't see it. Found by typing it in a browser while checking how `lim` would arrive. Fix: `det`, `dim`, `lim` in
+  `LATEX_FUNCS`.
+- Prototype (scratchpad, 43 cases) before integrating; three fixes came from it: a two-sided check that treated ∞ and −∞
+  as equal (`|∞ − (−∞)| ≤ 1e-7·∞` is true), a size threshold for ±∞ that let Wynn turn x^0.1 at ∞ into 0, and a
+  1e-9 anti-limit margin that rejected (√(x+1) − 1)/x at 0 (round-off overshoot at the smallest step).
+- Verified: unit tests 187 pass (+1 test: 16 values incl. squeezes, ∞ cases, one-sided floor, 6 report texts, a slider, a
+  function graph, the bound variable, errors, MathML, LaTeX both ways, `\det` / `\dim`). E2E: calc.e2e +1 (types
+  `lim(1/x` → → `,x,0,1` and gets ∞; lim is a MathQuill operator name; chips for 3 rows; the exact 1/3; a long reason
+  wraps with no sideways scroll; types `det(A` and gets −2). Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 81 tests, all passed. Screenshots light and dark.
+- Measured (node): 4 limit rows 0.86 ms; 2,000 samples of the cos-from-a-limit graph 70 ms.
+- Not verified: how a graph whose every point is a limit feels while panning on a slow laptop (each sample ~35 µs here).
+- Known misses (numeric): 20 − 1/ln x and ln(ln x) at ∞, x^0.01 at 0⁺ give undefined (they settle or grow too slowly
+  for 24 halvings to show).
+
 ## 2026-12-13: where an inequality in one variable holds (Inkwell 1.61.0)
 
 - What: `x^2 < 4` shows "−2 < x < 2" under the row; `x^2 >= 2` "x ≤ −1.414213562 or x ≥ 1.414213562 (x ≤ −√2 or

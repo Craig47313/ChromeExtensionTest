@@ -2,6 +2,28 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Limits: numeric (Wynn's ε on a halving sequence), a number anywhere, the reasons under the row (1.62.0)
+
+- Chosen: numbers, not algebra. The app has no symbolic simplifier able to do l'Hôpital or series in general, and a numeric
+  limit works on anything the app can evaluate (user functions, sliders, piecewise, floor). Wynn's ε-algorithm on f at
+  a ± 0.1·2^-j: it is exact for sums of geometric terms (L + c₁h + c₂h² …, also L + c√h), so 24 samples give 10+ correct
+  figures for the usual textbook limits, and the best-agreeing pair of estimates is kept, so the round-off at tiny h is
+  never used. Rejected: just evaluating at a tiny h (sin(x)/x is fine, (1 − cos x)/x² at 1e-8 is 0 by cancellation);
+  Richardson extrapolation (assumes the powers of h, fails on √h and on (1 + 1/x)^x at ∞ where Wynn does fine).
+- Chosen: ±∞ only when the samples move away from 0 with steps that don't shrink (ratio ≥ 0.999). A size threshold
+  (|f| > 10) was tried first and missed x^0.1 at ∞ (still 6 at x = 8·10⁷), which Wynn then "accelerated" to its anti-limit
+  0; the half-travel guard rejects such estimates as well.
+- Chosen: `lim(f, x, a, side)` with side ±1 as a fourth argument, like int's argument order, and a two-argument
+  `lim(f, a)` in x. Rejected: `0+` / `0^+` in the text (the parser has no postfix + and it would clash with addition).
+  The pasted textbook `\lim_{x\to 0^+}` form is still read by `fromLatex`.
+- Chosen: the value is NaN ("undefined") when there is no limit, and the reasons are chips under the row (sides,
+  "keeps changing", "not defined near"). Rejected: throwing an error (a graph or slider expression that hits one point
+  without a limit would fail as a whole). When only one side is defined (√x at 0) the value is that side's, as most
+  textbooks take a limit within the domain, with a chip saying so.
+- Chosen: the editor shows `lim(f, x, 0)` as a function call (`\lim\left(…\right)`), not as lim under x → 0. Reason:
+  that form round-trips through MathQuill exactly; the subscript form would need `\to` typed inside a subscript and the
+  extent of f guessed from the operators. The typeset result (MathML) does show lim over x → 0.
+
 ## Inequality solutions: edges of "holds and defined", one chip in textbook notation (1.61.0)
 
 - Chosen: find where the inequality holds directly (bisect the edges of "g defined and g rel 0") rather than from the

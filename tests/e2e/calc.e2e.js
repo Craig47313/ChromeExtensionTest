@@ -663,6 +663,40 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'limits: typed as lim(…), set as lim under the arrow, say why there is none; a typed det(A) works (1.62.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['', 'lim(abs(x)/x, x, 0)', 'lim(x/sin(3x), x, 0)', 'lim(sin(1/x), x, 0)', 'A = [[1, 2], [3, 4]]', 'lim(sqrt(x), x, 0)', '']);
+    // typed: "/" makes a fraction, so step out of it before the commas
+    await typeIn(page, 1, 'lim(1/x');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type(',x,0,1');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 1), 'lim(1/x,x,0,1)');
+    assert.ok(await page.$eval(`${row(1)} .row-mq`, (m) => [...m.querySelectorAll('.mq-operator-name')].map((o) => o.textContent).join('') === 'lim'), 'lim is an operator name (one letter per element)');
+    const out = await extra(page);
+    assert.match(out[0], /^=\s*∞/);
+    assert.match(out[1], /^=\s*undefined/);
+    const chips = (n) => page.$$eval(`${row(n)} .row-report .fit-item`, (c) => c.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    assert.deepEqual(await chips(2), ['from the left = −1', 'from the right = 1', 'the two sides differ, so there is no limit']);
+    assert.match(out[2], /^=\s*0\.3333333333/);
+    assert.match(await page.$eval(`${row(3)} .row-exact`, (b) => b.textContent), /1.*3/, 'the exact form 1/3');
+    assert.deepEqual(await chips(4), ['no limit: it keeps changing as x → 0']);
+    // a long reason wraps: the rows panel never scrolls sideways
+    assert.match(out[5], /^=\s*0/);
+    assert.deepEqual(await chips(6), ['only from the right: it isn’t defined to the left of x = 0']);
+    assert.ok(await page.$eval('#calcRows', (r) => r.scrollWidth <= r.clientWidth), 'no horizontal scroll in the rows');
+    // a typed det(A): MathQuill writes \det, which used to come through as "\det(A)" and give nothing
+    await typeIn(page, 7, 'det(A');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 7), 'det(A)');
+    assert.match((await extra(page))[6], /^=\s*−2/);
+    // the typeset result of a lim row is read aloud and shown with the arrow: lim over x → 0⁺
+    const ml = await page.evaluate(() => InkMath.typeset('lim(1/x, x, 0, 1)'));
+    assert.match(ml, /<munder>.*lim.*→.*<msup><mn>0<\/mn><mo>\+<\/mo><\/msup>/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

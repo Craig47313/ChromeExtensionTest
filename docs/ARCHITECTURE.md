@@ -313,6 +313,52 @@ holds an API key.
   repeats; the 4 pieces nearest 0". All chips in `.row-solve` have `white-space: normal` (1.61.0: the nowrap minor chip
   was wider than the rows panel and made it scroll sideways; an e2e test checks `scrollWidth <= clientWidth`).
 
+### Numeric limits (1.62.0; `limitSide`, `limitOf`, `wynnEstimates` after `integrate`; `limitReport` before `BUILTINS`)
+
+- Syntax: `lim(f, a)` (in x), `lim(f, v, a)`, `lim(f, v, a, side)` with side > 0 from above, < 0 from below (only its sign
+  counts; it is an expression). `a` may be `inf` / `-inf`. Parsed in the parser's call branch (`lim` is in `SPECIAL`, so it
+  is a reserved name) to `{ t: 'lim', body, v, lo: a, hi: side | null }`. The point is kept in `lo` and the side in `hi`
+  on purpose: `subst`, `expand` and `resolve` loop over `lo`/`hi` and so need no lim case; `walk` skips a null `hi`. The
+  variable is bound like int's (`walk`, `subst`), so `x = 5` elsewhere doesn't leak in and `lim(x^2, x, 2)` is 4.
+- Numbers: `limitSide(f, a, dir)` samples f at a + dir·max(1,|a|)·0.1·2^-j for j < `LIM_SAMPLES` (24) (at ±∞:
+  x = ±10·2^j), then: every sample NaN → `why: 'undefined'`; the last 6 not finite → ±∞ if all the same infinity, else
+  `'unsettled'`; the last 8 finite samples moving away from 0 monotonically with step ratios ≥ 0.999 (steps not
+  shrinking: 1/x has 2, ln x 1, x^0.1 at ∞ 1.07) → ±∞. Otherwise Wynn's ε-algorithm (`wynnEstimates`: the latest
+  even-column value using samples 0..i) and the consecutive pair (i ≥ 4) with the smallest relative difference (relative to
+  max(|est|, 1e-9·the largest sample), so a limit of 0 isn't judged against itself) wins; above 1e-7 → 0 if the last 4
+  samples are ≤ 1e-5 of the largest (squeezed: x sin(1/x), sin(x)/x at ∞), else `'unsettled'`. Guard against the
+  "anti-limit": when the tail is monotone and the estimate lies behind the last sample by more than half the tail's own
+  travel → `'unsettled'` (Wynn gives 0 for √x at ∞ otherwise; the half-travel margin lets round-off overshoot pass,
+  which broke (√(x+1) − 1)/x at 0 with a 1e-9 margin). Snaps: |L| ≤ 1e-9·size → 0; the 10-figure rounding when that has
+  ≤ 6 figures (0.5000000000243 → 0.5).
+- `limitOf(f, a, dir)`: one side for dir ≠ 0 or a = ±∞. Two-sided: equal (or both finite within 1e-7) → `{ value }`; one
+  side `'undefined'` and the other a value → `{ value, only: 'left' | 'right' }` (√x at 0 is 0); both NaN → `{ value: NaN,
+  why }`; else `{ value: NaN, left, right, whyLeft, whyRight }` (1/x at 0: −∞ and ∞).
+- compile `'lim'`: `limitFunction(node, params)` (inside `evaluateRows`, before `compile`) gives (s) ⇒ (t) ⇒ number, and
+  throws "lim needs an expression whose value is a number" for a list or matrix. The closure returns `limitOf(...).value`,
+  so a limit is a number anywhere (slider expressions, `f(x) = lim((sin(x+h) − sin(x))/h, h, 0)` graphs cos x).
+  derive: 0 when nothing in it uses the variable, else "Can’t take the derivative of a limit". prec 2 like int.
+- Why there is none: `statReport` sends a row whose AST is a `lim` (no free x) to `limitReport`, which recomputes and
+  returns items only when there is something to say: "from the left = −1", "from the right = 1", "the two sides differ,
+  so there is no limit" (minor); "only from the right: it isn’t defined to the left of x = 0"; "no limit: it keeps
+  changing as x → 0⁺"; "it isn’t defined near x = −1" / "for large x"; "not defined to the left" / "no limit from the
+  left" for a side without a value. A plain limit has no report, so its exact form shows (`lim(x/sin(3x), x, 0)` →
+  0.3333333333 = 1/3). `_reportEl` renders an item with `value === undefined` as the name alone (no " = "); minor items in
+  `.row-report` wrap (`white-space: normal`; an e2e test checks the rows panel doesn't scroll sideways).
+- Display: MathML `<munder>lim (x → 0⁺)</munder>` then the body (the side shows as ⁺/⁻ only when it is a number literal
+  or a negation). `toLatex` → `\lim\left(f,x,0[,1]\right)` (the function-call form, so the editor round-trips it exactly);
+  `fromLatex` also reads the textbook `\lim_{x\to 0^+} f` (`\to`, `\rightarrow`, `->`, `→`; `^+`, `^{-}`), the
+  expression running to the first top-level + − = < > , like a pasted sum's: `lim(f, x, 0, +1)`.
+- `det`, `dim`, `lim` are in `LATEX_FUNCS` (1.62.0): MathQuill's own operator list ("arg deg det dim exp gcd hom inf ker
+  lg lim ln log max min sup …") makes it write those as `\det` rather than `\operatorname{det}`, and `fromLatex` passed
+  unknown commands through as `\det`, so a typed `det(A)` (since 1.57.0) was stored as `\det(A)` and gave nothing. Found
+  by typing it in a browser; an e2e test types `det(A` now.
+- Cost: 48 evaluations of f and two Wynn tables (24²) per two-sided limit: ~0.2 ms a row; a graph whose every point is a
+  limit costs ~35 µs a sample (2,000 samples 70 ms), so such graphs redraw noticeably slower.
+- Misses (by design of a numeric method): limits that settle slower than the samples can show (20 − 1/ln x at ∞ and
+  ln(ln x) at ∞ give undefined, x^0.01 at 0⁺ too); oscillation with amplitude that shrinks slower than 1e-5 over the
+  samples reads as no limit; a function whose behaviour changes below h ≈ 6e-9·max(1,|a|) is never seen.
+
 ### Whole numbers and vectors (1.59.0; block before the tests block in `lib/mathlib.js`)
 
 - `isPrime(n)`: trial by the first 12 primes, then Miller–Rabin with those 12 as bases on BigInt (`modPow`): deterministic
