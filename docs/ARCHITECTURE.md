@@ -187,8 +187,18 @@ holds an API key.
   `<mo>{</mo> … <mo>:</mo> … <mo>}</mo>`.
 - Drawing: see "Jumps in y = f(x)" under the redraw cache. POIs: `lib/poi.js` `jumpAt(h, x)` (values 1e-9 of the view either side
   differ by more than 1 px) drops a zero, crossing or extremum found at a jump; a continuous corner (`{x < 1: x^3, 2 - x}` at 1) is
-  still a maximum.
-- Not done: open/closed dots at the ends of pieces (Desmos draws them); lists as conditions; `{x > 0}` right after `d/dx`.
+  still a maximum. `holeAt(h, x, breaks)` (1.54.0) drops a zero, crossing (sign change or touch) or extremum within view·1e-6 of a
+  boundary in `item.breaks` where the value at the boundary differs by over 1 px from the value beside it (`{x != 4: x - 4, 1}` has
+  no zero at the hole (4, 0); a sample landing exactly on 4 used to make `touches` see a dip there).
+- Open and filled dots (1.54.0): `evaluate` adds `breaks` (sorted, deduped numbers) to a `graph` result whose AST has a `pw` node
+  (`pwBreaks` / `withBreaks` inside `evaluate`): each condition term that is the curve's variable, next to a term that doesn't use it
+  (`x < 1`, `0 <= x <= a`), evaluated with the sheet's values; calls `f(x)` of the sheet's one-variable functions are followed
+  3 deep. Conditions on `x^2` etc. give no break (the pen still lifts, no dots). Restrictions get no breaks (Desmos draws no dots
+  for them either). `lib/graph.js` `_breakDots(item)` (memoised per view): for each break on screen, v = f(b), the sides
+  f(b ∓ max(|b|, view width)·1e-9); nothing if both sides are within 1 px of v; else a filled dot at v (if finite) and an open
+  dot at each finite side that isn't within 1 px of v (two equal sides → one). `_drawBreakDots`: radius 4.5 px (5.5 selected),
+  open = `theme.bg` fill + 2 px ring in the curve colour; drawn right after the curve, so POI dots sit on top.
+- Not done: lists as conditions; `{x > 0}` right after `d/dx`; dots for parametric / implicit piecewise rows.
 
 ### Probability distributions (1.52.0, χ² and F 1.53.0; `DISTRIBUTIONS` in `lib/mathlib.js`, spread into `BUILTINS`)
 

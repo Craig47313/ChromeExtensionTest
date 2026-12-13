@@ -2,6 +2,16 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Open and filled dots at piecewise boundaries, found from the conditions (1.54.0)
+
+- Chosen: draw textbook dots (filled where the value is, open at a limit it misses) automatically for piecewise rows. Desmos,
+  GeoGebra and the TI-84 don't; teachers add them as extra points by hand, and students are graded on them.
+- Chosen: the boundaries come from the parsed conditions (`x < 1` → 1), then the graph checks the values there numerically. The
+  exact boundary matters (a filled dot needs f(b) at b itself), and numeric jump detection only narrows a jump to a float-sized
+  interval without knowing which end is the boundary. Rejected: dots at every sampler cut (floor(x) would get 40 dots and tan(x)
+  dots at its asymptotes) and snapping cut positions to "nice" numbers (guesswork).
+- Chosen: no dots for `{…}` restrictions; they are often used to draw a shape, not to state a domain, and Desmos shows none there.
+
 ## χ² and F names; shading by an inequality row (1.53.0)
 
 - Chosen: `chisqpdf` / `chisqcdf` for TI's χ²pdf / χ²cdf. Rejected `chi2cdf` (the editor makes a digit after letters a subscript,

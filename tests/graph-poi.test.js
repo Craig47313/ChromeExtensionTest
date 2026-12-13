@@ -234,3 +234,32 @@ test('a jump is not a point of interest: no maximum, zero or crossing where a pi
   // a corner that is continuous is still an extremum
   assert.ok(has(pois(['y = {x < 1: x^3, 2 - x}']), 1, 1, 'max'));
 });
+
+test('a hole is not a point of interest either: {x != 4: x - 4, 1} has no zero at 4, {x != 0: x^2, 5} no minimum at 0 (1.54.0)', () => {
+  const p = pois(['y = {x != 4: x - 4, 1}', 'y = {x != 0: x^2, 5}', 'y = 0.5']);
+  assert.ok(!has(p, 4, 0, 'zero'), `no zero at the hole (4, 0): ${JSON.stringify(p)}`);
+  assert.ok(!has(p, 0, 0, 'min'), 'no minimum at the hole (0, 0)');
+  assert.ok(has(p, 4.5, 0.5, 'intersection'), 'a real crossing next to it stays');
+  assert.ok(has(pois(['y = {x != 0: x - 4, 1}']), 4, 0, 'zero'), 'a zero away from the hole stays');
+});
+
+test('jump dots: filled at the value, open at the limit it misses, none where the curve is continuous (1.54.0)', () => {
+  const g = new globalThis.GraphView(makeCanvas());
+  g.width = 800;
+  g.height = 600;
+  g.setView({ cx: 0, cy: 0, sx: 40, sy: 40 });
+  const dots = (...texts) => {
+    const items = M.evaluate(texts.map((text) => ({ text }))).map((r, i) => ({ ...r, rowId: `r${i}`, color: '#000' }));
+    const it = items[items.length - 1];
+    return it.breaks ? g._breakDots(it).map((d) => [+d.x.toFixed(6), +d.y.toFixed(6), d.filled ? 'filled' : 'open']) : [];
+  };
+  assert.deepEqual(dots('y = {x < 1: 0, 2}'), [[1, 2, 'filled'], [1, 0, 'open']]);
+  assert.deepEqual(dots('y = {0 <= x <= 1: x^2 + 3}'), [[0, 3, 'filled'], [1, 4, 'filled']]);
+  assert.deepEqual(dots('y = {x < -2: -1, x > -2: x + 1}'), [[-2, -1, 'open']], 'undefined at −2, both sides meet: one open dot');
+  assert.deepEqual(dots('y = {x != 4: x - 4, 1}'), [[4, 1, 'filled'], [4, 0, 'open']], 'a hole with the value elsewhere');
+  assert.deepEqual(dots('y = {x < 0: -x, x^2}'), [], 'continuous: no dots');
+  assert.deepEqual(dots('a = 2', 'y = {x <= a: 1, 3}'), [[2, 1, 'filled'], [2, 3, 'open']], 'a boundary from a slider');
+  assert.deepEqual(dots('f(x) = {x > 1: 1, 0}', 'y = f(x) + 1'), [[1, 1, 'filled'], [1, 2, 'open']], 'through a function of the sheet');
+  assert.deepEqual(dots('y = {x > 30: 1, 0}'), [], 'off screen');
+  assert.equal(M.evaluate([{ text: 'y = x^2 {0 < x < 2}' }])[0].breaks, undefined, 'a restriction alone gets no dots (Desmos doesn’t either)');
+});

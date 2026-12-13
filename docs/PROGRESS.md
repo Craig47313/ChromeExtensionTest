@@ -5,6 +5,23 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: open and filled dots at piecewise boundaries; no POIs at holes (Inkwell 1.54.0)
+
+- What: graph rows with a piecewise part carry `breaks` (from the conditions, `pwBreaks` in `evaluate`), and `lib/graph.js`
+  draws a filled dot at the value and an open dot at a missed limit there (`_breakDots`, `_drawBreakDots`). `lib/poi.js`
+  `holeAt` keeps zeros, crossings and extrema off a hole. Details in ARCHITECTURE (Piecewise section).
+- Why: textbooks and teachers draw these dots for piecewise functions; no common graphing tool does it automatically.
+- Found on the way: `y = {x != 4: x - 4, 1}` showed a "zero" at (4, 0) where the function is 1 (a grid sample landed on 4 and
+  the tangent-zero search took the hole for a dip). Fixed with `holeAt`.
+- Looked at a screenshot of six rows (jump, closed interval, undefined point with equal sides, hole with a value elsewhere,
+  continuous corner, `{x > -6}`): dots as described, none on the continuous corner.
+- Tests: `tests/graph-poi.test.js` +2 (holes have no POIs; `_breakDots` for 8 cases incl. a slider boundary, a sheet function,
+  off screen, and no `breaks` for a plain restriction); `calc.e2e.js` piecewise test +3 checks (filled centre, open centre, ring).
+- Verified: unit tests 179 pass. E2E: full run `node tests/e2e/run.js` (with AXE_PATH): 16 files, 73 tests, all passed.
+- Not verified: dot sizes on a high-DPI screen other than the test's; dark theme (open dots are filled with `theme.bg`, so
+  they should follow it; not looked at).
+- Left: dots for parametric/implicit piecewise rows; conditions on expressions of x (`x^2 < 4`) give no dots.
+
 ## 2026-12-13: χ² and F distributions; braces read aloud; shaded areas (Inkwell 1.53.0)
 
 - What: `chisqpdf`, `chisqcdf`, `Fpdf`, `Fcdf` (+ `fpdf` / `fcdf` aliases, all in `autoOperatorNames`). The Poisson-only

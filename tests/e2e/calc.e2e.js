@@ -392,6 +392,13 @@ module.exports = {
     assert.ok(await onCurve(1, 0.5, 0), 'y = 0 left of 1');
     assert.ok(await onCurve(1, 2, 2), 'y = 2 right of it');
     assert.equal(await onCurve(1, 1, 1.3), false, 'no riser at the jump');
+    // 1.54.0: a filled dot at (1, 2), the value at the boundary, and an open one at (1, 0), the limit from the left
+    const near = async (row, wx, wy) => !differs(await pixel(wx, wy), await rowColor(row), 90);
+    assert.ok(await near(1, 1, 2), 'filled dot: its centre is the curve colour');
+    assert.equal(await near(1, 1, 0), false, 'open dot: its centre is not');
+    let ring = 0;
+    for (const [dx, dy] of [[0.11, 0], [-0.11, 0], [0, 0.11], [0, -0.11]]) if (await near(1, 1 + dx, dy)) ring += 1;
+    assert.ok(ring >= 3, `open dot: its ring is (${ring} of 4 probes)`);
     assert.ok((await onCurve(2, 0.5, 4)) && (await onCurve(2, 1.5, 5)), 'floor’s steps');
     assert.equal(await onCurve(2, 1, 4.5), false, 'and no riser between them');
 
