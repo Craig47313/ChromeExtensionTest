@@ -5,6 +5,22 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: solutions under an equation in one variable (Inkwell 1.60.0)
+
+- What: a row like `x^2 = 2`, `2x + 3 = 7`, `sin(x) = 0.5`, `y^2 + y = 6` or `a x^2 = 8` (slider) lists its real solutions
+  under it: "x = −1.414213562 = −√2", "x = 1.414213562 = √2". `solveOne` in `lib/mathlib.js` (exported), `solutions` on
+  'implicit' results; `_solveEl` / `exactText` in `calc.js`; `.solve-list` in `app.css`. Example row `x^2 - 3x = 4` in
+  "Curves and regions". README bullet; ARCHITECTURE "Solutions of an equation in one variable"; DECISIONS entry.
+- Iterations: the first display put each of sin's 12 solutions on its own line in the narrow panel; now ≤ 3 get a chip
+  each and more share one wrapping chip at 6 figures, and periodic equations show the 6 nearest 0 (was 12).
+- Verified: unit tests 185 pass (+1 test: 20 equations incl. a double root, roots at 10⁵ and 0.02, poles of 1/x and tan
+  not taken for roots, sin(x) = 0.5 → 6 values = kπ/6 with exact π/6, floor(x) = 2 → stretch [2, 3], 2x = x + x → all,
+  a slider, restrictions in the same and the other variable, none for curves / inequalities / x = 3; under 200 ms).
+  E2E: calc.e2e +1 (types `x^2` → `=2`; chips for 6 rows; moving slider a to 8 changes ±2 to ±1). Full run: in progress when this was committed (result in the next entry note).
+  Screenshots light and dark.
+- Not verified: speed with several solved rows and a playing slider on a slow laptop (≈3–14 ms per row per frame here).
+- Known limits: see ARCHITECTURE (beyond ±10⁶, inside ±10⁻⁶, roots closer than the grid).
+
 ## 2026-12-13: primes, factoring, divisors; vector products (Inkwell 1.59.0)
 
 - What: `isprime(n)` (1 / 0, maps over lists), `factor(n)` (the prime factors as a list; "360 = 2³ · 3² · 5" under the

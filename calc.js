@@ -247,6 +247,9 @@
     return el('span', { class: 'val val-matrix', role: 'img', 'aria-label': label }, grid);
   }
 
+  // An exact form as plain text for a chip: sqrt(3)/2 → √3/2, 3pi/4 → 3π/4, -1/3 → −1/3.
+  const exactText = (t) => t.replace(/sqrt\((\d+)\)/g, '√$1').replace(/pi/g, 'π').replace(/^-/, '−');
+
   // Whether a row already says its exact value (a row `1/3` or `a = 3pi/4` needs no "= 1/3" after its decimal). Compared
   // without spaces and brackets, so the editor's `(3pi)/4` and `-(pi)/6` count.
   function saysExact(text, isDef, exact) {
@@ -1561,6 +1564,7 @@
       if (res.kind !== 'error' && /\brand(om|int)\s*\(/.test(row.text)) extra.appendChild(this._rerollEl(row));
       if (res.regression) extra.appendChild(this._fitEl(res.regression, row));
       if (res.kind === 'histogram' || res.kind === 'boxplot') extra.appendChild(this._statsEl(res));
+      if (res.solutions) extra.appendChild(this._solveEl(res.solutions));
       if (res.symbolic && res.kind !== 'error') extra.appendChild(el('div', { class: 'row-sym', title: 'The derivative, worked out', html: `<span class="eq">=</span>${InkMath.toMathML(res.symbolic)}` }));
       if (res.kind === 'value' || (res.kind === 'def' && res.value !== undefined)) {
         const matrix = InkMath.isMatrix(res.value);
@@ -1631,6 +1635,28 @@
         setTimeout(() => btn.classList.remove('copied'), 900);
       });
       return btn;
+    }
+
+    // Under an equation in one variable (x^2 = 2): its real solutions, each with its exact form when it has one
+    // (x = 1.414213562 = √2), a stretch where it always holds, or why there is nothing to list.
+    _solveEl(sol) {
+      const wrap = el('div', { class: 'row-fit row-report row-solve', title: 'Real solutions, searched from −1,000,000 to 1,000,000' });
+      const v = () => el('i', {}, sol.v);
+      const chip = (kids, cls = '') => wrap.append(el('span', { class: `fit-item${cls}` }, kids), ' ');
+      if (sol.all) chip(['true for every ', v()]);
+      // where it holds on a whole stretch (floor(x) = 2): its ends, without claiming whether each end is in it
+      for (const [a, b] of sol.stretches || []) chip([v(), ` from ${InkMath.format(a)} to ${InkMath.format(b)}`]);
+      const exact = (r) => InkMath.exactForm(r);
+      if (sol.values.length <= 3) {
+        for (const r of sol.values) chip([v(), ` = ${InkMath.format(r)}`, exact(r) ? el('span', { class: 'note' }, ` = ${exactText(exact(r))}`) : '']);
+      } else {
+        // many (sin(x) = 0.5): one wrapping list, 6 significant figures, exact forms in brackets
+        const items = sol.values.map((r) => `${InkMath.format(r, 6)}${exact(r) ? ` (${exactText(exact(r))})` : ''}`);
+        chip([v(), ` = ${items.join(', ')}${sol.more ? ', …' : ''}`], ' solve-list');
+      }
+      if (sol.more) chip(`there are more; these are the ${sol.values.length} nearest 0`, ' minor');
+      if (!sol.all && !sol.values.length && !(sol.stretches || []).length) chip('no real solution', ' minor');
+      return wrap;
     }
 
     // What a test or interval row shows under its value: the statistic, df, p for each alternative (the one the row asks

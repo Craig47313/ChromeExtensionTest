@@ -670,6 +670,7 @@ body.calc-resizing .calc-graph canvas { pointer-events: none; }
 .fit-item .note { color: var(--muted); }
 .fit-item.minor { font-size: 12.5px; padding: 1px 7px; color: var(--muted); }
 .fit-item.minor i { font-size: 14px; }
+.fit-item.solve-list { white-space: normal; line-height: 1.5; }
 .fit-resid { height: auto; padding: 2px 9px; }
 .ap-check { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 12px; font-size: 13px; line-height: 1.4; cursor: pointer; }
 .ap-check input { margin-top: 3px; accent-color: var(--accent); }

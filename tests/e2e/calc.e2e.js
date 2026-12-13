@@ -613,6 +613,33 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'an equation in one variable lists its solutions under the row, with exact forms (1.60.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['', 'sin(x) = 0.5', 'y^2 + y = 6', 'x^2 = -1', 'x^2 + y^2 = 1', 'a x^2 = 8', 'a = 2']);
+    await typeIn(page, 1, 'x^2');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('=2');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 1), 'x^2=2');
+    const solve = (n) => page.$$eval(`${row(n)} .row-solve .fit-item`, (c) => c.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    assert.deepEqual(await solve(1), ['x = −1.414213562 = −√2', 'x = 1.414213562 = √2']);
+    assert.deepEqual(await solve(2), ['x = −5.75959 (−11π/6), −3.66519 (−7π/6), 0.523599 (π/6), 2.61799 (5π/6), 6.80678 (13π/6), 8.90118 (17π/6), …', 'there are more; these are the 6 nearest 0']);
+    assert.deepEqual(await solve(3), ['y = −3', 'y = 2']);
+    assert.deepEqual(await solve(4), ['no real solution']);
+    assert.deepEqual(await solve(5), [], 'a curve in x and y lists nothing');
+    assert.deepEqual(await solve(6), ['x = −2', 'x = 2'], 'follows the slider');
+    // moving the slider changes them: a = 8 → x = ±1
+    await page.evaluate(() => {
+      const r = document.querySelectorAll('#calcRows .calc-row')[6].querySelector('input[type=range]');
+      r.value = 8;
+      r.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForTimeout(300);
+    assert.deepEqual(await solve(6), ['x = −1', 'x = 1']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

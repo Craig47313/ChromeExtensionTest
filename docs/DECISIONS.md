@@ -2,6 +2,17 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Equation solutions: listed under the row by itself, found numerically (1.60.0)
+
+- Chosen: an equation in one variable (`x^2 - 3x = 4`) lists its solutions under the row with no new syntax, rather than
+  a `solve(…)` function: the row already exists (it draws vertical lines) and students type the equation as written. A
+  `solve(eq, x)` call would need `=` inside function arguments, which the parser doesn't allow (comparisons are row-level).
+- Chosen: sign changes + bisection and |g| dips + golden section on a fixed grid (dense near 0, logarithmic to 10⁶), rather
+  than the graph's view: the answer shouldn't depend on where the graph is panned. Rejected: Newton from many starts
+  (fails at double roots and jumps between roots) and symbolic solving (no CAS).
+- Chosen: at most 8 listed; past that (periodic) the 6 nearest 0 and a "there are more" chip. Rejected: a general
+  `π/6 + 2πk` form (would need to recognise the period).
+
 ## Whole numbers and vectors: lists as vectors, factor as a list with a product form beside it (1.59.0)
 
 - Chosen: `factor(360)` is the list [2, 2, 2, 3, 3, 5] with "360 = 2³ · 3² · 5" under the row, rather than a text

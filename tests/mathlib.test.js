@@ -1477,3 +1477,41 @@ test('whole numbers and vectors: isprime, factor, divisors, primes, dot, cross, 
   assert.match(one('unit([0, 0])').message, /length 0/);
   assert.match(one('dot(3, 4)').message, /vectors as lists/);
 });
+
+test('solutions under an equation in one variable (1.60.0)', () => {
+  const sol = (text, rows = []) => M.evaluate([{ text }, ...rows.map((t) => ({ text: t }))])[0].solutions;
+  const near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= 1e-12 * Math.max(1, Math.abs(b[i])));
+  const vals = (text, rows) => sol(text, rows).values;
+  assert.ok(near(vals('x^2 = 2'), [-Math.SQRT2, Math.SQRT2]));
+  assert.deepEqual(vals('2x + 3 = 7'), [2], 'snapped to the whole number');
+  assert.deepEqual(vals('x^3 = x'), [-1, 0, 1]);
+  assert.deepEqual(vals('(x - 3)^2 (x + 1) = 0'), [-1, 3], 'a double root that only touches 0');
+  assert.deepEqual(vals('x^4 = 16'), [-2, 2]);
+  assert.ok(near(vals('e^x = 1000'), [Math.log(1000)]));
+  assert.deepEqual(vals('x^2 = 10^10'), [-100000, 100000], 'far out, on the logarithmic grid');
+  assert.deepEqual(vals('0.001x = 0.00002'), [0.02], 'close to 0');
+  assert.deepEqual(vals('sqrt(x) = 3'), [9]);
+  assert.deepEqual(vals('1/x = 0'), [], 'a sign change across a pole is not a solution');
+  assert.deepEqual(vals('x^2 = -1'), []);
+  assert.deepEqual(vals('tan(x) = 0').filter((v) => Math.abs(v) < 4).map((v) => Math.round(v * 1e6) / 1e6), [-3.141593, 0, 3.141593], 'no poles at ±π/2');
+  // y alone, a slider, a restriction in the same variable
+  assert.equal(sol('y^2 + y = 6').v, 'y');
+  assert.deepEqual(vals('y^2 + y = 6'), [-3, 2]);
+  assert.deepEqual(vals('a x^2 = 8', ['a = 2']), [-2, 2]);
+  assert.ok(near(vals('x^2 = 2 {x > 0}'), [Math.SQRT2]));
+  assert.equal(sol('x^2 = 2 {y > 0}'), undefined, 'a restriction in the other variable: none listed rather than wrong ones');
+  // many: the 6 nearest 0 and a flag; a stretch; an identity
+  const s = sol('sin(x) = 0.5');
+  assert.equal(s.values.length, 6);
+  assert.ok(s.more);
+  assert.ok(near(s.values, [-11, -7, 1, 5, 13, 17].map((k) => (k * Math.PI) / 6)));
+  assert.equal(M.exactForm(s.values[2]), 'pi/6');
+  assert.deepEqual(sol('floor(x) = 2').stretches, [[2, 3]]);
+  assert.ok(sol('2x = x + x').all);
+  // not for curves, inequalities or x = number
+  for (const t of ['x^2 + y^2 = 1', 'x^2 < 4', 'x = 3', 'y = x^2']) assert.equal(sol(t), undefined, t);
+  // the solver on its own: 3,400 samples, fast
+  const t0 = Date.now();
+  M.solveOne((x) => Math.sin(x) - 0.5);
+  assert.ok(Date.now() - t0 < 200);
+});

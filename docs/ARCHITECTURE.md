@@ -276,6 +276,29 @@ holds an API key.
   `binompdf(n, p)` with no k (TI returns the whole list; here it is an argument-count error, use `binompdf(n, p, [0...n])`).
 
 
+### Solutions of an equation in one variable (1.60.0; `solveOne` in `lib/mathlib.js` before the exact values, `_solveEl` in `calc.js`)
+
+- Where: compile's `'implicit'` case. When `rel` is `=` and the equation uses exactly one of x, y (`x^2 = 2`, `2x + 3 = 7`,
+  `y^2 + y = 6`, `a x^2 = 8` with a slider), the result gets `solutions = { v: 'x' | 'y', values, more, stretches, all }`
+  from `solveOne((t) => res.fn(t, t))` (the row's own F, restriction included). Skipped when a restriction uses the other
+  variable (`x^2 = 2 {y > 0}`): listing would be wrong. Not for inequalities, `x = 3` (a 'vline' row), or curves in x and y.
+- `solveOne(g)`: samples [−10, 10] at step 0.02 plus ±10^(k/100) for 10⁻⁶…10⁶ outside it (≈3,400 values). Each sign change
+  between finite samples → bisection (80 steps), kept only if |g(r)| ≤ 1e-9·max(1, |g| at the ends), which drops sign
+  changes across poles (1/x, tan). Each sample with |g| below both neighbours and no sign change → golden-section search for
+  the minimum of |g|, kept if ≤ 1e-12·max(1, neighbours) (double roots). An exact-zero sample is a root; two in a row start
+  a stretch, whose edges are bisected on "g is 0" (`floor(x) = 2` → [[2, 3]]). Every finite sample 0 → `all`. Roots within
+  1e-9 relative merge; each is replaced by its 12-significant-figure rounding when g is no larger there (2, not
+  1.9999999999999998). More than `SOLVE_ALL` (8) → the `SOLVE_SOME` (6) nearest 0 and `more: true`.
+- Cost: 3–14 ms per row here (the bisections dominate for periodic equations). Computed on every evaluation, so also once
+  per frame while a slider plays.
+- Misses: roots beyond ±10⁶ or inside ±10⁻⁶ (except exact 0), two roots closer than the grid spacing with no sign change
+  between them, and a double root whose dip falls between samples where |g| doesn't dip.
+- Display: `_solveEl(sol)` → `div.row-fit.row-report.row-solve`. Up to 3 solutions: one chip each, `x = 1.414213562 = √2`
+  (10 significant figures; exact form from `exactForm`, as text by `exactText`: `sqrt(3)/2` → `√3/2`, `pi` → `π`).
+  4 or more: one wrapping chip (`.solve-list`, `white-space: normal`) `x = −5.75959 (−11π/6), …` at 6 figures. Minor chips:
+  "there are more; these are the 6 nearest 0", "no real solution". `all` → "true for every x"; a stretch → "x from 2 to 3"
+  (it doesn't say whether the ends are included).
+
 ### Whole numbers and vectors (1.59.0; block before the tests block in `lib/mathlib.js`)
 
 - `isPrime(n)`: trial by the first 12 primes, then Miller–Rabin with those 12 as bases on BigInt (`modPow`): deterministic
