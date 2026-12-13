@@ -1052,3 +1052,48 @@ test('the editor gets \\pi x, not \\pix: rows with π before a letter open with 
     near(a.fn ? a.fn(0.3) : a.value, b.fn ? b.fn(0.3) : b.value, 1e-12, `${t} → ${back}`);
   }
 });
+
+test('piecewise: {x < 0: -x, x} takes the first part whose condition holds, else the last (1.51.0)', () => {
+  const abs = rowOf('y = {x < 0: -x, x}');
+  assert.equal(abs.kind, 'graph');
+  assert.deepEqual([-2, 0, 3].map(abs.fn), [2, 0, 3]);
+  // two conditions, no default: undefined elsewhere
+  const two = rowOf('y = {x < 0: -x, 0 <= x <= 1: x^2}');
+  assert.deepEqual([-1, 0.5, 1].map(two.fn), [1, 0.25, 1]);
+  assert.ok(Number.isNaN(two.fn(2)));
+  // = and != allow for rounding, like a restriction
+  const pick = rowOf('y = {x = 0.3: 5, x != 1: 2, 7}');
+  assert.deepEqual([0.1 + 0.2, 0, 1].map(pick.fn), [5, 2, 7]);
+  // a condition with no ": value" is 1 where it holds; after an operator a trailing { } is a value, not a restriction
+  assert.deepEqual([-1, 1].map(rowOf('y = {x > 0}').fn).map(String), ['NaN', '1']);
+  assert.deepEqual([-1, 1].map(rowOf('y = 2 + {x > 0: 1, 0}').fn), [2, 3]);
+  assert.deepEqual([-1, 1].map(rowOf('y = 3{x > 0: 1, -1}').fn), [-3, 3]);
+  // a value with sliders, functions and other rows
+  near(rowOf('y = f(x)', ['a = 2', 'f(x) = {x < a: x^2, a x}']).fn(3), 6);
+  assert.equal(rowOf('b = {a > 1: 10, 20}', ['a = 2']).value, 10);
+  // still a restriction after a value, and both together
+  assert.ok(Number.isNaN(rowOf('y = x {x > 0}').fn(-1)));
+  const both = rowOf('y = {x < 0: -x, x} {x > -2}');
+  assert.deepEqual([-1, 1].map(both.fn), [1, 1]);
+  assert.ok(Number.isNaN(both.fn(-3)));
+  // in an equation, and its derivative piece by piece
+  const ring = rowOf('x^2 + y^2 = {x > 0: 1, 4}');
+  assert.equal(ring.kind, 'implicit');
+  near(rowOf("y = d/dx {x < 0: -x^2, x^2}").fn(-1), 2);
+  near(rowOf("y = g'(x)", ['g(x) = {x < 1: x^3, 2x}']).fn(3), 2);
+});
+
+test('piecewise mistakes say what is wrong, and the editor round trip keeps it', () => {
+  assert.match(rowOf('y = {x: 1}').message, /Before “:” put a condition/);
+  assert.match(rowOf('y = {x < 0: 1, 2, 3}').message, /Only the last part/);
+  assert.match(rowOf('y = {0 < x < 1 < 2: 1}').message, /at most two/);
+  assert.match(rowOf('y = {x < 0: 1').message, /closing }/);
+  const text = 'y = {x < 0: -x, 0 <= x <= 1: x^2, 1}';
+  const latex = M.toLatex(text);
+  assert.equal(latex, 'y=\\left\\{x<0:-x,0\\le x\\le 1:x^{2},1\\right\\}');
+  const back = M.fromLatex(latex);
+  const a = rowOf(text);
+  const b = rowOf(back);
+  for (const x of [-2, 0.5, 3]) near(a.fn(x), b.fn(x));
+  assert.match(M.typeset(text), /<mo>\{<\/mo>.*<mo>:<\/mo>.*<mo>≤<\/mo>.*<mo>\}<\/mo>/);
+});

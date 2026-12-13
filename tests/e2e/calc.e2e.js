@@ -371,6 +371,41 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'piecewise functions draw each piece with no riser at a jump (floor too), and type in the editor'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['y={x<1:0,2}', 'y=floor(x)+4', '']);
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const differs = (a, b, tol) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > tol;
+    const rowColor = (i) => page.$eval(`#calcRows .calc-row:nth-child(${i}) .row-icon`, (e) => (getComputedStyle(e).color.match(/\d+/g) || []).slice(0, 3).map(Number));
+    const onCurve = async (row, wx, wy) => {
+      const want = await rowColor(row);
+      for (const [dx, dy] of [[0, 0], [0.025, 0], [-0.025, 0], [0, 0.025], [0, -0.025]]) if (!differs(await pixel(wx + dx, wy + dy), want, 90)) return true;
+      return false;
+    };
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no row is an error');
+    assert.ok(await onCurve(1, 0.5, 0), 'y = 0 left of 1');
+    assert.ok(await onCurve(1, 2, 2), 'y = 2 right of it');
+    assert.equal(await onCurve(1, 1, 1.3), false, 'no riser at the jump');
+    assert.ok((await onCurve(2, 0.5, 4)) && (await onCurve(2, 1.5, 5)), 'floor’s steps');
+    assert.equal(await onCurve(2, 1, 4.5), false, 'and no riser between them');
+
+    // typed in the editor: { gets its closing brace, : and , as typed
+    await typeIn(page, 3, 'y={x<0:-x,x^2');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 3), 'y={x<0:-x,x^2}');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
+    assert.ok((await onCurve(3, -1.5, 1.5)) && (await onCurve(3, 1.5, 2.25)), 'both pieces drawn');
+    assert.match(await page.$eval(`${row(3)} .row-mq`, (e) => e.innerText), /x<0:/, 'the braces and colon show in the editor');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

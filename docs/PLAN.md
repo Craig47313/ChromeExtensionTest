@@ -7,7 +7,8 @@ Last updated: 2026-12-13.
 
 ## Now
 
-1. Nothing in progress. Next: see "Next round" below; items 1–3 are done, the rest need a person or a decision.
+1. Nothing in progress. Next: see "Next round" below; items 1–3 are done, the rest need a person or a decision. Found and done
+   outside the list: piecewise functions (1.51.0).
 
 ## Next round (from the session report, Version 3, 2026-12-12; rough priority)
 
@@ -27,6 +28,7 @@ Earlier round: points of interest round 3 (1.32), copy graph as image (1.33), ta
 
 ## Done this session (2026-12-12), newest first
 
+- 1.51.0: piecewise functions `{x < 0: -x, x^2}`; jumps (and floor) drawn without a vertical line; no points of interest at jumps.
 - 1.50.0: drag a point whose coordinates are expressions of sliders (solved for the slider while dragging).
 - 1.49.0: slider speed (¼×–4×) and how ▶ plays (back and forth, loop, once), saved in `row.slider`.
 - e2e runs pinned to a late-morning time zone: the Timecheck queue tests failed in CI after 21:00 UTC (1.47's red run).

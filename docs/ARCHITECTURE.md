@@ -163,7 +163,32 @@ holds an API key.
   graph, an equation or a function"). Names that only the restriction uses get the usual slider chip (`missing`).
 - LaTeX: `toLatex` renders `\left\{...\right\}`; `fromLatex` maps `\left\{`/`\right\}`/`\{`/`\}` to `{`/`}` (they used to become parentheses). Typing `{` in the
   editor shows a brace pair; you must leave an exponent first (right arrow), or the braces go into the exponent (same as Desmos).
-- Not done: open/closed end markers, restrictions on vertical lines (`x=3{y>0}`), points, or sliders, piecewise `{x<0: ..., x>=0: ...}`, and a restriction inside a derivative.
+- Not done: open/closed end markers, restrictions on vertical lines (`x=3{y>0}`), points, or sliders, and a restriction inside a derivative.
+- Since 1.51.0 braces can also be a piecewise expression (next section). `splitRestriction` finds the top-level `{ }` groups: the
+  restriction is only the last group, ending the row, with no top-level `:` (`hasTopColon`), and with something before it that does
+  not end in an operator (`/[=+\-*/^(\[,:<>·×÷−≤≥≠]$/`), so `y = x {x > 0}` is a restriction but `y = {x > 0}` and `y = 2 + {x > 0}`
+  are values. Every other group stays in the text for the parser. `splitRelation` and `hasEqualsOutsideBrackets` count `{ }` as
+  brackets (comparisons and `=` inside them are conditions). Gotcha: `y = d/dx {x > 0}` reads the braces as a restriction (before
+  ends in "x"); with a `:` it is piecewise.
+
+### Piecewise `{x < 0: -x, x}` (1.51.0; `primary()` in `parseTokens`, node `pw`)
+
+- Tokenizer: `{`, `}`, `:` are operators. `startsPrimary` includes `{`, so `3{x > 0: 1, -1}` is a product.
+- `primary()` on `{`: parts separated by `,`. A part is `expr (cmp expr){0,2}` then `: value`; a condition with no `: value` is 1
+  where it holds (`{ t: 'num', v: 1, implied: true }`, shown without `: 1`); the last part may have no condition (the default). Errors:
+  "Before “:” put a condition", "Only the last part of { } can be without a condition", "at most two comparisons", "Nothing inside { }".
+- Node: `{ t: 'pw', items, arms, dflt }`. `items` is flat (each arm's terms, then its value, then the default) so `walk`, `simp`,
+  `expand` and `usesName` need nothing special; `arms` is the list of op lists; `pieces(node)` regroups them.
+- `compile`: the first arm whose comparisons all hold (`compare`, the restriction's rule: `=`, `<=`, `>=` within 1e-9 relative, NaN
+  is false) returns its value; else the default; else NaN. Only the chosen value is evaluated. A list in a condition is an error
+  ("A { } condition takes single numbers").
+- `derive`: each value differentiated, conditions kept (so `f'(x)` of a piecewise `f` is piecewise; at a break it takes the piece's
+  side). `toLatex` → `\left\{x<0:-x,0\le x\le 1:x^{2},1\right\}` (MathQuill shows it; `fromLatex` maps back with `<=`); MathML
+  `<mo>{</mo> … <mo>:</mo> … <mo>}</mo>`.
+- Drawing: see "Jumps in y = f(x)" under the redraw cache. POIs: `lib/poi.js` `jumpAt(h, x)` (values 1e-9 of the view either side
+  differ by more than 1 px) drops a zero, crossing or extremum found at a jump; a continuous corner (`{x < 1: x^3, 2 - x}` at 1) is
+  still a maximum.
+- Not done: open/closed dots at the ends of pieces (Desmos draws them); lists as conditions; `{x > 0}` right after `d/dx`.
 
 ### Textbook function notation
 
@@ -399,11 +424,18 @@ holds an API key.
 ### Redraw cache (`GraphView._memo`, 1.41.0)
 
 - `_memo(item, name, extra, compute)` keeps one value per item and name in `this._memos` (a `WeakMap` item → `Map`), keyed by
-  `view.cx, cy, sx, sy, width, height` + `extra`. Used for: `_drawCurve` (`'curve'`: a `Float64Array` of y per pixel column −1…width+1),
+  `view.cx, cy, sx, sy, width, height` + `extra`. Used for: `_drawCurve` (`'curve'`: `_sampleCurve(fn)` → `{ ys, cut }`, `ys` a
+  `Float64Array` of y per pixel column −1…width+1, `cut` a `Uint8Array` of where the line lifts; 1.51.0),
   `_drawImplicit` (`'contour'`, extra `nx×ny`), `_drawRegion` (`'region'`, extra `nx×ny`), `_paramPoints` (`'param'`, via `_sampleParam`).
   Items are new objects on every `setItems`, so edits, sliders and reroll invalidate by identity; a view or size change by key.
 - Effect (probe in the session scratchpad, `sin(x y) = 0.5`, `x^2 + y^2 < 9`, a 60-term `sum`, a Lissajous curve, 1100×760): a hover
   redraw went from a median 24 ms to 1.4 ms. Panning still resamples every frame (13 ms median, with the 2× coarser drag grid).
+- Jumps in y = f(x) (1.51.0, `_sampleCurve`): two neighbouring samples more than `JUMP_PX` = 4 px apart are bisected, keeping the half
+  that changes more, until the gap is ≤ 1 px (steep but continuous: joined) or the halves are a float apart / a value is NaN (a
+  jump: `cut[i] = 1`, the pen lifts). So `floor(x)`, piecewise steps and `tan` have no risers. Measured (headless, 1000 px wide):
+  `x^2` 2.4 ms / 4573 calls (its steep ends are bisected), `floor(x)` 0.8 ms and 25 cuts, a 3-piece function 1.7 ms and its 2 real
+  jumps, `tan(x)` 1.2 ms / 8 cuts, `100 sin(x)` 1.6 ms, `5 sin(40x)` 1.7 ms / 8809 calls. The old asymptote rule (a step of over
+  2× the height) is kept as well.
 - The POI search is not part of this cache (it has its own `_poiDirty`); since 1.42.0 it runs in a Worker (next section). It cost 277 ms
   on the page once after a pan for the rows above (115 ms of it the `sum` graph alone).
 

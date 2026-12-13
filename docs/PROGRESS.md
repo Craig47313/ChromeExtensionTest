@@ -5,6 +5,30 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: piecewise functions; jumps drawn as breaks (Inkwell 1.51.0)
+
+- Found by probing the evaluator for gaps after the Version 3 list ran out of items I could do alone: `y = {x < 0: -x, x}` was an
+  error ("Each condition needs <, >…": the braces were read as a restriction). Piecewise is one of the most used Desmos features.
+- `lib/mathlib.js`: `{ } :` tokens; `primary()` parses `{cond: value, …, default}` into node `pw` (flat `items`, `arms`, `dflt`);
+  `compile` (first true arm, `compare` = the restriction's tolerance rule), `derive` (piece by piece), `simp`, `toML`, `toLatexNode`;
+  `pieces()`, `hasTopColon()`. `splitRestriction` now only takes the last `{ }` group as a restriction when it ends the row, has no
+  `:` and doesn't follow an operator; `splitRelation` / `hasEqualsOutsideBrackets` count braces. A help example was added.
+- `lib/graph.js`: `_sampleCurve(fn)` returns `{ ys, cut }`: samples more than `JUMP_PX` = 4 px apart are bisected and the pen lifts
+  at a real jump. So piecewise steps, `floor(x)` and `tan(x)` have no vertical risers (floor always had them).
+- `lib/poi.js`: `jumpAt(h, x)` drops zeros, crossings and extrema found at a jump (the top of a step was shown as a "maximum").
+- Gotchas: (1) my first rule for "restriction or value" looked at whether the text before the brace ended in a letter or digit; `θ`
+  isn't `\w`, so `r = 2θ {0 <= θ <= 6pi}` turned into a piecewise value and the polar unit test failed. Now: "ends in an operator →
+  value", anything else keeps the old meaning. (2) `y = d/dx {x > 0}` still reads the braces as a restriction.
+- Tests: `tests/mathlib.test.js` +2 (values, defaults, chained and `=` / `!=` conditions, `{x > 0}`, `3{…}`, in functions, sliders,
+  rows, equations, derivatives, restriction + piecewise together, error messages, LaTeX round trip, MathML); `tests/graph-poi.test.js`
+  +1 (no max / crossing at a jump; the real minimum, crossing and a continuous corner stay); `calc.e2e.js` +1 (pixels: both pieces,
+  no riser at the jump, floor's steps without risers; typed in the editor as `y={x<0:-x,x^2` → `y={x<0:-x,x^2}`, drawn).
+- Measured `_sampleCurve` (headless, 1000 px): 0.8–2.4 ms per curve (numbers in ARCHITECTURE, "Jumps in y = f(x)").
+- Verified: unit tests 174 pass (171 + 3). Full e2e run `node tests/e2e/run.js` (with AXE_PATH): 16 files, 70 tests, all passed. Looked at a screenshot with five piecewise / floor / derivative rows: pieces,
+  breaks and the POI dots as expected.
+- Not verified: open/closed end dots (not built); how the brace looks in the editor for a long piecewise row (it scrolls like any
+  long row).
+
 ## 2026-12-13: drag points whose coordinates are expressions (Inkwell 1.50.0)
 
 - Next-round item 2 of the report (Version 3). Before, only `(a, b)`-style points (bare slider variables) dragged; now `(2a + 1, −b)`,

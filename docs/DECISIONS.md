@@ -2,6 +2,22 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Piecewise: Desmos braces, a parser node, and jumps lift the pen (1.51.0)
+
+- Chosen: Desmos's notation `{cond: value, …, default}` parsed into an AST node `pw` with a flat `items` list, so the generic walkers
+  (dependencies, simplify, expand) work unchanged and only compile, derive, LaTeX and MathML know the node. Braces were already
+  restrictions; the rule that tells them apart is "a `:` inside, or not at the end, or after an operator → piecewise", which keeps
+  every old restriction row meaning what it meant (all restriction unit tests pass unchanged, including `r = 2θ {0 ≤ θ ≤ 6pi}`).
+- The first try decided "restriction" by the text before the brace ending in a letter or digit; `θ` is neither, so the polar spiral
+  test failed. Deciding by "ends in an operator" instead is the safer side: anything else keeps the old meaning.
+- Jumps: `_sampleCurve` bisects between samples more than 4 px apart and lifts the pen where the gap doesn't close. Without it a
+  piecewise step drew a vertical line (so did `floor`, which was always wrong). Cost measured at 1–2.5 ms per curve on a 1000 px
+  canvas. The POI search drops points found at a jump (`jumpAt`), else the top of a step showed as a "maximum".
+- Rejected: rewriting braces to a function call in the text (`piecewise(cond, value, …)`) before parsing: comparisons aren't
+  expressions in the evaluator, and errors would point at text the user never typed; drawing open/closed dots at piece ends (left for
+  later: needs the end points from the parser, not the samples); treating `{x > 0}` after `d/dx` as piecewise (ambiguous with a
+  restriction; write it with a value).
+
 ## Draggable points with expression coordinates: probe the sheet, secant solve (1.50.0)
 
 - Chosen: find which sliders a coordinate depends on by nudging each slider and evaluating the whole sheet again, and while dragging

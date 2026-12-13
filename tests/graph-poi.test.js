@@ -224,3 +224,13 @@ test('audio trace: the pitch follows y over two octaves on an exponential scale 
   assert.equal(f(NaN, -10, 10), null);
   assert.equal(f(1, 5, 5), null, 'no range');
 });
+
+test('a jump is not a point of interest: no maximum, zero or crossing where a piecewise function jumps (1.51.0)', () => {
+  const p = pois(['y = {x < 3: x^2/3, 0}', 'y = {x < 1: -1, 1}', 'y = 0.5']);
+  assert.ok(!p.some((q) => q.kinds.includes('max')), `no maximum at the top of the jump: ${JSON.stringify(p)}`);
+  assert.ok(!p.some((q) => Math.abs(q.x - 1) < 1e-3 && q.owners.includes('r1')), 'the step from −1 to 1 crosses 0 and 0.5, but not at a point');
+  assert.ok(has(p, 0, 0, 'min'), 'the real minimum of x²/3 stays');
+  assert.ok(has(p, Math.sqrt(1.5), 0.5, 'intersection'), 'and a real crossing');
+  // a corner that is continuous is still an extremum
+  assert.ok(has(pois(['y = {x < 1: x^3, 2 - x}']), 1, 1, 'max'));
+});
