@@ -5,6 +5,21 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: primes, factoring, divisors; vector products (Inkwell 1.59.0)
+
+- What: `isprime(n)` (1 / 0, maps over lists), `factor(n)` (the prime factors as a list; "360 = 2³ · 3² · 5" under the
+  row through `STAT_REPORTS`), `divisors(n)`, `primes(a, b)`; `dot`, `cross`, `norm`, `unit`, `angle` on lists. Aliases
+  `isPrime`, `crossP`, `dotP`. EXAMPLES section "Whole numbers and vectors" (8 rows); README bullet; ARCHITECTURE "Whole
+  numbers and vectors"; DECISIONS entry. `calc.js`: names in `OPERATOR_NAMES`; report labels starting with a digit are upright.
+- Found on the way: re-testing `isPrime` of the remainder at every trial divisor made factoring two primes near 9.5·10⁷
+  take 66 s in the prototype; testing only after a factor is removed takes 0.3 s.
+- Verified: unit tests 184 pass (+1 test: π(10⁴) = 1229 through `total(isprime(…))`, five Carmichael / strong-pseudoprime
+  numbers incl. 3215031751 → 0, 2⁵³ − 111 and 2³¹ − 1 prime, factor of 2⁵² − 1 multiplies back, 94906247 · 94906249,
+  errors for 0, 2.5, 2⁶⁰; divisors(720720) has 240; cross of xy vectors; angle 45° in degrees, 180° clamped). E2E:
+  calc.e2e +1 (types factor( / isprime( / divisors( / cross( / angle( whole; chip "360 = 2³ · 3² · 5" upright;
+  `invnorm` still types with `norm` a name; angle shows the exact chip π/4). Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 78 tests, all passed (covers 1.58 too).
+- Not verified: speed on a slow laptop (factor's worst case ~0.3 s here; `isprime` over a list of 10⁶ would be seconds).
+
 ## 2026-12-13: exact values beside decimals (Inkwell 1.58.0)
 
 - What: a value row whose number is a small fraction, a multiple of π or a square root shows it after the decimal:

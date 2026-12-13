@@ -276,6 +276,26 @@ holds an API key.
   `binompdf(n, p)` with no k (TI returns the whole list; here it is an argument-count error, use `binompdf(n, p, [0...n])`).
 
 
+### Whole numbers and vectors (1.59.0; block before the tests block in `lib/mathlib.js`)
+
+- `isPrime(n)`: trial by the first 12 primes, then Miller–Rabin with those 12 as bases on BigInt (`modPow`): deterministic
+  for n < 3.3·10²⁴, so exact for every integer a double holds exactly. Builtin `isprime` (not raw: maps over lists) gives
+  1 / 0, 0 for a non-integer, NaN beyond 2⁵³; `total(isprime([1...10000]))` = 1229 takes ~30 ms.
+- `primeFactors(n)`: divide out 2 and 3, then 6k ± 1 trial division, re-checking `isPrime` of the rest only after a factor
+  is removed (checking it every step made the worst case 66 s; now two primes near 9.5·10⁷, the worst case below 2⁵³,
+  take ~0.3 s). `factor` is a `STAT_REPORTS` entry (`factorReport`): value = the factors as a list (so `factor(360)[3]`,
+  `product(factor(n))` work), report item `{ name: '360', value: '2³ · 3² · 5' }` (`factoredText`; negative →
+  `−1 · 2² · 3`; the name is `String(n)`, never `format`, so 16-digit numbers are written out). Errors: 0, non-integer,
+  |n| > 2⁵³ (`wholeArg`).
+- `divisors(n)` (raw): built from the factorization, sorted; |n|. `primes(a, b)`: every prime in [a, b] either way round,
+  at most 10⁶ numbers wide.
+- Vectors are lists (no new type): `dot`, `cross` (2- or 3-item lists; a 2-item list gets z = 0, so the result is
+  [0, 0, z], as TI's crossP), `norm` (`Math.hypot`), `unit` (error at length 0), `angle(u, v)` = acos of the clamped
+  cosine, through `d.out` so it follows the angle setting. `abs` of a list stays item by item.
+- Aliases `isPrime` (TI-Nspire), `crossP`, `dotP` (TI-84). All the names are in calc.js `OPERATOR_NAMES`; MathQuill takes
+  the longest operator name at each position, so `invnorm` and `normalpdf` still type whole with `norm` added (e2e).
+- `_reportEl` sets labels that start with a digit or − upright (the factor chip), not italic.
+
 ### Exact values (1.58.0; `exactForm` in `lib/mathlib.js` after `format`, `_exactEl` / `saysExact` in `calc.js`)
 
 - `InkMath.exactForm(v)` → row text for the exact number a decimal stands for, or null. Checked in this order, each by the

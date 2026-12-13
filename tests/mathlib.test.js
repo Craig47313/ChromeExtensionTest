@@ -1432,3 +1432,48 @@ test('exact values: fractions, multiples of π, square roots (1.58.0)', () => {
     assert.ok(Math.abs(value(M.exactForm(v)) - v) <= 1e-15 * Math.abs(v), t);
   }
 });
+
+test('whole numbers and vectors: isprime, factor, divisors, primes, dot, cross, norm, unit, angle (1.59.0)', () => {
+  // isprime: Miller–Rabin, exact up to 2⁵³; Carmichael numbers are not prime
+  assert.deepEqual(value('isprime([1...12])'), [0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0]);
+  assert.equal(value('total(isprime([1...10000]))'), 1229, 'π(10⁴)');
+  for (const c of [561, 1105, 1729, 2465, 3215031751]) assert.equal(value(`isprime(${c})`), 0, `${c}`);
+  assert.equal(value('isprime(2^53 - 111)'), 1, 'the largest prime below 2⁵³');
+  assert.equal(value('isprime(2^31 - 1)'), 1);
+  assert.equal(value('isprime(2.5)'), 0);
+  assert.equal(value('isPrime(7)'), 1, 'the TI-Nspire spelling');
+  // factor: the prime factors as a list, and the product form under the row
+  const f = one('factor(360)');
+  assert.deepEqual(f.value, [2, 2, 2, 3, 3, 5]);
+  assert.deepEqual(f.report, [{ name: '360', value: '2³ · 3² · 5' }]);
+  assert.equal(one('factor(-12)').report[0].value, '−1 · 2² · 3');
+  assert.deepEqual(value('factor(1)'), []);
+  assert.deepEqual(value('factor(94906247 * 94906249)'), [94906247, 94906249], 'two primes near √2⁵³');
+  assert.equal(one('factor(94906247 * 94906249)').report[0].name, '9007195909437503', 'written out, not 9.007 × 10¹⁵');
+  assert.equal(value('product(factor(2^52 - 1))'), 2 ** 52 - 1);
+  assert.match(one('factor(0)').message, /0 has no prime factorization/);
+  assert.match(one('factor(2.5)').message, /whole number/);
+  assert.match(one('factor(2^60)').message, /too big to be exact/);
+  assert.equal(value('factor(360)[3]'), 2, 'usable as a list');
+  // divisors, primes
+  assert.deepEqual(value('divisors(36)'), [1, 2, 3, 4, 6, 9, 12, 18, 36]);
+  assert.deepEqual(value('divisors(-12)'), [1, 2, 3, 4, 6, 12]);
+  assert.equal(value('length(divisors(720720))'), 240);
+  assert.deepEqual(value('primes(1, 30)'), [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]);
+  assert.deepEqual(value('primes(30, 20)'), [23, 29]);
+  assert.match(one('primes(0, 10^7)').message, /at most 1,000,000/);
+  // vectors are lists
+  assert.equal(value('dot([1, 2, 3], [4, 5, 6])'), 32);
+  assert.deepEqual(value('cross([1, 0, 0], [0, 1, 0])'), [0, 0, 1]);
+  assert.deepEqual(value('cross([1, 2], [3, 4])'), [0, 0, -2], 'xy-plane vectors');
+  assert.deepEqual(value('cross([1, 2, 3], [4, 5, 6])'), [-3, 6, -3]);
+  assert.equal(value('norm([3, 4])'), 5);
+  assert.deepEqual(value('unit([3, 4])'), [0.6, 0.8]);
+  assert.ok(Math.abs(value('angle([1, 0], [1, 1])') - Math.PI / 4) < 1e-15);
+  assert.ok(Math.abs(value('angle([1, 0], [1, 1])', { angle: 'deg' }) - 45) < 1e-12);
+  assert.ok(Math.abs(value('angle([1, 2, 3], [-1, -2, -3])', { angle: 'deg' }) - 180) < 1e-12, 'opposite: acos is clamped');
+  assert.match(one('dot([1], [1, 2])').message, /1 and 2 items/);
+  assert.match(one('cross([1, 2, 3, 4], [1, 2, 3])').message, /vectors as lists/);
+  assert.match(one('unit([0, 0])').message, /length 0/);
+  assert.match(one('dot(3, 4)').message, /vectors as lists/);
+});

@@ -2,6 +2,18 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Whole numbers and vectors: lists as vectors, factor as a list with a product form beside it (1.59.0)
+
+- Chosen: `factor(360)` is the list [2, 2, 2, 3, 3, 5] with "360 = 2³ · 3² · 5" under the row, rather than a text
+  result: a list can be used (`product`, `length`, indexing), and the chip shows the form a worksheet asks for.
+  Rejected: TI-Nspire's factor (a CAS expression; there is no CAS here) and a pairs list [[2, 3], [3, 2], [5, 1]]
+  (unreadable as a value).
+- Chosen: Miller–Rabin with 12 fixed bases for `isprime`: exact for every whole number a double holds, and fast enough to
+  map over a list of 10⁴. Trial division alone takes up to ~0.3 s near 2⁵³ per call. Rejected: a sieve (memory for big n).
+- Chosen: vectors are lists, not a new type: lists already add, scale and index item by item, so only the products and
+  length were missing. `abs([3, 4])` stays [3, 4] (item by item, as before and as on the TI-84); the length is `norm`.
+- Chosen: TI-84 / Nspire spellings as aliases (`crossP`, `dotP`, `isPrime`) with short lower-case names as the main ones.
+
 ## Exact values: shown beside the decimal, found numerically, three forms only (1.58.0)
 
 - Chosen: show the exact form next to the decimal (`= 0.8660254038 = √3/2`) rather than a toggle (Desmos's fraction

@@ -583,6 +583,36 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'whole numbers and vectors: factor shows 2³ · 3² · 5, names type whole, angle is exact (1.59.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['', '', '', '', '', 'invnorm(0.975)', 'norm([3, 4])']);
+    await typeIn(page, 1, 'factor(360');
+    await typeIn(page, 2, 'isprime(97');
+    await typeIn(page, 3, 'divisors(36');
+    await typeIn(page, 4, 'cross([1,0,0],[0,1,0]');
+    await typeIn(page, 5, 'angle([1,0],[1,1]');
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 1), 'factor(360)');
+    assert.equal(await text(page, 2), 'isprime(97)');
+    assert.equal(await text(page, 3), 'divisors(36)');
+    assert.equal(await text(page, 4), 'cross([1,0,0],[0,1,0])');
+    assert.equal(await text(page, 5), 'angle([1,0],[1,1])');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no row is an error');
+    const out = await extra(page);
+    assert.match(out[0], /^=\s*\[2, 2, 2, 3, 3, 5\]\s*360 = 2³ · 3² · 5$/);
+    assert.match(out[1], /^=\s*1$/);
+    assert.match(out[2], /^=\s*\[1, 2, 3, 4, 6, 9, 12, 18, 36\]$/);
+    assert.match(out[3], /^=\s*\[0, 0, 1\]$/);
+    assert.match(out[4], /^=\s*0\.7853981634/);
+    assert.match(out[5], /^=\s*1\.959963985/, 'invnorm still types and works with norm a name');
+    assert.match(out[6], /^=\s*5$/);
+    // the factored form is upright (a number, not a symbol); angle's π/4 is shown exactly
+    assert.equal(await page.$$eval(`${row(1)} .row-report i`, (i) => i.length), 0);
+    assert.equal(await page.$eval(`${row(5)} .row-exact`, (b) => b.title), 'Exact value: click to copy pi/4');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);
