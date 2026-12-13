@@ -1170,3 +1170,40 @@ test('distributions stay accurate for big n, μ and degrees of freedom, and say 
   // the editor round trip keeps the names
   assert.equal(M.fromLatex(M.toLatex('invNorm(0.975, 100, 15)')), 'invNorm(0.975,100,15)');
 });
+
+test('χ² and F distributions (chisqpdf, chisqcdf, Fpdf, Fcdf) and far right tails of t (1.53.0)', () => {
+  const close = (text, want, tol = 1e-10) => {
+    const got = value(text);
+    assert.ok(Math.abs(got - want) <= tol * Math.abs(want), `${text} = ${got}, want ${want}`);
+  };
+  // the 95% points from R (qchisq, qf) come back as 0.95
+  close('chisqcdf(0, 3.841458820694124, 1)', 0.95, 1e-12);
+  close('chisqcdf(0, 11.070497693516351, 5)', 0.95, 1e-12);
+  close('chisqcdf(0, 18.307038053275146, 10)', 0.95, 1e-12);
+  close('Fcdf(0, 4.102821015130399, 2, 10)', 0.95, 1e-12);
+  close('Fcdf(0, 2.7108898372096917, 5, 20)', 0.95, 1e-12);
+  close('fcdf(0, 1, 4, 4)', 0.5, 1e-12); // F(d, d) has median 1
+  close('chisqpdf(2, 3)', 0.2075537487102974); // √2 e^−1 / (2^1.5 Γ(1.5))
+  assert.equal(value('chisqpdf(0, 2)'), 0.5);
+  assert.equal(value('chisqpdf(-1, 3)'), 0);
+  assert.equal(value('Fpdf(0, 2, 7)'), 1);
+  assert.equal(value('chisqcdf(-inf, inf, 4)'), 1);
+  // the far right tails keep their digits (subtracted as upper tails): χ²₄ beyond 50 is e^−25 (1 + 25)
+  close('chisqcdf(50, inf, 4)', Math.exp(-25) * 26, 1e-12);
+  // t beyond 50 with 10 df, from the right side by symmetry (it used to be 1 − 0.99999999999988)
+  close('tcdf(50, inf, 10)', 1.2371551646513337e-13, 1e-9);
+  close('tcdf(-inf, -50, 10)', 1.2371551646513337e-13, 1e-9);
+  // the density integrates to the CDF (Simpson, 20000 steps)
+  const simpson = (f, a, b, n = 20000) => {
+    const h = (b - a) / n;
+    let s = f(a) + f(b);
+    for (let i = 1; i < n; i++) s += f(a + i * h) * (i % 2 ? 4 : 2);
+    return (s * h) / 3;
+  };
+  near(simpson((x) => value(`chisqpdf(${x}, 6)`), 0, 7), value('chisqcdf(0, 7, 6)'), 1e-12);
+  near(simpson((x) => value(`Fpdf(${x}, 3, 12)`), 30, 200, 200000), value('Fcdf(30, 200, 3, 12)'), 1e-9);
+  assert.match(rowOf('chisqpdf(1, -1)').message, /chisqpdf: the degrees of freedom/);
+  assert.match(rowOf('Fcdf(0, 1, 2, 0)').message, /Fcdf: the degrees of freedom/);
+  // the shaded area under a bell curve is an inequality row with a restriction
+  assert.equal(rowOf('y <= normalpdf(x) {y >= 0, -1 <= x <= 1}').kind, 'implicit');
+});

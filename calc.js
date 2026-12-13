@@ -26,6 +26,60 @@
       .replace(/([a-zA-Z])([₀-₉]+)/g, (_, l, d) => `${l}_${[...d].map((c) => SUB.indexOf(c)).join('')}`)
       .replace(/(?<![A-Za-z_])([a-zA-Z])(\d+)\b/g, '$1_$2'); // 2x1 too (no word boundary between 2 and x)
   const showFormula = (text) => text.replace(/(?<![A-Za-z_])([a-zA-Z]+_\d+)\b/g, (m) => showName(m));
+  // Braces read aloud (1.52.0): a piecewise {x < 0: −x, x²} as "−x if x < 0, x² otherwise", a restriction at the end of the row
+  // {0 < x < 2} as "when 0 < x < 2" (a comma there means "and"). Nested braces are read the same way, inside out.
+  function speakBraces(text) {
+    const OPEN = '([{';
+    const CLOSE = ')]}';
+    // the top-level pieces of s split at ch (',' or ':'), brackets respected
+    const splitTop = (s, ch) => {
+      const out = [];
+      let depth = 0;
+      let start = 0;
+      for (let i = 0; i < s.length; i++) {
+        if (OPEN.includes(s[i])) depth++;
+        else if (CLOSE.includes(s[i])) depth--;
+        else if (s[i] === ch && depth === 0) {
+          out.push(s.slice(start, i));
+          start = i + 1;
+        }
+      }
+      out.push(s.slice(start));
+      return out.map((p) => p.trim());
+    };
+    let i = text.indexOf('{');
+    while (i >= 0) {
+      // the matching close brace
+      let depth = 0;
+      let j = i;
+      for (; j < text.length; j++) {
+        if (OPEN.includes(text[j])) depth++;
+        else if (CLOSE.includes(text[j]) && --depth === 0) break;
+      }
+      if (j >= text.length) return text; // unbalanced: leave it as typed
+      const inner = text.slice(i + 1, j);
+      const before = text.slice(0, i).trimEnd();
+      const parts = splitTop(inner, ',');
+      const piecewise = parts.some((p) => splitTop(p, ':').length > 1);
+      const atEnd = text.slice(j + 1).trim() === '';
+      let said;
+      if (!piecewise && atEnd && before && !/[=+\-*/^(\[,:<>·×÷−≤≥≠]$/.test(before)) {
+        said = `when ${parts.map(speakBraces).join(' and ')}`;
+      } else {
+        said = parts
+          .map((p, k) => {
+            const cv = splitTop(p, ':');
+            if (cv.length > 1) return `${speakBraces(cv.slice(1).join(':'))} if ${speakBraces(cv[0])}`;
+            return piecewise && k === parts.length - 1 ? `${speakBraces(p)} otherwise` : `1 if ${speakBraces(p)}`;
+          })
+          .join(', ');
+        said = `(${said})`;
+      }
+      text = `${before}${before ? ' ' : ''}${said}${text.slice(j + 1)}`;
+      i = text.indexOf('{');
+    }
+    return text;
+  }
   const headerText = (c) => (c.formula ? (c.name ? `${showName(c.name)} = ${showFormula(c.formula)}` : showFormula(c.formula)) : showName(c.name));
   // a header box wide enough for a short formula (at most 140 px: the side panel is narrow; the box scrolls, the tooltip has it all)
   const fitHeader = (input) => {
@@ -666,7 +720,7 @@
         charsThatBreakOutOfSupSub: '+-=<>', // x^2+1: the + leaves the exponent
         autoCommands: 'pi tau phi theta sqrt int infty sum prod', // typing int gives ∫ with boxes for its limits
         // no asin/acos/atan: typing "a sin" would join into one name, read as arcsin. Typed "asin" is a·sin; arcsin or sin^-1 for the inverse.
-        autoOperatorNames: 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius erf normalpdf normalcdf invNorm binompdf binomcdf poissonpdf poissoncdf geometpdf geometcdf tpdf tcdf invT invnorm invt',
+        autoOperatorNames: 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius erf normalpdf normalcdf invNorm binompdf binomcdf poissonpdf poissoncdf geometpdf geometcdf tpdf tcdf invT invnorm invt chisqpdf chisqcdf Fpdf Fcdf fpdf fcdf',
         handlers: {
           edit: () => {
             // Only what is typed in the focused row counts: loading and re-laying-out the editor must not rewrite stored text.
@@ -803,8 +857,9 @@
     }
 
     // How the graph's keyboard trace names a row: its text with subscripts (y₁), or "table x₁, y₁"; "row 3" when it has no text.
+    // Braces are read as words (speakBraces): "y = (−x if x < 0, x² otherwise)", "y = x² when 0 < x < 2".
     _speakLabel(row, i) {
-      const text = (row.table ? `table ${row.table.cols.map(headerText).join(', ')}` : showFormula(row.text || '')).replace(/\s+/g, ' ').trim();
+      const text = (row.table ? `table ${row.table.cols.map(headerText).join(', ')}` : speakBraces(showFormula(row.text || ''))).replace(/\s+/g, ' ').trim();
       const SUP = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
       const said = text
         .replace(/\btheta\b/g, 'θ')
@@ -812,6 +867,9 @@
         .replace(/\^(\d)(?!\d)/g, (_, d) => SUP[d])
         .replace(/\^/g, ' to the power ')
         .replace(/\*/g, ' times ')
+        .replace(/<=/g, '≤')
+        .replace(/>=/g, '≥')
+        .replace(/!=/g, '≠')
         .replace(/-/g, '−') // a minus sign is read as "minus", a hyphen often as "dash"
         .replace(/\s+/g, ' ');
       return said || `row ${i + 1}`;

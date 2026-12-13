@@ -98,6 +98,19 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'piecewise rows and restrictions are named in words, not braces (1.53.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, [{ text: 'y = {x < 0: -x, x^2}' }, { text: 'y = x^2 + 1 {0 <= x <= 2}' }]);
+    await page.focus('#graphCanvas');
+    await page.waitForTimeout(80);
+    const first = await press(page, 'ArrowDown');
+    assert.match(first, /^y = \(−x if x < 0, x² otherwise\), graph, 1 of 2\./, first);
+    const second = await press(page, 'ArrowDown');
+    assert.match(second, /^y = x² \+ 1 when 0 ≤ x ≤ 2, graph, 2 of 2\./, second);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'an equation is followed along its curve, straight through a crossing and round a circle'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, [{ text: 'x^2 = y^2' }, { text: 'x^2 + y^2 = 1' }]);

@@ -440,6 +440,31 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'the area under a bell curve shades with an inequality and a restriction (1.53.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['y <= 10 normalpdf(x, 0, 2) {y >= 0, -2 <= x <= 2}', 'chisqcdf(0, 3.841458820694124, 1)']);
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const bg = await pixel(-7.1, -4.3);
+    const tinted = async (wx, wy) => {
+      const p = await pixel(wx, wy);
+      return Math.abs(p[0] - bg[0]) + Math.abs(p[1] - bg[1]) + Math.abs(p[2] - bg[2]) > 12;
+    };
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no row is an error');
+    assert.ok((await tinted(0.45, 0.85)) && (await tinted(-1.55, 0.45)), 'under the curve, inside −2 ≤ x ≤ 2, is shaded');
+    assert.equal(await tinted(3.15, 0.45), false, 'right of x = 2 is not');
+    assert.equal(await tinted(0.45, 2.55), false, 'above the curve is not');
+    assert.equal(await tinted(0.45, -0.55), false, 'below y = 0 is not');
+    assert.match((await extra(page))[1], /0\.95\b|0\.9500000000/, 'χ² at its 95% point');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

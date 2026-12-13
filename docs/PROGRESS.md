@@ -5,6 +5,23 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: χ² and F distributions; braces read aloud; shaded areas (Inkwell 1.53.0)
+
+- What: `chisqpdf`, `chisqcdf`, `Fpdf`, `Fcdf` (+ `fpdf` / `fcdf` aliases, all in `autoOperatorNames`). The Poisson-only
+  incomplete gamma from 1.52 became `gammaLnFront` + `regGamma(a, x)` → [P, Q], shared by Poisson and χ². `tcdf` with lo > 0 now
+  works from the left by symmetry (`tcdf(50, inf, 10)` had 3 good digits, now full). `speakBraces` in `calc.js`: the graph's
+  keyboard trace names `y = {x < 0: -x, x^2}` "y = (−x if x < 0, x² otherwise)" and `y = x^2 + 1 {0 <= x <= 2}` "y = x² + 1 when
+  0 ≤ x ≤ 2" (it used to read the braces and `<=` symbol by symbol). Two help examples: the shaded area under a bell curve
+  (`y <= normalpdf(x) {y >= 0, -1 <= x <= 1}`, which already worked) and χ² / F.
+- Files: `lib/mathlib.js`, `calc.js`, `manifest.json` 1.53.0, tests, README, docs.
+- Checked: χ² and F 95% points from R (qchisq, qf) give 0.95 to 1e-12; densities integrated by Simpson match the CDFs (1e-12 for
+  χ²₆ on [0, 7], 1e-9 for the F(3, 12) tail); χ²₄ beyond 50 equals e^−25·26 exactly.
+- Tests: `tests/mathlib.test.js` +1 (all of the above, errors, the shaded row's kind); `calc.e2e.js` +1 (shaded inside the
+  curve and −2 ≤ x ≤ 2, clear right of 2, above the curve and below 0; χ² value); `graphkeys.e2e.js` +1 (the two spoken names).
+- Verified: unit tests 177 pass. E2E `node tests/e2e/run.js calc graphkeys a11y` (with AXE_PATH): 3 files, 37 tests, all passed.
+- Not verified: how a real screen reader pronounces "(−x if x < 0, x² otherwise)" (needs a person with NVDA/VoiceOver).
+- Left: inverse χ² / F; open/closed dots at piecewise ends.
+
 ## 2026-12-13: probability distributions with the TI-84 names (Inkwell 1.52.0)
 
 - What: `erf`, `normalpdf`, `normalcdf`, `invNorm`, `binompdf`, `binomcdf`, `poissonpdf`, `poissoncdf`, `geometpdf`, `geometcdf`,

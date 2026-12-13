@@ -2,6 +2,15 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## χ² and F names; shading by an inequality row (1.53.0)
+
+- Chosen: `chisqpdf` / `chisqcdf` for TI's χ²pdf / χ²cdf. Rejected `chi2cdf` (the editor makes a digit after letters a subscript,
+  so it would type as chi₂cdf) and a χ symbol (no χ key; people would have to paste it). `Fpdf` / `Fcdf` keep TI's capital F, with
+  lower-case aliases.
+- Chosen: no `shadeNorm` command. `y <= normalpdf(x) {y >= 0, -1 <= x <= 1}` already shades the area (inequality + restriction,
+  both existing features), and it works for any density (tpdf, chisqpdf, a user's own f). It is an example in the help panel.
+  Rejected: a special shading mode for normalcdf rows (a second way to do the same thing, and a value row would start drawing).
+
 ## Probability distributions: TI-84 names, own numerics, no library (1.52.0)
 
 - Chosen: the TI-84 function names and argument orders (`normalcdf(lo, hi, μ, σ)`, `binompdf(n, p, k)`, `invT(p, df)`), because

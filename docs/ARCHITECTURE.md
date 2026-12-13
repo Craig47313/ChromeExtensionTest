@@ -190,13 +190,14 @@ holds an API key.
   still a maximum.
 - Not done: open/closed dots at the ends of pieces (Desmos draws them); lists as conditions; `{x > 0}` right after `d/dx`.
 
-### Probability distributions (1.52.0; `DISTRIBUTIONS` in `lib/mathlib.js`, spread into `BUILTINS`)
+### Probability distributions (1.52.0, χ² and F 1.53.0; `DISTRIBUTIONS` in `lib/mathlib.js`, spread into `BUILTINS`)
 
 - Names and argument counts (TI-84 order): `erf(x)`; `normalpdf(x[, μ, σ])`, `normalcdf(lo, hi[, μ, σ])`, `invNorm(p[, μ, σ])`;
   `binompdf(n, p, k)`, `binomcdf(n, p, k)`; `poissonpdf(μ, k)`, `poissoncdf(μ, k)`; `geometpdf(p, k)`, `geometcdf(p, k)` (k ≥ 1
-  trials); `tpdf(t, v)`, `tcdf(lo, hi, v)`, `invT(p, v)`. Ordinary (non-raw) builtins, so a list in any argument maps item by item.
-  `ALIASES.invnorm` / `ALIASES.invt` accept lower case. All 15 spellings are in `calc.js` `autoOperatorNames` (MathQuill needs
-  letters only, length ≥ 2; case kept).
+  trials); `tpdf(t, v)`, `tcdf(lo, hi, v)`, `invT(p, v)`; `chisqpdf(x, k)`, `chisqcdf(lo, hi, k)`; `Fpdf(x, d1, d2)`,
+  `Fcdf(lo, hi, d1, d2)` (TI writes χ²pdf; `chisq` because the editor turns a digit after letters into a subscript). Ordinary
+  (non-raw) builtins, so a list in any argument maps item by item. `ALIASES` `invnorm`, `invt`, `fpdf`, `fcdf` accept lower case.
+  All the spellings are in `calc.js` `autoOperatorNames` (MathQuill needs letters only, length ≥ 2; case kept).
 - Argument checks throw `MathError` with the function's name (`need`, `sigmaOk`, `probOk`, `countOk` n whole 0…1e7, `dfOk` v
   finite > 0, `meanOk` 0 < μ ≤ 1e9; areas for invNorm / invT strictly between 0 and 1). A k that isn't a whole number gives 0 for
   the pdfs and is floored for the cdfs (TI-84 behaviour); k < 0 → 0, binomcdf k ≥ n → 1.
@@ -214,16 +215,25 @@ holds an API key.
     x > (a+1)/(a+b+2). Callers pass y when they know 1 − x better than the subtraction (t: y = t²/(v + t²); binomial: y = p).
     The step cap is `200 + 10√max(a, b)` (it needs O(√max) steps near the mean).
   - `binomcdf(n, p, k)` = I_{1−p}(n − k, k + 1), no sum. `binompdf` = betaFront(p, k, n − k)·n/(k(n − k)); k = 0 or n directly.
-  - `poissonLnPdf(μ, k)`: Stirling folded in for k ≥ 15 (`k·log1p((μ−k)/k) − (μ−k) − ½ln(2πk) − tail`). `poissoncdf` = Q(k+1, μ),
-    the upper regularized gamma: series for P when μ < k + 2 (then 1 − P), continued fraction for Q otherwise; front factor from
-    `poissonLnPdf`. Returns 1 when k > μ + 40√μ + 40. No sum over k, so `poissoncdf(5, 1e100)` is instant.
+  - `gammaLnFront(a, x)` = ln(x^a e^−x / Γ(a)), Stirling folded in for a ≥ 15 (`a·log1p((x−a)/a) − (x−a) + ½ln(a/2π) − tail`).
+    `regGamma(a, x)` returns `[P, Q]`, each computed on its own side (series for P when x < a + 1, continued fraction for Q
+    otherwise; the other is 1 minus it). (1.52.0 had this inside `poissonCdf` with a `poissonLnPdf`; 1.53.0 made it general.)
+  - `poissonpdf` = front(k, μ)/k (k = 0: e^−μ). `poissoncdf` = Q(k + 1, μ); 1 when k > μ + 40√μ + 40. No sum over k, so
+    `poissoncdf(5, 1e100)` is instant.
+  - χ²: density `front(k/2, x/2)/x` (x = 0: ∞ for k < 2, ½ for k = 2, else 0); `chisqArea(lo, hi, k)` subtracts upper tails
+    (`Q`) when lo/2 is past the mean k/2, lower tails (`P`) otherwise. `chisqcdf(50, inf, 4)` = e^−25·26 to 1e-12.
+  - F: u = d1·x/(d1·x + d2), y = d2/(d1·x + d2) (both exact). `fSides` = [I_u(d1/2, d2/2), I_y(d2/2, d1/2)]; `fArea` uses upper
+    sides when lo ≥ 1. `fDensity` = betaFront(u, d1/2, d2/2, y)/x (x = 0: ∞ / 1 / 0 for d1 < 2, = 2, > 2).
+  - `tcdf(lo, hi, v)` with lo > 0 is computed as `tcdfAt(−lo) − tcdfAt(−hi)` (symmetry), so a far right tail keeps its digits
+    (`tcdf(50, inf, 10)` = 1.237e-13, was 1 − 0.99999999999988).
   - `tcdfAt(t, v)`: ½ I_x(v/2, ½) for the tail with x = v/(v + t²). For v > 2e5 it uses Φ(t) − φ(t)(t³ + t)/(4v) instead (the
     continued fraction needs ~√v steps; the Edgeworth error is ~5/v², measured 5e-12 at v = 1e5). `tdensity` uses `lgammaDiff(v/2, ½)`
     and `log1p`. `invTAt`: Newton from `invPhi(p)` inside a bisection bracket.
 - Performance (node, this container): 1000 `binomcdf(1e7, 0.5, k)` in 19 ms; 1000 `poissoncdf(1e6, k)` near the mean in 21 ms;
   400 mixed `invT` / `binomcdf(1e5, …)` in 13 ms. Fine for graphing per pixel.
-- `EXAMPLES` has a "Probability" section (7 rows), so the help panel lists them; `tests/mathlib.test.js` checks examples aren't errors.
-- Not done: inverse binomial / `invBinom`, chi-square and F distributions, `normalcdf` shading on the graph (TI's ShadeNorm),
+- `EXAMPLES` has a "Probability" section (9 rows, including the shaded area `y <= normalpdf(x) {y >= 0, -1 <= x <= 1}`, an
+  inequality with a restriction), so the help panel lists them; `tests/mathlib.test.js` checks examples aren't errors.
+- Not done: inverse binomial / `invBinom`, inverse χ² and F, a one-step `shadeNorm` (the inequality row does it),
   `binompdf(n, p)` with no k (TI returns the whole list; here it is an argument-count error, use `binompdf(n, p, [0...n])`).
 
 ### Textbook function notation
@@ -538,8 +548,12 @@ holds an API key.
   crossings with x² = y² at (2.121, ±2.121) shared a key (pinning one pinned both; the trace announced the wrong one).
 - Drawing: `_drawKbd` (only while focused) = ring (r 9) + dot in the item colour and a `_tag` with `spot.tag` (coordinates form), placed
   with the same `this._placed` list as pinned POI labels so they don't overlap.
-- Item names: `CalcEditor.update()` sets `item.label = _speakLabel(row, i)`: `showFormula(row.text)` (x_1 → x₁), `theta` → θ, `pi` → π,
-  `^d` → superscript digit, other `^` → " to the power ", `*` → " times ", `-` → `−`; tables "table x₁, y₁"; empty → "row N".
+- Item names: `CalcEditor.update()` sets `item.label = _speakLabel(row, i)`: `speakBraces(showFormula(row.text))` (x_1 → x₁; braces
+  as words, below), `theta` → θ, `pi` → π, `^d` → superscript digit, other `^` → " to the power ", `*` → " times ", `<=` `>=` `!=`
+  → ≤ ≥ ≠, `-` → `−`; tables "table x₁, y₁"; empty → "row N".
+- `speakBraces(text)` (module function in `calc.js`, 1.53.0): each `{…}` innermost-last, split at top-level commas and colons. A group
+  with no colon that ends the row after a non-operator is a restriction → "when a and b"; otherwise a piecewise → "(v if c, …, d
+  otherwise)", and a lone condition `{x > 0}` → "(1 if x > 0)" (same rule as `splitRestriction`). Unbalanced braces are left as typed.
   `mathlib` polar results carry `polar: true` (trace says θ instead of t).
 - The ? panel ends with a "The graph from the keyboard" section (static text).
 - Tests: `tests/e2e/graphkeys.e2e.js` (4 tests; the 4th replaces `window.AudioContext` with a recorder and checks pitches, pan, the H
