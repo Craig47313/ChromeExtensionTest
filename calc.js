@@ -148,6 +148,7 @@
         },
         onSelect: (rowId, how) => this.select(rowId, { focus: !(how && how.keyboard) }),
         onPointDrag: (d) => this._dragPoint(d),
+        onPointNudge: (d) => this._nudgeSliders(d),
         onPointDragEnd: () => this.onChange(),
         searchPOIs: this._poiSearcher(),
         onTonesChange: (on) => {
@@ -802,7 +803,7 @@
 
     // A point dragged on the graph moves its sliders: the value at the pointer, on the slider's own step if it has one
     // (from its low end), else rounded to the graph's grid step. Limits don't stop it (the slider widens to show it).
-    _dragSliders(rowId, x, y, stepX, stepY) {
+    _dragSliders(rowId, x, y, stepX, stepY, exact = false) {
       const t = this._pointDrags && this._pointDrags.get(rowId);
       if (!t) return;
       const set = (sliderId, v, step) => {
@@ -812,7 +813,7 @@
         if (this._players.has(s.id)) this._stopPlay(s.id, false);
         const own = s.slider || {};
         const base = Number.isFinite(own.min) ? own.min : 0;
-        const value = own.step > 0 ? parseFloat((base + Math.round((v - base) / own.step) * own.step).toPrecision(12)) : Number(stepText(v, step));
+        const value = exact ? parseFloat(v.toPrecision(12)) : own.step > 0 ? parseFloat((base + Math.round((v - base) / own.step) * own.step).toPrecision(12)) : Number(stepText(v, step));
         s.text = `${res.name} = ${value}`;
         this._pushText(s);
       };
@@ -822,8 +823,32 @@
     }
 
     // A table point dragged on the graph: write its cells (rounded to the graph's grid step) and redraw. Saved when the drag ends.
-    _dragPoint({ rowId, col, line, x, y, stepX, stepY, point }) {
-      if (point) return this._dragSliders(rowId, x, y, stepX, stepY);
+    // A point moved from the keyboard (1.48.0): each of its sliders goes one step (its own, else the graph's) in the arrow's direction.
+    // false when the arrow's direction has no slider ((c, c^2) has none for y).
+    _nudgeSliders({ rowId, dx, dy, stepX, stepY }) {
+      const t = this._pointDrags && this._pointDrags.get(rowId);
+      if (!t) return false;
+      const move = (sliderId, d, step) => {
+        if (!sliderId || !d) return false;
+        const s = this.rows.find((r) => r.id === sliderId);
+        const res = s && this.results[this.rows.indexOf(s)];
+        if (!res || res.kind !== 'slider') return false;
+        if (this._players.has(s.id)) this._stopPlay(s.id, false);
+        const own = s.slider || {};
+        const st = own.step > 0 ? own.step : step;
+        const base = own.step > 0 && Number.isFinite(own.min) ? own.min : 0;
+        const value = parseFloat((base + (Math.round((res.value - base) / st) + d) * st).toPrecision(12));
+        s.text = `${res.name} = ${value}`;
+        this._pushText(s);
+        return true;
+      };
+      const moved = move(t.x, dx, stepX) | move(t.y, dy, stepY);
+      if (moved) this.update();
+      return !!moved;
+    }
+
+    _dragPoint({ rowId, col, line, x, y, stepX, stepY, point, exact }) {
+      if (point) return this._dragSliders(rowId, x, y, stepX, stepY, exact);
       const row = this.rows.find((r) => r.id === rowId);
       if (!row || !row.table) return;
       const set = (k, v, step) => {
@@ -1747,7 +1772,7 @@
       }
       panel.append(
         el('div', { class: 'gs-sec' }, 'The graph from the keyboard'),
-        el('p', { class: 'gs-help' }, 'Tab to the graph. ↑ ↓ choose a curve, ← → trace along it, Page Up / Page Down jump between its points, + − zoom, 0 goes home, Shift + arrows move the view, Enter shows a point’s label, Esc stops. A screen reader reads each step. T plays a tone at each step (higher is further up); H plays the chosen curve from left to right.')
+        el('p', { class: 'gs-help' }, 'Tab to the graph. ↑ ↓ choose a curve, ← → trace along it, Page Up / Page Down jump between its points, + − zoom, 0 goes home, Shift + arrows move the view, Enter shows a point’s label (on a point you can drag, Enter picks it up: arrows move it, Enter puts it down, Esc puts it back), Esc stops. A screen reader reads each step. T plays a tone at each step (higher is further up); H plays the chosen curve from left to right.')
       );
       return panel;
     }

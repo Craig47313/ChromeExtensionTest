@@ -7,25 +7,28 @@ Last updated: 2026-12-12.
 
 ## Now
 
-1. Nothing in progress. Left: weighted fits (needs a notation) and the items that need a person.
+1. Nothing in progress. Next: item 2 below (points whose coordinates are expressions).
 
-## Next round (from the session report of 2026-12-12; rough priority)
+## Next round (from the session report, Version 3, 2026-12-12; rough priority)
 
-1. ~~Heavy equations off the main thread~~: redraw cache in 1.41.0, points-of-interest search in a Worker in 1.42.0. Contours are still
-   sampled on the page while panning (13 ms median with heavy rows; the drag grid is 2× coarser); not worth a worker today.
-2. ~~Trace along an equation's curve from the keyboard~~ done in 1.40.0.
-3. ~~Drop a .csv file onto a table~~ done in 1.39.0 (also a note-menu item).
-4. ~~Audio trace~~ done in 1.43.0 (T toggles tones, H plays a curve).
-5. Weighted fits: waiting on a notation (see DECISIONS, "2026-12-12: fits over part of the data; no weights yet").
-6. Hear the graph with a real screen reader (NVDA / VoiceOver). **Needs a person.**
+1. ~~Move a draggable point from the keyboard~~ done in 1.48.0 (Enter picks it up, arrows move it, Escape puts it back).
+2. Drag points whose coordinates are expressions, `(2a + 1, b)`: solve for the slider numerically per pointer move.
+3. Slider speed and play once / loop: options in the limits editor, saved in `row.slider`.
+4. Weighted fits: waiting on a notation (see DECISIONS, "2026-12-12: fits over part of the data; no weights yet").
+5. Hear the graph with a real screen reader (NVDA / VoiceOver), including ▶ and the limits editor; listen to the tones. **Needs a person.**
+6. Heavy equations and a playing slider on a slow school laptop. **Needs a person.**
 7. Timecheck 0.8.4: check Chrome's prompt for the two new host permissions on a real profile updated from 0.8.3 (**needs a person**).
 8. Store listing prep for Inkwell and Timecheck. **Needs the user's go-ahead** before anything is published.
 
-Earlier round (all done or moved above): points of interest round 3 (1.32), copy graph as image (1.33), table colours/lines/drag (1.34),
-graph from the keyboard (1.35), small parser gaps (1.35, 1.36, 1.38), fit over part of the data (1.37).
+Previous round (done): heavy equations off the main thread (1.41, 1.42), trace along an equation's curve (1.40), drop a .csv (1.39),
+audio trace (1.43); also undo for deletes (1.44), slider play and limits (1.45), slider points (1.46), CSV out (1.47).
+Earlier round: points of interest round 3 (1.32), copy graph as image (1.33), table colours/lines/drag (1.34), graph from the keyboard
+(1.35), small parser gaps (1.35, 1.36, 1.38), fit over part of the data (1.37).
 
 ## Done this session (2026-12-12), newest first
 
+- 1.48.0: a slider point moves from the keyboard (Enter picks it up, arrows, Enter / Escape).
+- Session report republished (Version 3): 1.40–1.47, new screenshot of sliders and points, new next-round plan.
 - 1.47.0: Download table(s) as CSV in the note menu (formula columns worked out; imports back).
 - 1.46.0: drag a point whose coordinates are sliders: (a, b) moves both, (c, c²) rides its curve; the slider's step snaps.
 - 1.45.0: slider ▶ play (back and forth), editable limits and step, ranges stay put after a drag; dots follow a moving slider.

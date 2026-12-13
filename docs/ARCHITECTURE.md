@@ -98,6 +98,15 @@ holds an API key.
   don't drag (would need solving for a).
   - graph.js: `_dragTargetAt` returns `{ rowId, point: true }` within 11 px of such a point (table points within 9 px, as before); `_move`
     sends `onPointDrag({ …, point: true, x, y, stepX, stepY })`; `_drawPoint` draws a 11 px ring at 28 % opacity round a draggable point.
+  - From the keyboard (1.48.0; graph.js `_grabKey`, `_putDown`, `_kbdStepY`; calc.js `_nudgeSliders`, `onPointNudge`): with the
+    trace on such a point, its spot text adds ". Enter picks it up to move it". Enter sets `kbd.grab = { x0, y0, moved }` ("Holding
+    (1, 2): the arrows move it…"; for one slider "left and right move it" / "up and down move it"). While held, `_key` hands every key
+    to `_grabKey` first: arrows call `onPointNudge({ rowId, dx, dy, stepX: _kbdStep(), stepY: _kbdStepY() })`, which moves each target
+    slider one step (its own step from its min, else the graph's minor grid step) from its current value, rounded onto that grid, and
+    returns false when the arrow's axis has no slider ("This point moves only left and right"). Enter → `_putDown` ("Put down at …",
+    `onPointDragEnd` saves); Escape → `onPointDrag({ point, x: x0, y: y0, exact: true })` restores the values unrounded ("Put back
+    at …"); the canvas losing focus (Tab) also puts it down. A held point gets a second, dashed ring (`_drawKbd`). ↑ ↓ can't choose
+    another item while holding.
   - calc.js `_dragPoint` → `_dragSliders`: each target slider gets the pointer's x or y, on the slider's own step from its min (or 0) if it
     has one, else `stepText(v, step)` (the graph grid step, 0.1 at 40 px per unit). A playing slider being dragged stops. Limits don't
     clamp (the slider widens). `update()` per move; saved by `onPointDragEnd` → `onChange`.

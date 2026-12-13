@@ -186,5 +186,52 @@ module.exports = {
     assert.deepEqual(errors, []);
     await ctx.close();
   },
-};
+  async 'a point whose coordinates are sliders moves from the keyboard: Enter picks it up, arrows move it, Escape puts it back'() {
+    const { ctx, page, errors } = await openInkwell();
+    const id = await page.evaluate(async () => {
+      const rows = [{ text: 'a = 1' }, { text: 'b = 2' }, { text: '(a, b)' }, { text: 'c = 1', slider: { min: 0, max: 5, step: 1 } }, { text: '(c, c^2)' }];
+      const n = Store.createNote({ type: 'calc', title: 'Keys test', calc: { v: 2, rows } });
+      await Store.put(n);
+      await Store.requestOpen(n.id);
+      return n.id;
+    });
+    await page.waitForSelector('#calcRows .calc-row');
+    await page.waitForTimeout(700);
+    const texts = () => page.$$eval('#calcRows .row-input', (i) => i.map((x) => x.value).filter(Boolean));
+    const num = (s) => Number(s.replace('−', '-'));
+    await page.focus('#graphCanvas');
+    await page.waitForTimeout(80);
+    assert.match(await press(page, 'ArrowDown'), /\(1, 2\)\. Enter picks it up to move it/);
+    assert.match(await press(page, 'Enter'), /^Holding \(1, 2\): the arrows move it\. Enter puts it down, Escape puts it back$/);
+    const right = await press(page, 'ArrowRight');
+    const m = right.match(/^\(([\d.]+), 2\)$/);
+    assert.ok(m && num(m[1]) > 1 && num(m[1]) <= 2, right);
+    const up = await press(page, 'ArrowUp');
+    const m2 = up.match(/^\(([\d.]+), ([\d.]+)\)$/);
+    assert.ok(m2 && m2[1] === m[1] && num(m2[2]) > 2, up);
+    assert.deepEqual((await texts()).slice(0, 2), [`a = ${m[1]}`, `b = ${m2[2]}`], 'the sliders moved');
+    assert.equal(await press(page, 'Escape'), 'Put back at (1, 2)');
+    assert.deepEqual((await texts()).slice(0, 2), ['a = 1', 'b = 2']);
+    assert.match(await press(page, 'ArrowRight'), /\(1, 2\)/, 'not holding it any more: → traces (a point has one place)');
 
+    // pick up, move, put down: saved
+    await press(page, 'Enter');
+    await press(page, 'ArrowRight');
+    assert.equal(await press(page, 'Enter'), `Put down at (${m[1]}, 2)`);
+    await page.waitForTimeout(700);
+    let saved = (await page.evaluate(async (id) => (await Store.get(id)).calc.rows, id)).map((r) => r.text);
+    assert.equal(saved[0], `a = ${m[1]}`);
+
+    // (c, c²): only c is a slider, its own step is 1
+    assert.match(await press(page, 'ArrowDown'), /\(1, 1\)\. Enter picks it up/);
+    assert.match(await press(page, 'Enter'), /^Holding \(1, 1\): left and right move it\./);
+    assert.equal(await press(page, 'ArrowUp'), 'This point moves only left and right');
+    assert.equal(await press(page, 'ArrowRight'), '(2, 4)', 'one whole step of c, along the curve');
+    await page.keyboard.press('Tab'); // leaving the graph puts it down
+    await page.waitForTimeout(700);
+    saved = (await page.evaluate(async (id) => (await Store.get(id)).calc.rows, id)).map((r) => r.text);
+    assert.equal(saved[3], 'c = 2');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+};

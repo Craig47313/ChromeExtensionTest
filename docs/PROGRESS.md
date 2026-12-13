@@ -5,6 +5,28 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: move a slider point from the keyboard (Inkwell 1.48.0)
+
+- The keyboard route for 1.46.0's draggable points, and next-round item 1 of the report (Version 3).
+  - With the graph focused, choose a point like `(a, b)` with ↑ ↓. It is announced with ". Enter picks it up to move it".
+  - Enter picks it up. The arrows move its sliders by one step: the slider's own step, else the graph's minor grid step (0.5 at the
+    default zoom). Each move is announced.
+  - Enter puts it down and saves. Escape puts it back where it was. Tabbing away puts it down.
+  - `(c, c^2)` moves only left and right, and ↑ says so.
+- Files:
+  - `lib/graph.js`: `_kbdStepY`, `_putDown`, `_grabKey`; `_key` (Enter picks up; keys go to `_grabKey` first); `_kbdSpot` (hint for
+    points); blur listener; the dashed ring in `_drawKbd`.
+  - `calc.js`: `onPointNudge` → `_nudgeSliders`; `_dragSliders` has an `exact` flag for the restore; the ⚙ help text.
+  - `app.html`: `#graphKeys`.
+  - `tests/e2e/graphkeys.e2e.js` (+1).
+  - `manifest.json` 1.48.0, `README.md`, `docs/ARCHITECTURE.md`, `docs/PLAN.md`.
+- Verified:
+  - Unit tests 171 pass.
+  - `AXE_PATH=… node tests/e2e/run.js graphkeys calc.e2e a11y`: all passed. The new test covers pick up, → and ↑ (read from the
+    announcement, so it doesn't assume the grid step), Escape restoring a = 1 and b = 2 exactly, put down + save, and (c, c²) with
+    step 1: ↑ refused, → gives "(2, 4)", Tab puts it down and saves c = 2.
+- Not verified: with a real screen reader (the announcements go through the same polite live region as the rest of the trace).
+
 ## 2026-12-12: download tables as CSV (Inkwell 1.47.0)
 
 - New note-menu item for calculator notes with a table: "Download table as CSV" ("…tables…" for more than one). Each table becomes a
