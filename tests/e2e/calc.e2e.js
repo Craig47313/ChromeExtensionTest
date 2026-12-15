@@ -804,6 +804,28 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'derivatives of quotients and Taylor polynomials are written out, products tidily; e has an exact form (1.68.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['', 'T(x) = taylor(e^x, x, 0, 4)', "T'(x)", 'd/dx taylor(sin(x), x, 0, 5)', 'd/dx (x^2 + 1)^3', 'sum(1/n!, n, 0, 20)']);
+    // d/dx is typed as a fraction, → steps into the function, and the quotient is all of it (before: (d/dx 1)/x = 0)
+    await typeIn(page, 1, 'd/dx');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('1/x');
+    await page.waitForTimeout(400);
+    const sym = (n) => page.$eval(`${row(n)} .row-sym`, (s) => s.textContent.replace(/\s+/g, ''));
+    assert.equal(await text(page, 1), 'd/dx (1/x)', 'only the 1 goes on top, not d/dx 1');
+    assert.equal(await sym(1), '=−1x2');
+    // through taylor: T′ of e^x’s degree-4 polynomial, and d/dx of sin’s (before: “Can’t take the derivative of a Taylor polynomial yet”)
+    assert.equal(await sym(3), '=1+x+x22+x36');
+    assert.equal(await sym(4), '=1−x22+x424');
+    // one number in front, letters before brackets: 6x(x² + 1)², not 3(x² + 1)²(2x)
+    assert.equal(await sym(5), '=6x(x2+1)2');
+    const exact = (n) => page.$$eval(`${row(n)} .row-exact`, (b) => b.map((x) => x.title.replace('Exact value: click to copy ', '')));
+    assert.deepEqual(await exact(6), ['e']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

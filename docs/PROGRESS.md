@@ -5,6 +5,37 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-13: derivatives of Taylor polynomials, tidier products, d/dx of a quotient, exact multiples of e (Inkwell 1.68.0)
+
+- What, from the Version 6 plan ("Calculus on Taylor polynomials", part of "More exact forms"):
+  - `d/dx taylor(sin(x), x, 0, 5)` = 1 − x²/2 + x⁴/24 and `T'(x)`, `T''(x)` for `T(x) = taylor(e^x, x, 0, 4)` work (before:
+    "Can’t take the derivative of a Taylor polynomial yet"). `writeTaylor(ast)` writes each taylor node out as its polynomial
+    (`taylorAst`) before `derive`, in `symbolicOf` and in `compile` for `deriv` and `prime`. One that needs a parameter
+    (`g(x, c) = d/dx taylor(e^x, x, c, 2)`) still gives the old error.
+  - Exact coefficients with e: `taylor(e^x, x, 1, 3)` = e + e(x − 1) + e(x − 1)²/2 + e(x − 1)³/6 (`taylorCoefAst` accepts
+    `e`), and `exactForm` finds k·e/q after π: `e`, `e/2`, `-3e/4`, `2e` (q ≤ 24, k ≤ 100); not e + 1, e², 1/e.
+  - Products read like hand-written ones: `mul` keeps one number in front and orders the other factors (letters and their
+    powers, then functions, then brackets): d/dx (x² + 1)³ = 6x(x² + 1)² (before 3(x² + 1)²(2x)); d/dx x sin(2x) =
+    sin(2x) + 2x cos(2x) (before x(2cos(2x))). `div` cancels a whole number: d/dx x³/6 = x²/2 (before 3x²/6); 2e(x − 1)/2 =
+    e(x − 1). `ln(e)` is 1 in derivatives: d/dx 3x e^(2x) = 3e^(2x) + 6x e^(2x) (before … ·ln(e)).
+  - Bug fix: `d/dx 1/x` was (d/dx 1)/x = 0. The parser's d/dx now takes the quotient too (d/dx 1/x = −1/x²; d/dx sin(x)/x
+    the quotient rule; `d/dx 1/x + 1` still stops at +). In the typeset editor MathQuill's `/` put `d/dx 1` on top, so
+    `guardDerivFraction` in `calc.js` selects only what follows a d/dx fraction before `/` (text `d/dx (1/x)`).
+  - Files: `lib/mathlib.js` (parser `primary` d/dx body; `mul`, `factors`, `coefSplit`, `product`, `factorRank`, `div`,
+    `lnOf`, `derive` '^'; `writeTaylor`; `taylorCoefAst` regex; `exactForm` e step), `calc.js` (`guardDerivFraction`,
+    `DERIV_LATEX`, `STOPS_FRACTION`), `manifest.json` 1.68.0. ARCHITECTURE (typeset editor, Taylor, exact values, a new
+    "Symbolic results" section); DECISIONS; PLAN (the Version 6 plan copied in); README.
+- Old tests changed with the behaviour, each marked: 1.58 (`e` now has a form), 1.64 (the derivative error case is now the
+  parameter one), 1.66 (`Math.E + 1` instead of `Math.E` in the "not a surd" list); the `d/dx (1/x)` comment.
+- Verified: unit tests 193 pass (+1: the written-out derivatives above as strings, values at points, T′(1) = 8/3, the
+  parameter error, d/dx 1/x and sin(x)/x, exact e forms and the null ones). E2E: calc.e2e +1 (d/dx then 1/x typed in the
+  editor → `d/dx (1/x)` and −1/x²; T′, d/dx taylor(sin), 6x(x² + 1)² under rows; Σ1/n! has exact value e).
+  LaTeX round trip checked by hand: `d/dx 1/x` → `\frac{d}{dx}\frac{1}{x}` → `d/dx (1/x)`, same values at 1.7 (before:
+  `\frac{\frac{d}{dx}1}{x}`). Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 87 tests, all passed.
+- Not verified: the editor guard with other MathQuill symbols left of the caret than the ones tested (letters, numbers,
+  powers); it only acts when a d/dx fraction is found before an operator, otherwise `/` is MathQuill's own.
+- Known: like terms are still not collected (d/dx x²/2 + x = x + x, not 2x); powers of powers stay ((x²)² in d/dx 2/x²).
+
 ## 2026-12-13: polynomial solutions and inequalities at any size (Inkwell 1.67.0)
 
 - What: for a polynomial row in one variable (degree 1 to 20, no restriction), the real solutions and the pieces of an

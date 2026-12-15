@@ -31,7 +31,7 @@ test('derivatives: d/dx, diff() and f′(x)', () => {
   near(at('d/dx x^x', 1.5), Math.pow(1.5, 1.5) * (Math.log(1.5) + 1));
   near(at('d/dx ln(x)', 4), 0.25);
   near(at('d/dx sqrt(x)', 4), 0.25);
-  near(at('d/dx (1/x)', 2), -0.25); // d/dx applies to the next factor, like a function name
+  near(at('d/dx (1/x)', 2), -0.25); // d/dx takes the product or quotient that follows (a quotient since 1.68.0)
   near(at('d/dx atan(x)', 1), 0.5);
   near(at('d/dx tanh(x)', 0), 1);
   near(at('d/dx e^(3x)', 0), 3);
@@ -1424,7 +1424,8 @@ test('exact values: fractions, multiples of π, square roots (1.58.0)', () => {
   assert.equal(ex('sqrt(2/3)'), 'sqrt(6)/3');
   assert.equal(ex('tan(30°)'), 'sqrt(3)/3');
   // nothing when the decimal already shows the value, or no small exact form is within 1e-11
-  for (const t of ['0.5', '1.25', '0.1 + 0.2', '7', 'e', 'ln(2)', '0.3333333333', '10^-7', '123456.5/3', 'pi^2']) assert.equal(ex(t), null, t);
+  for (const t of ['0.5', '1.25', '0.1 + 0.2', '7', 'ln(2)', '0.3333333333', '10^-7', '123456.5/3', 'pi^2']) assert.equal(ex(t), null, t);
+  assert.equal(ex('e'), 'e', 'since 1.68.0 multiples of e have a form');
   for (const v of [NaN, Infinity, [1, 2], '1/3']) assert.equal(M.exactForm(v), null);
   // each form typed back gives the same number
   for (const t of ['13/21', '2pi/3', '-sqrt(3)/2', '2sqrt(2)/3', 'sqrt(6)/3']) {
@@ -1668,7 +1669,8 @@ test('Taylor polynomials: taylor(f, x, a, n) by Taylor-mode arithmetic, drawn an
   assert.match(err('taylor(sin(x), x, 0, 2.5)'), /whole number/);
   assert.match(err('taylor(floor(x), x, 0, 2)'), /can’t expand floor/);
   assert.match(err('taylor(sin(x))'), /taylor needs/);
-  assert.match(err('d/dx taylor(sin(x), x, 0, 3)'), /derivative of a Taylor polynomial/);
+  // since 1.68.0 d/dx taylor(…) works when the polynomial needs no parameter; one that does still can’t
+  assert.match(err('g(x, c) = d/dx taylor(e^x, x, c, 2)'), /derivative of a Taylor polynomial/);
   // LaTeX both ways
   assert.equal(M.toLatex('taylor(sin(x), x, 0, 5)'), '\\operatorname{taylor}\\left(\\sin\\left(x\\right),x,0,5\\right)');
   assert.equal(M.fromLatex('\\operatorname{taylor}\\left(\\sin\\left(x\\right),x,0,5\\right)'), 'taylor(sin(x),x,0,5)');
@@ -1735,8 +1737,8 @@ test('exact forms of quadratic surds (p + r√s)/q: (3 − √5)/2, 1 + √2, �
   assert.equal(ex(Math.SQRT2 / 2), 'sqrt(2)/2');
   assert.equal(ex(1 / 3), '1/3');
   assert.equal(ex(0.5), null);
-  // not: random decimals, too big, e, π + 1, two surds, off in the 9th place
-  for (const v of [0.1234567, Math.E, Math.PI + 1, Math.SQRT2 + Math.sqrt(3), 2000 + Math.SQRT2, (3 + Math.sqrt(5)) / 2 + 1e-9]) assert.equal(ex(v), null, String(v));
+  // not: random decimals, too big, e + 1, π + 1, two surds, off in the 9th place (e alone has a form since 1.68.0)
+  for (const v of [0.1234567, Math.E + 1, Math.PI + 1, Math.SQRT2 + Math.sqrt(3), 2000 + Math.SQRT2, (3 + Math.sqrt(5)) / 2 + 1e-9]) assert.equal(ex(v), null, String(v));
   // no false surds among 20,000 random decimals in ±1, ±10, ±100
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -1797,4 +1799,55 @@ test('a polynomial’s real solutions and inequality pieces come from its roots,
   assert.equal(sol('x^2 < 4 {x > 0}').poly, undefined);
   assert.equal(sol('sin(x) = 0.5').poly, undefined);
   assert.equal(sol('x - x = 0').all, true, 'an identity is still "true for every x"');
+});
+
+test('derivatives of Taylor polynomials, products with one number in front, d/dx of a quotient, multiples of e (1.68.0)', () => {
+  const rows = (ts) => M.evaluate(ts.map((text) => ({ text })));
+  const near = (a, b, tol = 1e-12) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} ≈ ${b}`);
+  // the written-out form, brackets around every operation: · an implicit product
+  const str = (n) => {
+    switch (n.t) {
+      case 'num': return String(n.v);
+      case 'var': return n.n;
+      case 'neg': return `-(${str(n.a)})`;
+      case 'bin': return `(${str(n.a)}${n.op === '*' ? '·' : n.op}${str(n.b)})`;
+      case 'call': return `${n.n}(${n.args.map(str).join(',')})`;
+      default: return n.t;
+    }
+  };
+  const sym = (t) => str(rows([t])[0].symbolic);
+  // derivatives through taylor: the polynomial is written out first (before: "Can’t take the derivative of a Taylor polynomial yet")
+  const [ds] = rows(['d/dx taylor(sin(x), x, 0, 5)']);
+  assert.equal(str(ds.symbolic), '((1-((x^2)/2))+((x^4)/24))');
+  near(ds.fn(0.5), 1 - 0.125 + 0.0625 / 24);
+  const r = rows(['T(x) = taylor(e^x, x, 0, 4)', "T'(x)", "T''(x)", "T'(1)"]);
+  assert.equal(str(r[1].symbolic), '(((1+x)+((x^2)/2))+((x^3)/6))');
+  assert.equal(str(r[2].symbolic), '((1+x)+((x^2)/2))');
+  near(r[3].value, 8 / 3);
+  assert.equal(sym('d/dx taylor(e^x, x, 1, 3)'), '((e+(e·(x-1)))+((e·((x-1)^2))/2))', 'e·2(x − 1)/2 cancels to e(x − 1)');
+  // one number in front, letters, then functions, then brackets
+  assert.equal(sym('d/dx (x^2 + 1)^3'), '((6·x)·(((x^2)+1)^2))');
+  assert.equal(sym('d/dx x sin(2x)'), '(sin((2·x))+((2·x)·cos((2·x))))');
+  assert.equal(sym('d/dx sin(x)^2'), '((2·sin(x))·cos(x))');
+  assert.equal(sym('d/dx 2^x'), '((2^x)·ln(2))');
+  // ln(e) is 1
+  assert.equal(sym('d/dx e^(sin(x))'), '((e^sin(x))·cos(x))');
+  assert.equal(sym('d/dx 3x e^(2x)'), '((3·(e^(2·x)))+((6·x)·(e^(2·x))))');
+  // a whole number cancels: 3x²/6 = x²/2, 6x²/9 = 2x²/3
+  assert.equal(sym('d/dx x^3/6'), '((x^2)/2)');
+  assert.equal(sym('d/dx 2x^3/9'), '((2·(x^2))/3)');
+  // d/dx takes a quotient: d/dx 1/x is −1/x² (before: (d/dx 1)/x = 0)
+  const q = rows(['d/dx 1/x', 'd/dx sin(x)/x', 'd/dx 1/x + 1']);
+  assert.equal(str(q[0].symbolic), '(-1/(x^2))');
+  near(q[0].fn(2), -0.25);
+  near(q[1].fn(1), Math.cos(1) - Math.sin(1));
+  near(q[2].fn(2), 0.75, 1e-12);
+  // exact multiples of e, after π; not e + 1, e², 1/e, 101e
+  const ex = (t) => M.exactForm(rows([t])[0].value);
+  assert.equal(ex('e'), 'e');
+  assert.equal(ex('e/2'), 'e/2');
+  assert.equal(ex('-3e/4'), '-3e/4');
+  assert.equal(ex('2e'), '2e');
+  assert.equal(ex('pi'), 'pi');
+  for (const t of ['e + 1', 'e^2', '1/e', '101e']) assert.equal(ex(t), null, t);
 });

@@ -60,6 +60,14 @@ holds an API key.
   infty sum prod`), `autoOperatorNames` = `OPERATOR_NAMES` (both constants at the top of `calc.js`). `/` opens a
   denominator that keeps what you type until `→`. With the setting off, rows are plain `<input>`s (`.calc-typeset` class
   on `#calcRows` toggles which is shown).
+- **`/` after d/dx** (`guardDerivFraction(e, ev)` in `calc.js`, 1.68.0): MathQuill's `/` (a `Fraction` built by
+  `createLeftOf`) puts every node left of the caret, back to a binary operator or Σ, into the numerator, so typing d/dx, →,
+  `1/x` built `\frac{\frac{d}{dx}1}{x}` = (d/dx 1)/x = 0. A second capture-phase `keydown` listener: on `/` with no
+  selection it walks `cursor[-1]` leftward counting nodes; if a node's `latex()` matches `DERIV_LATEX`
+  (`\frac{d}{dx}`, any one letter) after k ≥ 1 nodes, it `preventDefault`s, `keystroke('Shift-Left')` k times and
+  `typedText('/')` (a selection becomes the numerator: `MathBlock.write` → `cmd.replaces(cursor.replaceSelection())`). It
+  stops (MathQuill's own `/`) at a node matching `STOPS_FRACTION` (+ − = < > ≤ ≥ ≠ · × ± , ; : Σ Π ∫) or the start.
+  Text: `d/dx (1/x)`.
 - **Auto-commands inside names** (`guardAutoCommands(e, ev)` in `calc.js`, 1.56.0): MathQuill makes an auto-command's
   symbol as soon as its letters are typed, looking only at the letters before the caret, so `intercept` became `∫ercept`
   and `product` `Πuct` (bugs since those names existed; found while adding `tinterval`). A capture-phase `keydown`
@@ -345,13 +353,36 @@ holds an API key.
   repeats; the 4 pieces nearest 0". All chips in `.row-solve` have `white-space: normal` (1.61.0: the nowrap minor chip
   was wider than the rows panel and made it scroll sideways; an e2e test checks `scrollWidth <= clientWidth`).
 
+### Symbolic results: how derivatives are written (`add`, `sub`, `neg`, `mul`, `div`, `pow`, `simp` before `derive` in `lib/mathlib.js`)
+
+- `derive` and `simp` build results with these smart constructors, not raw nodes, so results read like hand-written
+  maths. `add`/`sub` drop zeros and add numbers; they do NOT collect like terms (x + x stays).
+- `mul(a, b)` (1.68.0): zeros, ±1 and `neg` first; then both sides are taken apart by `coefSplit` (`factors` flattens
+  implicit products only: `imp: true`, which every product `mul` builds and every typed side-by-side product has; a typed
+  `x*y` is kept as written), numbers multiplied into one coefficient, and `product(c, rest)` builds c·f₁·f₂… left-leaning
+  (a product on the right would be drawn in brackets by `toML`). `factorRank` orders the factors, stably: 0 letters and
+  letter^number, 1 calls and letter^anything / number^anything, 2 the rest (sums, quotients): 6x(x² + 1)², 2x cos(2x),
+  e(x − 1), 2^x ln(2). c = −1 → `neg`.
+- `div(a, b)` (1.68.0): a number denominator cancels the numerator's coefficient: `c / b` whole → `product(c / b, rest)`
+  (6x²/2 = 3x²), else gcd of two whole numbers > 1 → divided by it (3x²/6 = x²/2, 2e(x − 1)/6 = e(x − 1)/3).
+  `same(a, b)` → 1.
+- `lnOf(a)` (1.68.0): `ln(e)` is 1 in d/dx of a^u (`e` is a built-in name, so it can't be redefined).
+- The parser's d/dx (`primary`, `tk.v === 'd'` with `/ d x`): the body is the power after it, then implicit products and
+  (1.68.0) `/ power` quotients, so `d/dx 1/x` is d/dx (1/x) and `d/dx x^2 sin x` a product rule; `+`, `−` end it. A
+  following `/ d/d…` is not taken (d/dx x / d/dx y).
+
 ### Taylor polynomials (1.64.0; Taylor-mode arithmetic `j*` before the numeric integrals; `jetOf`, `taylorCoefs`, `taylorAst` in `evaluateRows`)
 
 - Syntax: `taylor(f, n)` (x at 0), `taylor(f, a, n)` (in x), `taylor(f, v, a, n)`. Parsed to `{ t: 'taylor', body, v,
   lo: a, hi: n }` (`taylor` is in `SPECIAL`). Unlike lim/int the variable is NOT bound: the result is a polynomial in v,
   so `y = taylor(sin(x), x, 0, 5)` and `T(x) = taylor(e^x, x, 0, 4)` graph, and `T(1)` works. `subst` may rename v (the
   implicit/parametric code renames to x) but throws "A Taylor polynomial can’t be used here yet" for an expression;
-  `derive` throws "Can’t take the derivative of a Taylor polynomial yet" (so `d/dx taylor(…)` and `T'(x)` are errors).
+  `derive` throws "Can’t take the derivative of a Taylor polynomial yet" for a taylor node it meets. Since 1.68.0
+  `writeTaylor(ast)` (in `evaluateRows`, before `jetOf`) first replaces every taylor node with `taylorAst(n)` (its
+  polynomial), in `symbolicOf` (the written-out form and a prime's body) and in `compile` for `deriv` and `prime`, so
+  `d/dx taylor(sin(x), x, 0, 5)`, `T'(x)` and `T''(x)` work. `taylorAst` returns the node unchanged when the coefficients
+  need a parameter's value (`g(x, c) = d/dx taylor(e^x, x, c, 2)`), and then derive's error stands. A slider's current value
+  is baked in, which is fine because rows are evaluated again when it moves.
 - Coefficients by Taylor-mode arithmetic ("jets"): a value is its first n+1 Taylor coefficients at the point, and every
   operation works on those arrays: `jAdd`/`jSub`/`jScale`, `jMul` (Cauchy product), `jDiv`, `jExp`, `jLn`, `jPow` (whole
   powers by repeated `jMul`, so x³ at 0 works; others by the recurrence y_k = Σ((p+1)j − k)a_j y_{k−j}/(k a₀); odd cube
@@ -452,6 +483,8 @@ holds an API key.
   2. a multiple of π: v/π = p/q with q ≤ 24, p ≤ 100 → `pi`, `3pi/4`, `-pi/6`, `2pi`;
   3. a square root: v² = p/q with q ≤ 100, p ≤ 10000 → √(p·q)/q, pulled apart by `squarePart` into a√b with b
      square-free, then a/q reduced → `sqrt(2)/2`, `2sqrt(3)`, `-2sqrt(5)/3`.
+  2b. (1.68.0) a multiple of e, right after π: v/e = p/q with q ≤ 24, p ≤ 100 → `e`, `e/2`, `-3e/4`, `2e`. e + 1, e², 1/e
+     have none (π is tried first, so no value gets both).
   4. (1.66.0) a quadratic surd (p + r√s)/q by `quadSurd(v)`: |v| ≤ 1000, q 1…12, s square-free 2…100 (`SQUARE_FREE`, 61
      of them), r 1…12 with either sign, p = q·v ∓ r√s whole and ≠ 0, gcd(p, r, q) = 1; smallest q, then s, then r wins.
      Text: `1 + sqrt(2)`, `sqrt(2) - 1` (a negative p goes last when r > 0), `-1 - sqrt(2)`, `(3 - sqrt(5))/2`,

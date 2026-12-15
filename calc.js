@@ -128,6 +128,28 @@
       e.held = w;
     }
   }
+  // `/` after d/dx (1.68.0): MathQuill's `/` puts every symbol left of the caret, back to an operator, on top, so d/dx then 1/x
+  // built (d/dx 1)/x, which is 0. When a d/dx fraction is among them, the symbols after it are selected first (Shift-← each)
+  // and `/` puts a selection on top instead: d/dx (1/x). Relies on the same MathQuill internals as guardAutoCommands.
+  const DERIV_LATEX = /^\\frac\{d\}\{d[a-zA-Z]\}$/;
+  const STOPS_FRACTION = /^(\+|-|=|<|>|\\le|\\ge|\\ne|\\cdot|\\times|\\pm|,|;|:|\\sum|\\prod|\\int)/;
+  function guardDerivFraction(e, ev) {
+    if (!e.mq || ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
+    const cursor = e.mq.__controller && e.mq.__controller.cursor;
+    if (!cursor || cursor.selection) return;
+    let k = 0;
+    for (let n = cursor[-1]; n; n = n[-1], k++) {
+      const latex = typeof n.latex === 'function' ? n.latex().trim() : '';
+      if (DERIV_LATEX.test(latex)) {
+        if (!k) return;
+        ev.preventDefault();
+        for (let i = 0; i < k; i++) e.mq.keystroke('Shift-Left');
+        e.mq.typedText('/');
+        return;
+      }
+      if (STOPS_FRACTION.test(latex)) return;
+    }
+  }
   const POI_TIMEOUT = 8000; // ms before a points-of-interest search in the worker is given up and done on the page
   const MAX_IMPORT = 2 * 1024 * 1024; // bytes; _pasteBlock reads at most 5000 lines anyway
   const PLAY_MS = 5000; // a playing slider crosses its whole range in this time, then turns back (1.45.0)
@@ -838,6 +860,7 @@
         },
       });
       host.addEventListener('keydown', (ev) => guardAutoCommands(e, ev), true); // before MathQuill's own handler
+      host.addEventListener('keydown', (ev) => guardDerivFraction(e, ev), true); // d/dx then 1/x is d/dx (1/x) (1.68.0)
       this._setLatex(row, e);
       e.silent = true;
       try {

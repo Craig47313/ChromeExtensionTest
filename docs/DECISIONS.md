@@ -2,6 +2,20 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Derivatives through taylor, and how products are written (1.68.0)
+
+- Chosen: write each taylor(…) out as its polynomial before differentiating (`writeTaylor`), then use the ordinary
+  `derive`. Rejected: differentiating the coefficients (jets) directly: the written-out polynomial is needed anyway for the
+  symbolic form, and derive/simp already handle polynomials. A taylor that needs a parameter still errors: its
+  coefficients aren't numbers until the function is called.
+- Chosen: one number in front of an implicit product, factors in a fixed rank order (letters, functions, brackets), and a
+  whole-number gcd in `div`. This is a normal form only for products; sums are left alone. Rejected: a general
+  simplifier (collecting like terms, powers of powers): larger, and every rule changes many written-out results; left for
+  later if it's asked for.
+- Chosen: d/dx takes a quotient as well as a product, and the editor's `/` stops at a d/dx fraction. Rejected: keeping
+  d/dx at product level and asking for brackets: `d/dx 1/x` = 0 was a wrong answer, not a style; and in the editor the
+  numerator `d/dx 1` was MathQuill's choice, not the person's. Rejected: patching the vendored minified MathQuill.
+
 ## Polynomial rows: the roots decide, the grid fills in (1.67.0)
 
 - Chosen: for a polynomial, take the real solutions and the inequality pieces from its roots (complete at any size), and
