@@ -1578,7 +1578,8 @@
       this.graph.setItems(items);
       if (this.fitBtn) this.fitBtn.hidden = !this.graph.hasDataPoints();
       // a scatter plot, histogram or box plot that starts entirely off screen (data like (L, M) with big numbers): bring it into view once
-      const data = items.filter((i) => i.kind === 'points' || i.kind === 'histogram' || i.kind === 'boxplot');
+      // (not a solve(…) row's dots: they sit on curves already in view, or far off where following them would lose the curves)
+      const data = items.filter((i) => (i.kind === 'points' && !i.system) || i.kind === 'histogram' || i.kind === 'boxplot');
       const key = data.map((i) => `${i.rowId}:${i.kind}:${this.graph.dataPoints([i]).join(';')}:${i.points ? i.points.length : ''}`).join('|');
       if (key && key !== this._pointsKey) this.graph.revealPoints(data);
       this._pointsKey = key;

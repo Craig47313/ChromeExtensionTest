@@ -1737,8 +1737,9 @@ test('exact forms of quadratic surds (p + r√s)/q: (3 − √5)/2, 1 + √2, �
   assert.equal(ex(Math.SQRT2 / 2), 'sqrt(2)/2');
   assert.equal(ex(1 / 3), '1/3');
   assert.equal(ex(0.5), null);
-  // not: random decimals, too big, e + 1, π + 1, two surds, off in the 9th place (e alone has a form since 1.68.0)
-  for (const v of [0.1234567, Math.E + 1, Math.PI + 1, Math.SQRT2 + Math.sqrt(3), 2000 + Math.SQRT2, (3 + Math.sqrt(5)) / 2 + 1e-9]) assert.equal(ex(v), null, String(v));
+  // not: random decimals, too big, e + 1, π + 1, off in the 9th place (e alone has a form since 1.68.0; two surds,
+  // √2 + √3, since 1.70.0)
+  for (const v of [0.1234567, Math.E + 1, Math.PI + 1, 2000 + Math.SQRT2, (3 + Math.sqrt(5)) / 2 + 1e-9]) assert.equal(ex(v), null, String(v));
   // no false surds among 20,000 random decimals in ±1, ±10, ±100
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -1909,4 +1910,46 @@ test('systems of equations: solve(eq, eq, …), linear ones by elimination, othe
   const t0 = Date.now();
   sys('solve(x^2 + y^2 + z^2 = 3, x + y + z = 3, x - y = 0)');
   assert.ok(Date.now() - t0 < 1000);
+});
+
+test('exact forms with two square roots, (a√s + b√t)/q; a system in x and y gives dots for the graph (1.70.0)', () => {
+  const E = M.exactForm;
+  const r = Math.sqrt;
+  assert.equal(E(Math.cos(Math.PI / 12)), '(sqrt(2) + sqrt(6))/4', 'cos 15°');
+  assert.equal(E(Math.sin(Math.PI / 12)), '(sqrt(6) - sqrt(2))/4', 'sin 15°: the positive term first');
+  assert.equal(E(Math.sin((5 * Math.PI) / 12)), '(sqrt(2) + sqrt(6))/4');
+  assert.equal(E(Math.cos((7 * Math.PI) / 12)), '(sqrt(2) - sqrt(6))/4');
+  assert.equal(E(1 / (r(3) + r(2))), 'sqrt(3) - sqrt(2)');
+  assert.equal(E(-r(2) - r(3)), '-sqrt(2) - sqrt(3)', 'both negative: the smaller root first');
+  assert.equal(E(2 * r(3) - r(2)), '2sqrt(3) - sqrt(2)');
+  assert.equal(E((3 * r(5) - 2 * r(7)) / 11), '(3sqrt(5) - 2sqrt(7))/11');
+  assert.equal(E(r(6) / 2 + r(2) / 2), '(sqrt(2) + sqrt(6))/2');
+  // a simpler form wins: one root, or a whole number and a root
+  assert.equal(E(Math.tan(Math.PI / 12)), '2 - sqrt(3)');
+  assert.equal(E(r(2) + r(8)), '3sqrt(2)');
+  // none: a root over 30, three terms, a coefficient over 6, a near miss
+  for (const v of [r(2) + r(31), r(2) + r(3) + r(5), 1 + r(2) + r(3), 7 * r(2) + r(3), Math.cos(Math.PI / 12) + 1e-9, 1234.5 * r(2)]) assert.equal(E(v), null, String(v));
+  // random decimals don't pass for one (a fixed seed)
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let found = 0;
+  for (let i = 0; i < 300; i++) if (E((rand() - 0.5) * 40)) found++;
+  assert.equal(found, 0);
+  // the answer is remembered: the same number again costs next to nothing
+  const t0 = performance.now();
+  for (let i = 0; i < 1000; i++) E(0.123456789123);
+  assert.ok(performance.now() - t0 < 50);
+  assert.equal(E('1/3'), null);
+
+  // solve(…) in x and y with solutions is a 'points' row (dots on the graph), keeping its system for the chips
+  const last = (t) => M.evaluate([{ text: t }])[0];
+  const xy = last('solve(x^2 + y^2 = 25, y = x + 1)');
+  assert.equal(xy.kind, 'points');
+  assert.deepEqual(xy.points, [[-4, -3], [3, 4]]);
+  assert.deepEqual(xy.system, { vars: ['x', 'y'], points: [[-4, -3], [3, 4]] });
+  assert.equal(last('solve(2x + y = 5, x - y = 1)').kind, 'points');
+  // no dots: other names, three unknowns, no solution, infinitely many
+  for (const t of ['solve(p + q = 1, p - q = 0)', 'solve(x + y + z = 6, 2x - y + z = 3, x + 2y - z = 2)', 'solve(x + y = 1, 2x + 2y = 3)', 'solve(x + y = 1, 2x + 2y = 2)', 'solve(y = 2, z = 3)']) {
+    assert.equal(last(t).kind, 'system', t);
+  }
 });

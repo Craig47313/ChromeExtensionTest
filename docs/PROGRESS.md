@@ -5,6 +5,34 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-19: exact forms with two square roots; a system in x and y drawn as dots (Inkwell 1.70.0)
+
+- What (Version 6 plan item 3, and item 1's follow-up):
+  - `exactForm` finds (a√s + b√t)/q (step 5, `twoSurds`): cos(π/12) = 0.9659258263 = (√2 + √6)/4, 1/(√3 + √2) = √3 − √2,
+    sin 15° = (√6 − √2)/4. s, t square-free ≤ 30, a, b in ±1…6, q ≤ 12. Searched with a sorted table of all 22,032 sums
+    built once (~6 ms) and a binary search per q (a first version looped over every q, pair and a: 0.36 ms per miss; the
+    table brings the whole exactForm miss back to ~0.14 ms). Same answers as the loop on 20,000 random two-root numbers.
+  - `exactForm` remembers its last ≤ 512 answers (`EXACT_MEMO`): calc.js asks about the same numbers on every edit, twice
+    per chip.
+  - `solve(…)` with unknowns exactly x and y and at least one solution is a `points` row as well as a system: the
+    solutions are dots on the graph, with the usual dot icon (show/hide, colour), hover and keyboard stepping. The view
+    doesn't jump to far solutions (they're left out of the "bring off-screen data into view" step).
+  - README: the exact-values line said "sums like 1 + √2 aren't recognised", stale since 1.66.0; now it lists what is.
+- Files: `lib/mathlib.js` (`twoSurds`, `twoSurdSums`, `twoSurdParts`, `TWO_SURD_*`; `exactForm` → memo + `exactFormOf`;
+  the `system` case returns kind `points` for x, y), `calc.js` (the reveal filter `!i.system`), `manifest.json` 1.70.0;
+  tests; ARCHITECTURE (exact values step 5 and memo; systems); DECISIONS; PLAN; README.
+- Verified: unit tests 195 pass (+1: cos/sin 15°, 75°, 105°, √3 − √2, both negative, 2√3 − √2, (3√5 − 2√7)/11, simpler
+  forms first, six nulls, 300 seeded random decimals with none, the memo's speed, `points` for x, y and `system` for five
+  other cases; the 1.66.0 test's "two surds → null" case removed with a note). E2E: calc.e2e +1 ("two-root exact forms
+  beside decimals, and a system in x and y drawn as dots": the exact chips' copy text and MathML, dot icons on solved rows
+  and none on the row with no solution, row 3's colour at (2, 1), hidden after its icon is clicked, and then no pixel of
+  the far solution's colour). Checked that this last assertion fails with the reveal filter undone (it did: "the view
+  stayed put (row 5's colour 250,126,25)") and passes with it. The 1.69.0 test now expects a dot icon on its solved row and
+  none on the no-solution row. Single runs: 1.70.0, 1.69.0 and the 1.58.0 exact-values test pass. Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 89 tests, all passed.
+- Not verified: a screen reader reading the dots (same code path as any list of points).
+- Known: a two-root form is offered for any value within 1e-13 relative of one; a value computed with more round-off
+  (a numeric integral) gets none, as with step 4.
+
 ## 2026-12-19: systems of equations, solve(eq, eq, …) (Inkwell 1.69.0)
 
 - What (Version 6 plan item 1): a row `solve(2x + y = 5, x - y = 1)` lists x = 2, y = 1 under it; up to 6 equations and 6

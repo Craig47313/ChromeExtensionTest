@@ -364,7 +364,12 @@ holds an API key.
   defines); ordered x, y, z, then alphabetically; at most 6. Sliders, other rows' variables and functions are constants.
   Each side is compiled with the unknowns as params; `F(v)` = lhs − rhs per equation (a list or matrix side → "solve works
   with numbers, not lists"), `size(v)` = |lhs| + |rhs|. Result `res.system = { vars, points: [[…]], linear?, none?, infinite?,
-  more? }`, kind `system` (not graphable, so no row icon).
+  more? }`, kind `system` (not graphable, so no row icon). Except (1.70.0): when the unknowns are exactly x and y and there
+  is at least one solution, the kind is `points` with `points` = the [x, y] pairs as well as `system`, so the row is drawn
+  as dots by graph.js `_drawPoints` (the dot icon shows/hides it and picks its colour; hover and keyboard stepping work as
+  for any list of points). Other names (p, q), 3+ unknowns, none or infinitely many stay `system`. In `calc.js` the
+  reveal-off-screen-data step leaves these out (`(i.kind === 'points' && !i.system)`): a far solution, (200, 100), must not
+  pull the view away from the curves; the fit-to-data button (`hasDataPoints`) does include them.
 - `linearSystem(F)`: coefficients by central differences over ±1024 (exact for linear F; a wide step keeps the round-off of
   a large constant small beside them), then F at `SYSTEM_PROBES` (two near 0, one at ~±2000) must match the linear
   prediction within 1e-9·Σ|a_ij v_j| + 64ε(|f0| + |F| + Σ). The far probe is what rejects x² + y² = 10¹⁴, whose constant hid
@@ -532,8 +537,20 @@ holds an API key.
      `SURD_TOL` = 1e-13·max(1, |q·v|), not EXACT_TOL: with EXACT_TOL a random decimal in ±100 got a surd 1 time in 7,000;
      with SURD_TOL 0 in 600,000. Values computed to the last place pass (bisection roots, tan(π/8), cos(π/5)); one from a
      numeric integral doesn't. Cost when nothing matches: ~0.15 ms per call (all four steps).
-  Not for integers, |v| < 1e-6 or ≥ 1e6, non-numbers (lists, matrices). Forms not found: two surds (√2 + √3), π², e, logs,
-  √ of π, 1 + π. A decimal typed by hand (0.3333333333) is 3e-11 off 1/3 and gets nothing.
+  5. (1.70.0) two square roots (a√s + b√t)/q by `twoSurds(v)`: |v| ≤ 100, s < t square-free ≤ 30 (`TWO_SURD_COUNT` = 18
+     of `SQUARE_FREE`), a, b in ±1…6, q 1…12, gcd(a, b, q) = 1; smallest q, then s, t, a wins. All 22,032 sums a√s + b√t
+     are built once on first use into a sorted `Float64Array` (`twoSurdSums`, ~6 ms in node here); per q a binary search
+     asks whether a sum is within `SURD_TOL` of q·v, and only then `twoSurdParts` loops pairs and a (solving for b) to name
+     it. Text: a positive term first, else the smaller root first: `(sqrt(2) + sqrt(6))/4` (cos 15°), `(sqrt(6) -
+     sqrt(2))/4`, `sqrt(3) - sqrt(2)`, `-sqrt(2) - sqrt(3)`, `2sqrt(3) - sqrt(2)`, `(3sqrt(5) - 2sqrt(7))/11`. Simpler forms
+     come first (tan 15° = `2 - sqrt(3)` from step 4, √2 + √8 = `3sqrt(2)` from step 3). Same results as the first version
+     (a loop over q, pairs and a: ~0.4 ms per miss) on 20,000 random two-root numbers; 0 false forms in 200,000 random
+     decimals.
+  Memo (1.70.0): `exactForm` is `exactFormOf` behind `EXACT_MEMO`, a Map of the last ≤ 512 numbers (cleared when full);
+  the same numbers come back on every edit (each row's value, each solution, called twice per chip in `calc.js`). A miss
+  costs ~0.14 ms (all five steps), a remembered one ~0.0001 ms.
+  Not for integers, |v| < 1e-6 or ≥ 1e6, non-numbers (lists, matrices). Forms not found: three roots (√2 + √3 + √5), a whole
+  number and two roots (1 + √2 + √3), roots over 30 beside another (√2 + √31), π², logs, √ of π, 1 + π. A decimal typed by hand (0.3333333333) is 3e-11 off 1/3 and gets nothing.
 - `exactText` (calc.js) turns every `-` into `−` (1.66.0; before, only a leading one), for `(3 − √5)/2`.
 - Why 1e-11: the convergents with q ≤ 1000 are within ~1/q² ≥ 1e-6 of a random number, so a chance match at 1e-11 is about
   1 in 10⁵ per value; computed values like sin(60°) are within 2e-16 of √3/2.

@@ -843,8 +843,52 @@ module.exports = {
     // exact forms after each value; many solutions as one list of points with "there are more"
     assert.deepEqual(await chips(4), ['x = 0.3819660113 = (3 − √5)/2, y = 2.618033989 = (3 + √5)/2', 'x = 2.618033989 = (3 + √5)/2, y = 0.3819660113 = (3 − √5)/2']);
     assert.deepEqual(await chips(5), ['(x, y) = (−19π/6, 0.5), (−11π/6, 0.5), (−7π/6, 0.5), (π/6, 0.5), (5π/6, 0.5), (13π/6, 0.5), (17π/6, 0.5), …', 'there are more; these are the ones near 0']);
-    // the row draws nothing: no show/hide icon
-    assert.equal(await page.$eval(`${row(1)} .row-icon`, (i) => i.getAttribute('aria-hidden')), 'true');
+    // a row with no solution draws nothing: no show/hide icon (since 1.70.0 the others draw their solutions as dots)
+    assert.equal(await page.$eval(`${row(3)} .row-icon`, (i) => i.getAttribute('aria-hidden')), 'true');
+    assert.equal(await page.$eval(`${row(1)} .row-icon`, (i) => i.classList.contains('graphable')), true);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
+  async 'two-root exact forms beside decimals, and a system in x and y drawn as dots where it is solved (1.70.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['cos(pi/12)', '1/(sqrt(3) + sqrt(2))', 'solve(x + y = 3, x - y = 1)', 'solve(x + y = 1, 2x + 2y = 3)', 'solve(x + y = 300, x - y = 100)']);
+    await page.waitForTimeout(400);
+    const exact = (n) => page.$$eval(`${row(n)} .row-exact`, (b) => b.map((x) => x.title.replace('Exact value: click to copy ', '')));
+    assert.deepEqual(await exact(1), ['(sqrt(2) + sqrt(6))/4']);
+    assert.deepEqual(await exact(2), ['sqrt(3) - sqrt(2)']);
+    assert.ok(await page.$(`${row(1)} .row-exact math mfrac msqrt`), 'typeset: a fraction over roots');
+    // the solved rows have a dot icon; the one with no solution has none
+    const graphable = (n) => page.$eval(`${row(n)} .row-icon`, (i) => i.classList.contains('graphable'));
+    assert.deepEqual([await graphable(3), await graphable(4), await graphable(5)], [true, false, true]);
+    assert.deepEqual(await page.$$eval(`${row(3)} .row-system .fit-item`, (c) => c.map((x) => x.textContent.trim())), ['x = 2, y = 1']);
+    // the dot is at (2, 1) in row 3's colour
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const colour = (n) => page.$eval(`${row(n)} .row-icon`, (e) => (getComputedStyle(e).color.match(/\d+/g) || []).slice(0, 3).map(Number));
+    const want = await colour(3);
+    const got = await pixel(2, 1);
+    assert.ok(Math.abs(got[0] - want[0]) + Math.abs(got[1] - want[1]) + Math.abs(got[2] - want[2]) < 40, `the dot at (2, 1): ${got} vs ${want}`);
+    // clicking the dot's icon hides it
+    await page.click(`${row(3)} .row-icon`);
+    await page.waitForTimeout(200);
+    const off = await pixel(2, 1);
+    assert.ok(Math.abs(off[0] - want[0]) + Math.abs(off[1] - want[1]) + Math.abs(off[2] - want[2]) >= 40, 'hidden');
+    // now only the far solution (200, 100) is left, off screen: unlike a scatter plot, it doesn't pull the view there
+    const far = await colour(5);
+    const count = await page.evaluate((want) => {
+      const c = document.querySelector('#graphCanvas');
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - want[0]) + Math.abs(d[i + 1] - want[1]) + Math.abs(d[i + 2] - want[2]) < 40) n++;
+      return n;
+    }, far);
+    assert.equal(count, 0, `the view stayed put (row 5's colour ${far})`);
     assert.deepEqual(errors, []);
     await ctx.close();
   },

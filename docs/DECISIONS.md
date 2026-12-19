@@ -2,6 +2,22 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Two-root exact forms by a sorted table; dots for x, y systems without moving the view (1.70.0)
+
+- Chosen: all a√s + b√t (s < t ≤ 30, |a|, |b| ≤ 6) in one sorted Float64Array, built on first use (~6 ms), and a binary
+  search per denominator; the roots are named by a loop only when the search hits. Rejected: the loop for every value
+  (0.36 ms per miss, tripling what every value row costs); a table of [value, i, j, a, b] rows sorted with a comparator
+  (20 ms to build).
+- Chosen: bounds 30 and 6 (and q ≤ 12): they cover sin and cos of the multiples of 15° that need two roots (15°, 75°,
+  105°, …) and 1/(√a ± √b) when b − a ≤ 12 (1/(√2 + √13) = (√13 − √2)/11; not 1/(√2 + √29)); each step out multiplies
+  the candidates and the chance of a false match. Fuzz: 0 false forms in 200,000 random decimals at SURD_TOL. Not
+  covered and not attempted: nested roots like sin 36° = √(10 − 2√5)/4 and cos 18°.
+- Chosen: memoise exactForm (512 numbers). Rejected: caching in calc.js per chip (several call sites; mathlib is the one
+  place that knows it is pure).
+- Chosen: a solve row in x and y is also a list of points, so it draws dots; but it is left out of the step that brings
+  off-screen data into view. Rejected: always revealing (a far solution would move the view off the curves being solved);
+  dots for other names (p, q aren't the graph's axes) or for 3 unknowns (no single picture).
+
 ## Systems of equations: a solve(…) row, elimination when linear, multi-start Newton otherwise (1.69.0)
 
 - Chosen: an explicit row `solve(eq, eq, …)`. Rejected: solving any group of rows automatically (which rows belong
