@@ -5,6 +5,32 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-19: eigenvalues, eig(A) (Inkwell 1.74.0)
+
+- What (Version 7 plan item 1, first half): `eig(A)` lists the eigenvalues of a real square matrix, complex ones too:
+  `eig([[2, 1], [1, 2]])` = [1, 3], `eig([[1, 2], [3, 4]])` = [−0.3722813233, 5.372281323] with exact forms
+  (5 ± √33)/2, `eig([[0, −1], [1, 0]])` = [−i, i] (drawn as two dots, 1.73.0), the 3×3 cyclic permutation gives the cube
+  roots of unity with exact forms −1/2 ± √3/2 i. Sorted by real part, then imaginary part (a conjugate pair lower first).
+  Repeated and defective ones (`eig(identity(3))` = [1, 1, 1], `[[2, 1], [0, 2]]` → [2, 2]); a companion matrix gives its
+  polynomial's roots. The result is a list like any other (`total(eig(A))` = trace, `eig(A)[2]`, `eig(A) + 1`).
+  - Exact forms of a list now include its complex items (`[sqrt(i), 2]` → √2/2 + √2/2 i, 2); before, a list with a complex
+    item had none.
+  - Help panel: `eig([[2, 1], [1, 2]])` in "Matrices". The editor sets `eig` as a function name.
+  - Not done: eigenvectors (plan item 1, second half).
+- Files: `lib/mathlib.js` (`eigenvalues(A)` after `rref`; `BUILTINS.eig`; `compile`'s `call` case throws `NeedComplex` for
+  `eig` so the row goes to `compileC`, whose `call` case works it out; `exactItems` split into `exactParts` and
+  `complexJoin`; `EXAMPLES`), `calc.js` (`OPERATOR_NAMES`), `manifest.json` (1.74.0), `tests/mathlib.test.js` (+1),
+  `tests/e2e/calc.e2e.js` (+1), README, docs.
+- Verified: `node --test tests/*.test.js timecheck/tests/planner.test.js`: 203 pass. Scratchpad `eigcheck.js`: 3,000
+  random matrices from 1×1 to 9×9 (whole numbers, decimals over 6 orders of size, triangular, symmetric): the eigenvalues'
+  sum, product and sum of squares against trace(A), det(A) and trace(A²), worst relative error 1.5·10⁻¹⁵; no symmetric
+  matrix gave a complex eigenvalue. Speed: a random 30×30 in 16 ms, 100×100 (the size limit) 47 ms. New e2e test alone
+  passes; every help example through the real editor and back gives the same result. Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 94 tests, all passed.
+- Not verified: badly conditioned or defective matrices beyond small ones (a defective eigenvalue is only good to about
+  √ε, ~10⁻⁸, as with any method).
+- Known issues: a sheet that used `eig` to mean e·i·g now gets eigenvalues (unless it defines a function `eig`).
+- Left: eigenvectors; complex matrices.
+
 ## 2026-12-19: complex lists; complex results drawn as dots (Inkwell 1.73.0)
 
 - What (the 1.72.0 entry's "Left" items 1 and 2):

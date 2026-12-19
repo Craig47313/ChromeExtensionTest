@@ -2,6 +2,19 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Eigenvalues by Hessenberg QR, not from the characteristic polynomial (1.74.0)
+
+- Chosen: balance, Hessenberg reduction and the Francis double-shift QR iteration (EISPACK's hqr). Backward stable;
+  repeated eigenvalues come out whole (identity → 1, 1, 1); 100×100 in under 50 ms. Rejected: the characteristic
+  polynomial (Faddeev–LeVerrier) and the 1.65.0 root finder: its coefficients lose digits fast as n grows, and a triple
+  root comes back as 0.999994 (error ~ ε^(1/3)).
+- Chosen name `eig` (MATLAB, NumPy's `eigvals` aside). Rejected: `eigenvalues` (long to type in a row); TI-84 has none.
+  Cost: `eig` typed to mean e·i·g changes meaning (rare; a sheet function named eig still wins).
+- Chosen: eigenvalues sorted by real part, then imaginary part, so a list is the same every time and a conjugate pair
+  sits together (−i before i). Rejected: by size (ties between ±λ are common).
+- Chosen: only eigenvalues for now; eigenvectors need a complex null space for complex eigenvalues (no complex matrices
+  yet), so they are the next step.
+
 ## Complex results are dots of the complex plane; complex lists only flat (1.73.0)
 
 - Chosen: a value or definition row whose result is complex (or a list with a complex item) is also drawn as a dot at

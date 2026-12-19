@@ -987,6 +987,39 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'eig(A) lists eigenvalues, exact where it can; complex ones are dots on the graph; eig types as a name (1.74.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['eig([[0, -2], [2, 0]])', 'eig([[1, 2], [3, 4]])', 'eig([[0, 1, 0], [0, 0, 1], [1, 0, 0]])', 'A = [[2, 1], [1, 2]]', '']);
+    const out = await extra(page);
+    assert.match(out[0], /^=\s*\[−2i, 2i\]/);
+    assert.match(out[1], /^=\s*\[−0\.372281, 5\.37228\]/, 'a list shows 6 digits; the exact form says the rest');
+    const title = (n) => page.$eval(`${row(n)} .row-exact`, (b) => b.title);
+    assert.match(await title(2), /\[\(5 - sqrt\(33\)\)\/2, \(5 \+ sqrt\(33\)\)\/2\]/);
+    assert.match(await title(3), /\[-1\/2 - sqrt\(3\)\/2i, -1\/2 \+ sqrt\(3\)\/2i, 1\]/, 'complex items have exact forms too');
+    assert.ok(await page.$(`${row(3)} .row-exact msqrt`), 'typeset with roots');
+    const graphable = (n) => page.$eval(`${row(n)} .row-icon`, (i) => i.classList.contains('graphable'));
+    assert.deepEqual([await graphable(1), await graphable(2), await graphable(3)], [true, false, true], 'real eigenvalues are a plain list');
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const want = await page.$eval(`${row(1)} .row-icon`, (e) => (getComputedStyle(e).color.match(/\d+/g) || []).slice(0, 3).map(Number));
+    for (const y of [2, -2]) {
+      const got = await pixel(0, y);
+      assert.ok(Math.abs(got[0] - want[0]) + Math.abs(got[1] - want[1]) + Math.abs(got[2] - want[2]) < 40, `a dot at (0, ${y}): ${got} vs ${want}`);
+    }
+    // typed: eig is one upright name
+    await typeIn(page, 5, 'eig(A');
+    assert.ok(await page.$(`${row(5)} .mq-operator-name`), 'eig set as a function name, not e·i·g');
+    assert.equal(await text(page, 5), 'eig(A)');
+    await until(async () => /^=\s*\[1, 3\]/.test((await extra(page))[4] || ''), { what: 'eig(A) = [1, 3]' });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

@@ -443,6 +443,24 @@ holds an API key.
 - Not supported yet: lists of lists and matrices of complex numbers, `sort`/filters/stats of complex lists, complex
   `solve(…)`, integrals or limits of complex expressions.
 
+### Eigenvalues (1.74.0; `eigenvalues(A)` after `rref` in `lib/mathlib.js`)
+
+- `eig(A)`: `eigenvalues(A)` returns [re, im] pairs sorted by re then im. Steps (EISPACK `balanc`, `elmhes`, `hqr` as in
+  Numerical Recipes, 0-indexed): balance (scale row i by 1/f and column i by f, f a power of 2, until no row/column pair
+  shrinks by 5%); reduce to upper Hessenberg by elimination with partial pivoting (multipliers are zeroed, not kept: only
+  eigenvalues are wanted); the Francis double-shift QR iteration with deflation when a subdiagonal is negligible next to
+  its neighbours (`|a[l][l−1]| + s === s`), an exceptional shift every 10 iterations, a MathError after 60 on one
+  eigenvalue. A 2×2 block with q = p² + w ≥ 0 gives two real ones (exactly 0 imaginary part), else a conjugate pair.
+  Non-finite entries give NaN pairs.
+- Wiring: `BUILTINS.eig` (raw; registers the name, arity 1). `compile`'s `call` case throws `NeedComplex` for `eig` (unless
+  the sheet defines a function `eig`), so every row using it is compiled by `compileC`, whose `call` case compiles the
+  argument with `compile` (a matrix reading a complex parameter: "eig takes a matrix of real numbers") and returns the
+  list as Complex values; `settle` turns real ones into numbers. So `eig(A)` is a value row, a list (drawn as dots when
+  an item is complex), and works in curves through `compileR` (`y = eig(A)[2] x`).
+- Errors: "eig takes a square matrix, not 3×2", "eig takes a matrix, like eig([[1, 2], [3, 4]])".
+- Exact forms: `exactItems` of a flat list with Complex items (1.74.0) passes each as its two parts (re, |im|) to
+  `exactParts` and joins them with `complexJoin` (the 1.72.0 joining). A matrix with Complex items still has none.
+
 ### Solutions remembered across evaluations (1.71.0; `SOLVE_MEMO`, `memoSolve`, `readsKey`, `solveKey` in `lib/mathlib.js`)
 
 - `InkMath.evaluate` runs on every edit and every frame of a playing slider, and before 1.71.0 solved every one-variable

@@ -13,7 +13,7 @@ Last updated: 2026-12-19.
    derivatives of Taylor polynomials, tidier products, d/dx of a quotient, exact multiples of e (1.68.0), systems of
    equations with solve(…) (1.69.0), two-root exact forms and a system's solutions as dots (1.70.0), solutions remembered
    across evaluations and a restricted function's polynomial fix (1.71.0), complex numbers with i (1.72.0), complex lists
-   and complex results drawn as dots (1.73.0).
+   and complex results drawn as dots (1.73.0), eigenvalues eig(A) (1.74.0).
 
 ## Next round (from the session report, Version 6, 2026-12-13; rough priority)
 
@@ -49,6 +49,8 @@ Earlier round: points of interest round 3 (1.32), copy graph as image (1.33), ta
 
 ## Done this session (2026-12-12), newest first
 
+- 1.74.0: `eig(A)`: eigenvalues of a real square matrix (Hessenberg QR), complex ones as dots; exact forms of complex list
+  items.
 - 1.73.0: complex lists (`[e^(2πik/5) for k = [1...5]]`, `|R|`, `R^5`, `product(R)`, `mean`, `R[2]`); a complex result is
   a dot at (re, im) on the graph, read in the keyboard trace as "3 + 4i, at (3, 4)"; `SETTLE` 1e-14.
 - 1.72.0: complex numbers: `(1 + 2i)(3 − i)`, `e^(iπ)` = −1, `|z|`, `arg`, `real`, `imag`, `conj`; complex definitions and

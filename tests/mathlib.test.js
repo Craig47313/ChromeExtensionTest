@@ -2136,6 +2136,40 @@ test('complex lists: comprehensions, list functions and settling round-off (1.73
   assert.equal(value('e^(2 pi i)'), 1);
 });
 
+test('eig(A): eigenvalues of a real matrix, complex ones too, with exact forms (1.74.0)', () => {
+  const rows = (texts) => M.evaluate(texts.map((text, id) => ({ id, text })));
+  const parts = (v) => v.map((z) => (typeof z === 'number' ? [z, 0] : [z.re, z.im]).map((n) => Math.round(n * 1e9) / 1e9 + 0));
+  assert.deepEqual(value('eig([[2, 1], [1, 2]])'), [1, 3]);
+  assert.deepEqual(parts(value('eig([[1, 2], [3, 4]])')), [[(5 - Math.sqrt(33)) / 2, 0], [(5 + Math.sqrt(33)) / 2, 0]].map((p) => p.map((n) => Math.round(n * 1e9) / 1e9)));
+  assert.deepEqual(M.exactItems(value('eig([[1, 2], [3, 4]])')), ['(5 - sqrt(33))/2', '(5 + sqrt(33))/2']);
+  // complex eigenvalues come in conjugate pairs, lower first; a list with complex items has exact forms too
+  assert.deepEqual(parts(value('eig([[0, -1], [1, 0]])')), [[0, -1], [0, 1]]);
+  const roots = value('eig([[0, 1, 0], [0, 0, 1], [1, 0, 0]])');
+  assert.deepEqual(M.exactItems(roots), ['-1/2 - sqrt(3)/2i', '-1/2 + sqrt(3)/2i', '1']);
+  // repeated, defective, zero, a companion matrix, and a row reading another
+  assert.deepEqual(value('eig(identity(3))'), [1, 1, 1]);
+  assert.deepEqual(value('eig([[2, 1], [0, 2]])'), [2, 2]);
+  assert.deepEqual(parts(value('eig([[0, 0, 0, -24], [1, 0, 0, 50], [0, 1, 0, -35], [0, 0, 1, 10]])')), [[1, 0], [2, 0], [3, 0], [4, 0]]);
+  const r = rows(['A = [[4, 1], [2, 3]]', 'E = eig(A)', 'total(E)', 'product(E)', 'eig(A) + 1', 'y = eig(A)[2] x']);
+  assert.deepEqual(r[1].value, [2, 5]);
+  assert.deepEqual([r[2].value, r[3].value], [7, 10]);
+  assert.deepEqual(r[4].value, [3, 6]);
+  near(at('y = eig([[4, 1], [2, 3]])[2] x', 2), 10);
+  // what it takes
+  assert.match(one('eig([[1, 2], [3, 4], [5, 6]])').message, /square matrix, not 3×2/);
+  assert.match(one('eig(3)').message, /eig takes a matrix/);
+  assert.match(one('eig([[1, i], [0, 1]])').message, /eig takes a matrix of real numbers/);
+  // checked against trace, det and trace(A²) on random matrices up to 9×9 in development; one here
+  const A = [[3, -1, 4, 1], [5, 9, -2, 6], [5, 3, 5, -8], [9, 7, 9, 3]];
+  const ev = value(`eig(${JSON.stringify(A)})`).map((z) => (typeof z === 'number' ? [z, 0] : [z.re, z.im]));
+  near(ev.reduce((s, [a]) => s + a, 0), 3 + 9 + 5 + 3);
+  near(ev.reduce((s, [, b]) => s + b, 0), 0);
+  const prod = ev.reduce(([pr, pi], [a, b]) => [pr * a - pi * b, pr * b + pi * a], [1, 0]);
+  near(prod[0], value(`det(${JSON.stringify(A)})`));
+  // eig is a function name in the editor
+  assert.equal(M.fromLatex(M.toLatex('eig(A)')), 'eig(A)');
+});
+
 test('the editor round trip: a piecewise after a term inside a sum stays in the sum (1.73.0)', () => {
   const back = (t) => M.fromLatex(M.toLatex(t));
   assert.equal(back('sum(2 {x < 1: 2, k}, k, 1, 3)'), 'sum(2{x<1:2,k}, k, 1, 3)');
