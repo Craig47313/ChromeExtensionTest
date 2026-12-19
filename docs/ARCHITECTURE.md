@@ -353,6 +353,46 @@ holds an API key.
   repeats; the 4 pieces nearest 0". All chips in `.row-solve` have `white-space: normal` (1.61.0: the nowrap minor chip
   was wider than the rows panel and made it scroll sideways; an e2e test checks `scrollWidth <= clientWidth`).
 
+### Systems of equations (1.69.0; `systemRow`, `solveSystem` … in `lib/mathlib.js` before `solveOne`; `_systemEl` in `calc.js`)
+
+- Row: `solve(eq, eq, …)`, a row of its own (`parseRow` checks `/^solve\s*\(/` before `~` and `=`). `systemParts` splits at
+  top-level commas (brackets of any kind count), throws "Nothing can come after solve(…)"; each part goes through
+  `splitRelation` and must be one `=` ("solve takes equations, like …"). At most `SYSTEM_MAX` = 6 equations. AST:
+  `{ kind: 'system', eqs: [{ t: 'bin', op: '-', a: lhs, b: rhs }] }`. `solve` is in `SPECIAL` (so RESERVED, and the editor's
+  operator names); in an expression `primary` throws "solve(…) goes on a row of its own".
+- Unknowns (`evaluateRows`, case `system`): x and y when used, plus `missingNames` of each equation (names nothing
+  defines); ordered x, y, z, then alphabetically; at most 6. Sliders, other rows' variables and functions are constants.
+  Each side is compiled with the unknowns as params; `F(v)` = lhs − rhs per equation (a list or matrix side → "solve works
+  with numbers, not lists"), `size(v)` = |lhs| + |rhs|. Result `res.system = { vars, points: [[…]], linear?, none?, infinite?,
+  more? }`, kind `system` (not graphable, so no row icon).
+- `linearSystem(F)`: coefficients by central differences over ±1024 (exact for linear F; a wide step keeps the round-off of
+  a large constant small beside them), then F at `SYSTEM_PROBES` (two near 0, one at ~±2000) must match the linear
+  prediction within 1e-9·Σ|a_ij v_j| + 64ε(|f0| + |F| + Σ). The far probe is what rejects x² + y² = 10¹⁴, whose constant hid
+  x² near 0. All-zero coefficients: infinite if F(0) = 0 else none. `elimSystem(A, b, tol)` (Gauss–Jordan, partial
+  pivoting, pivot ≤ tol·max|A| is zero; consistent when the leftover b's ≤ 1e-9·max(|b|, |A|)) → rank: < n infinite; one
+  refinement step; `snapPoint`. Note the name: `eliminate` is the matrix code's function at the top of the file.
+- `newtonSystem(F, size, n)` (needs m = n, else "Equations that aren’t linear need as many equations as unknowns"):
+  starts from `systemStarts(n)`: n = 1: 41 points in ±20 and ±100…±10⁶; n = 2: 13×13 in ±12 and 5×5 in ±100; n = 3: 6³ in
+  ±9; else 240 seeded random points in ±10; grids are shifted by 0.1234 steps so symmetric systems don't start on a
+  singular point. Each start: ≤ 80 Newton steps, Jacobian by central differences (h = 6e-6·max(1, |x|)), a damped
+  least-squares step (JᵀJ + 10⁻⁶·max diag) when J is rank-deficient, the step halved (≤ 30 times) until ‖F‖₂ falls; it
+  stops early near an already-found solution. A point counts when every |F_i| ≤ 1e-9·size_i + 1e-14; duplicates within
+  1e-6·(1 + |x|) are dropped; `singular` is rank(J) < n at tolerance 1e-7. ≥ 3 solutions all singular → `infinite` (a
+  whole curve: x² + y² = 1 and 2x² + 2y² = 2). No new start after `SYSTEM_MS` = 150 ms.
+- Snapping (`snapPoint(v, zero, digits)`): a coordinate rounded to `digits` figures is used only if it is then a short
+  decimal (≤ 6 figures: 2, 0.75), so 1.9999999999999996 → 2 but (3 − √5)/2 keeps all its digits for `exactForm`'s surd
+  test; |x| ≤ zero·max(|v|, 1) → 0. For Newton points the snapped point must still pass the residual test: zero 1e-5 then
+  1e-12, and at a singular point digits 8 before 12 (a tangent meeting is only found to ~1e-8; its residual can be exactly
+  0 unrounded, so 8 must come first).
+- More than `SYSTEM_SHOWN` = 12 → keep those with every |value| ≤ `SYSTEM_NEAR` = 12 (the dense grid; far ones Newton
+  happened to reach leave gaps), `more: true`.
+- Display (`_systemEl`, `.row-solve.row-system`): ≤ 3 points one chip each, `x = 2, y = 1`, each value followed by
+  `.note` ` = exact`; more as one `.solve-list` chip `(x, y) = (−19π/6, 0.5), …` (exact forms, else 6 figures); minor chips
+  for none / infinite / more. Title: "A linear system, solved exactly by elimination" or "Found by Newton’s method from many
+  starting points near 0; solutions far from 0 can be missed". Names through `showName` (x_1 → x₁).
+- LaTeX: `toLatex` writes `\operatorname{solve}\left(…\right)` with each part through `toLatex`; `fromLatex` needs nothing
+  new. `toLatex` / `typesetPlain` no longer treat `sqrt(x) = y` (a reserved name with parameters) as a definition.
+
 ### Symbolic results: how derivatives are written (`add`, `sub`, `neg`, `mul`, `div`, `pow`, `simp` before `derive` in `lib/mathlib.js`)
 
 - `derive` and `simp` build results with these smart constructors, not raw nodes, so results read like hand-written

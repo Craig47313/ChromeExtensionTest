@@ -97,7 +97,7 @@
   // How a table's y column is drawn (saved on the column only when it differs from the default).
   // MathQuill: letters that become a symbol as soon as they are typed, and words set upright as one function name
   const AUTO_COMMANDS = ['pi', 'tau', 'phi', 'theta', 'sqrt', 'int', 'infty', 'sum', 'prod'];
-  const OPERATOR_NAMES = 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius erf normalpdf normalcdf invNorm binompdf binomcdf poissonpdf poissoncdf geometpdf geometcdf tpdf tcdf invT invnorm invt chisqpdf chisqcdf Fpdf Fcdf fpdf fcdf invBinom invPoisson invChisq invF invbinom invpoisson invchisq invf ttest ztest proptest chisqgof tinterval zinterval propinterval det inv transpose rref trace dim identity chisqtest isprime isPrime factor divisors primes dot cross crossP dotP norm unit angle lim taylor'.split(' ');
+  const OPERATOR_NAMES = 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius erf normalpdf normalcdf invNorm binompdf binomcdf poissonpdf poissoncdf geometpdf geometcdf tpdf tcdf invT invnorm invt chisqpdf chisqcdf Fpdf Fcdf fpdf fcdf invBinom invPoisson invChisq invF invbinom invpoisson invchisq invf ttest ztest proptest chisqgof tinterval zinterval propinterval det inv transpose rref trace dim identity chisqtest isprime isPrime factor divisors primes dot cross crossP dotP norm unit angle lim taylor solve'.split(' ');
   // An auto-command inside a longer name: MathQuill makes the symbol as soon as its letters are typed, so intercept became
   // ∫ercept, product Πuct and tinterval t∫erval. While the letters before the caret plus the typed one still start a longer
   // name, the letter is written plainly (write() runs no auto-commands) and remembered in e.held; when the next key doesn't
@@ -1621,6 +1621,7 @@
       if (res.regression) extra.appendChild(this._fitEl(res.regression, row));
       if (res.kind === 'histogram' || res.kind === 'boxplot') extra.appendChild(this._statsEl(res));
       if (res.solutions) extra.appendChild(this._solveEl(res.solutions));
+      if (res.system) extra.appendChild(this._systemEl(res.system));
       if (res.symbolic && res.kind !== 'error') extra.appendChild(el('div', { class: 'row-sym', title: 'The derivative, worked out', html: `<span class="eq">=</span>${InkMath.toMathML(res.symbolic)}` }));
       if (res.kind === 'value' || (res.kind === 'def' && res.value !== undefined)) {
         const matrix = InkMath.isMatrix(res.value);
@@ -1740,6 +1741,30 @@
       } else chip([v(), ` = ${cx.map((z) => complexText(z, 6)).join(', ')}`], ' solve-list solve-complex');
       if (sol.more) chip(`there are more; these are the ${sol.values.length} nearest 0`, ' minor');
       if (!sol.all && !sol.values.length && !(sol.stretches || []).length) chip('no real solution', ' minor');
+      return wrap;
+    }
+
+    // Under solve(…) (1.69.0): one chip per solution, x = 2, y = 1, each value followed by its exact form when it has one; more
+    // than 3 as one list of points at 6 figures (exact forms instead where they exist); or that there is none, or infinitely
+    // many. The title says how they were found: elimination is complete, the Newton search near 0 may miss far ones.
+    _systemEl(sys) {
+      const title = sys.linear ? 'A linear system, solved exactly by elimination' : 'Found by Newton’s method from many starting points near 0; solutions far from 0 can be missed';
+      const wrap = el('div', { class: 'row-fit row-report row-solve row-system', title });
+      const chip = (kids, cls = '') => wrap.append(el('span', { class: `fit-item${cls}` }, kids), ' ');
+      const name = (n) => el('i', {}, showName(n));
+      const exact = (r) => InkMath.exactForm(r);
+      const { vars, points } = sys;
+      if (sys.infinite) chip(sys.linear ? 'infinitely many solutions: the equations don’t fix every unknown' : 'infinitely many solutions: the equations meet along a whole curve', ' minor');
+      else if (!points.length) chip(sys.linear ? 'no solution: the equations contradict each other' : 'no solution found near 0', ' minor');
+      else if (points.length <= 3) {
+        for (const p of points) chip(p.flatMap((r, i) => [i ? ', ' : '', name(vars[i]), ` = ${InkMath.format(r)}`, exact(r) ? el('span', { class: 'note' }, ` = ${exactText(exact(r))}`) : '']));
+      } else {
+        const num = (r) => (exact(r) ? exactText(exact(r)) : InkMath.format(r, 6));
+        const list = points.map((p) => (vars.length === 1 ? num(p[0]) : `(${p.map(num).join(', ')})`)).join(', ');
+        const head = vars.length === 1 ? [name(vars[0])] : ['(', ...vars.flatMap((n, i) => (i ? [', ', name(n)] : [name(n)])), ')'];
+        chip([...head, ` = ${list}${sys.more ? ', …' : ''}`], ' solve-list');
+      }
+      if (sys.more) chip('there are more; these are the ones near 0', ' minor');
       return wrap;
     }
 

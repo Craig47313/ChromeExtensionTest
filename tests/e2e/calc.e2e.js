@@ -826,6 +826,29 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'solve(…) lists a system’s solutions under the row, and types as a name in the editor (1.69.0)'() {
+    const { ctx, page, errors } = await openInkwell({ width: 1100 });
+    await openCalc(page, ['', 'solve(x^2 + y^2 = 25, y = x + 1)', 'solve(x + y = 1, 2x + 2y = 3)', 'solve(x y = 1, x + y = 3)', 'solve(y = sin(x), y = 0.5)']);
+    await typeIn(page, 1, 'solve(2x+y=5,x-y=1');
+    await page.waitForTimeout(400);
+    assert.equal(await text(page, 1), 'solve(2x+y=5,x-y=1)');
+    assert.ok(await page.$eval(`${row(1)} .row-mq`, (m) => [...m.querySelectorAll('.mq-operator-name')].map((o) => o.textContent).join('').startsWith('solve')), 'solve is an operator name');
+    const chips = (n) => page.$$eval(`${row(n)} .row-system .fit-item`, (c) => c.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    const title = (n) => page.$eval(`${row(n)} .row-system`, (w) => w.title);
+    assert.deepEqual(await chips(1), ['x = 2, y = 1']);
+    assert.equal(await title(1), 'A linear system, solved exactly by elimination');
+    assert.deepEqual(await chips(2), ['x = −4, y = −3', 'x = 3, y = 4']);
+    assert.match(await title(2), /Newton’s method/);
+    assert.deepEqual(await chips(3), ['no solution: the equations contradict each other']);
+    // exact forms after each value; many solutions as one list of points with "there are more"
+    assert.deepEqual(await chips(4), ['x = 0.3819660113 = (3 − √5)/2, y = 2.618033989 = (3 + √5)/2', 'x = 2.618033989 = (3 + √5)/2, y = 0.3819660113 = (3 − √5)/2']);
+    assert.deepEqual(await chips(5), ['(x, y) = (−19π/6, 0.5), (−11π/6, 0.5), (−7π/6, 0.5), (π/6, 0.5), (5π/6, 0.5), (13π/6, 0.5), (17π/6, 0.5), …', 'there are more; these are the ones near 0']);
+    // the row draws nothing: no show/hide icon
+    assert.equal(await page.$eval(`${row(1)} .row-icon`, (i) => i.getAttribute('aria-hidden')), 'true');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

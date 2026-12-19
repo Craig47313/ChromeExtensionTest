@@ -1851,3 +1851,62 @@ test('derivatives of Taylor polynomials, products with one number in front, d/dx
   assert.equal(ex('pi'), 'pi');
   for (const t of ['e + 1', 'e^2', '1/e', '101e']) assert.equal(ex(t), null, t);
 });
+
+test('systems of equations: solve(eq, eq, …), linear ones by elimination, others by Newton from many starts (1.69.0)', () => {
+  const sys = (t, rows = []) => {
+    const r = M.evaluate([...rows, t].map((text) => ({ text }))).at(-1);
+    return r.kind === 'error' ? r.message : r.system;
+  };
+  const near = (a, b, tol = 1e-12) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} ≈ ${b}`);
+  // linear: one solution, none, infinitely many
+  assert.deepEqual(sys('solve(2x + y = 5, x - y = 1)'), { vars: ['x', 'y'], points: [[2, 1]], linear: true });
+  assert.deepEqual(sys('solve(x + y + z = 6, 2x - y + z = 3, x + 2y - z = 2)').points, [[1, 2, 3]]);
+  assert.deepEqual(sys('solve(0.1x + 0.2y = 0.3, x - y = 0)').points, [[1, 1]], 'round-off snapped: 1, not 0.9999999999999998');
+  assert.equal(M.exactForm(sys('solve(x + 2y = 1, x - y = 0)').points[0][0]), '1/3');
+  assert.deepEqual(sys('solve(x + y = 1, 2x + 2y = 3)'), { vars: ['x', 'y'], points: [], linear: true, none: true });
+  assert.deepEqual(sys('solve(x + y = 1, 2x + 2y = 2)'), { vars: ['x', 'y'], points: [], linear: true, infinite: true });
+  assert.equal(sys('solve(2x + y = 5)').infinite, true, 'fewer equations than unknowns');
+  assert.equal(sys('solve(x - x = 3)').none, true);
+  assert.deepEqual(sys('solve(x + y = 1e14, x - y = 0)').points, [[5e13, 5e13]]);
+  // sliders and other rows are numbers; the other names are the unknowns, x, y, z first
+  assert.deepEqual(sys('solve(a x + y = 5, x - y = 1)', ['a = 3']).points, [[1.5, 0.5]]);
+  assert.deepEqual(sys('solve(p + q = 10, p - q = 4)'), { vars: ['p', 'q'], points: [[7, 3]], linear: true });
+  assert.deepEqual(sys('solve(x_1 + x_2 = 3, x_1 - x_2 = 1)').vars, ['x_1', 'x_2']);
+  assert.deepEqual(sys('solve(z + x = 2, x - z = 0, y = 4)').vars, ['x', 'y', 'z']);
+  // a big constant doesn't make x² + y² look linear: the probes far out catch it
+  const big = sys('solve(x^2 + y^2 = 1e14, y = x)');
+  assert.equal(big.linear, undefined);
+  near(big.points[1][0], Math.sqrt(5e13));
+  // curves
+  assert.deepEqual(sys('solve(x^2 + y^2 = 25, y = x + 1)'), { vars: ['x', 'y'], points: [[-4, -3], [3, 4]] });
+  assert.equal(M.exactForm(sys('solve(x y = 1, x + y = 3)').points[0][0]), '(3 - sqrt(5))/2', 'not rounded, so the exact form survives');
+  assert.deepEqual(sys('solve(y = x^2, y = 0)').points, [[0, 0]], 'a tangent meeting, snapped to 0');
+  assert.deepEqual(sys('solve(x^2 + y^2 + z^2 = 3, x + y + z = 3, x - y = 0)').points, [[1, 1, 1]], 'a sphere touching a plane');
+  assert.deepEqual(sys('solve(x^3 = y, y = x)').points, [[-1, -1], [0, 0], [1, 1]]);
+  near(sys('solve(x = cos(y), y = x)').points[0][0], 0.7390851332151607);
+  assert.deepEqual(sys('solve(x^2 = 2)').points.map((p) => M.exactForm(p[0])), ['-sqrt(2)', 'sqrt(2)']);
+  assert.deepEqual(sys('solve(x^2 + y^2 = 1, x^2 + y^2 = 4)'), { vars: ['x', 'y'], points: [], none: true });
+  assert.deepEqual(sys('solve(x^2 + y^2 = 1, 2x^2 + 2y^2 = 2)'), { vars: ['x', 'y'], points: [], infinite: true });
+  // infinitely many, periodic: the ones the dense starts cover (|x| ≤ 12), and "more"
+  const periodic = sys('solve(y = sin(x), y = 0.5)');
+  assert.equal(periodic.more, true);
+  assert.ok(periodic.points.every((p) => Math.abs(p[0]) <= 12 && p[1] === 0.5));
+  near(periodic.points.find((p) => p[0] > 0)[0], Math.PI / 6);
+  // errors are the row's
+  assert.match(sys('solve(x^2 + y = 1)'), /as many equations as unknowns/);
+  assert.match(sys('solve(x + y < 1)'), /solve takes equations/);
+  assert.match(sys('2 + solve(x = 1)'), /a row of its own/);
+  assert.match(sys('solve(x = 1) + 2'), /Nothing can come after/);
+  assert.match(sys('solve(3 = 3)'), /Nothing to solve for/);
+  assert.match(sys('solve(L x = 1)', ['L = [1, 2]']), /numbers, not lists/);
+  assert.match(sys('solve = 3'), /built-in name/);
+  // the editor: LaTeX both ways; and an equation like sqrt(x) = y is not a definition of sqrt (it showed s·q·r·t(x) = y)
+  assert.equal(M.toLatex('solve(2x + y = 5, x - y = 1)'), '\\operatorname{solve}\\left(2x+y=5,x-y=1\\right)');
+  assert.equal(M.fromLatex('\\operatorname{solve}\\left(2x+y=5,x-y=1\\right)'), 'solve(2x+y=5,x-y=1)');
+  assert.equal(M.toLatex('sqrt(x) = y'), '\\sqrt{x}=y');
+  assert.equal(M.toLatex('sin(x) = cos(y)'), '\\sin\\left(x\\right)=\\cos\\left(y\\right)');
+  // a curve system stays quick (the search stops starting points after 150 ms)
+  const t0 = Date.now();
+  sys('solve(x^2 + y^2 + z^2 = 3, x + y + z = 3, x - y = 0)');
+  assert.ok(Date.now() - t0 < 1000);
+});

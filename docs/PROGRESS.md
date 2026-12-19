@@ -5,6 +5,36 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-19: systems of equations, solve(eq, eq, …) (Inkwell 1.69.0)
+
+- What (Version 6 plan item 1): a row `solve(2x + y = 5, x - y = 1)` lists x = 2, y = 1 under it; up to 6 equations and 6
+  unknowns. Linear systems are solved exactly by elimination and say "no solution: the equations contradict each other" or
+  "infinitely many solutions"; others (circles, sin, xy = 1) by Newton's method from a grid of starting points near 0.
+  Each value gets its exact form ((3 − √5)/2, −19π/6); more than 3 solutions are one list; a periodic system shows the ones
+  with every value within ±12 and "there are more". The unknowns: x and y when used, then any name nothing defines (p, q,
+  a_1); sliders and other rows are numbers. Not drawn on the graph (the curves' own rows already show where they cross).
+- Also fixed: `toLatex` and `typesetPlain` read `sqrt(x) = y`, `sin(x) = cos(y)` as definitions of sqrt and sin (LHS_RE
+  matched), so the editor showed s·q·r·t(x) = y; now a reserved name with parameters is an equation, as in `parseRow`.
+- Found while building: the solver's elimination was first called `eliminate`, the name of the matrix code's function;
+  renamed `elimSystem` (both are top-level declarations in the same IIFE).
+- Files: `lib/mathlib.js` (`SPECIAL` has `solve`; `systemParts`, `systemRow`, `SYSTEM_MAX`; `parseRow`; `primary` throws
+  for solve inside an expression; the `system` case in `evaluateRows`; `solveSystem`, `linearSystem`, `newtonSystem`,
+  `elimSystem`, `snapPoint`, `systemStarts`, `jacobian`, `SYSTEM_*`; `toLatex`; the help example), `calc.js`
+  (`OPERATOR_NAMES` has solve; `_systemEl`; `_renderExtra`), `manifest.json` 1.69.0. ARCHITECTURE (new section); DECISIONS;
+  PLAN; README.
+- Verified: unit tests 194 pass (+1: the linear cases (one, none, infinitely many, round-off, 10¹⁴, a slider, other
+  names, x_1), x² + y² = 10¹⁴ not taken for linear, circle and line, xy = 1 keeping (3 − √5)/2, tangent meetings snapped
+  to 0 and (1, 1, 1), x³ = x, x = cos y, x² = 2, no and infinitely many curve solutions, sin x = 0.5 with "more", every
+  error, LaTeX both ways and the sqrt(x) = y fix, a time bound). E2E: calc.e2e +1 (typed `solve(2x+y=5,x-y=1` in the editor
+  as an operator name; the chips and titles of five rows; no show/hide icon). Looked at a screenshot of the five rows at
+  1100 px: chips wrap inside the rows panel. Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 88 tests, all passed.
+- Timing (node, this container): linear systems ≤ 4 ms; curve systems 2–20 ms with two unknowns, ~50 ms for the 3-unknown
+  tangent case; the Newton search stops starting new points after `SYSTEM_MS` = 150 ms.
+- Not verified: how it feels on a slow laptop with a slider in a curve system (the row is solved again every frame).
+- Known: the Newton search can miss solutions far from 0 (the title says so); for more than 2 unknowns the starts are
+  sparser (6³ grid, or 240 random points for 4–6). Infinitely many is decided for curves only when at least 3 solutions
+  were found and the Jacobian is singular at all of them.
+
 ## 2026-12-13: derivatives of Taylor polynomials, tidier products, d/dx of a quotient, exact multiples of e (Inkwell 1.68.0)
 
 - What, from the Version 6 plan ("Calculus on Taylor polynomials", part of "More exact forms"):

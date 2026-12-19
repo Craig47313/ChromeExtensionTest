@@ -2,6 +2,19 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Systems of equations: a solve(…) row, elimination when linear, multi-start Newton otherwise (1.69.0)
+
+- Chosen: an explicit row `solve(eq, eq, …)`. Rejected: solving any group of rows automatically (which rows belong
+  together is a guess; the graph already marks where curves cross). Rejected: braces `{eq, eq}` (taken by restrictions and
+  piecewise).
+- Chosen: test linearity numerically (differences, then three probes, one far out) and solve linear systems by
+  elimination, so they are complete: one, none or infinitely many. Rejected: symbolic linearity from the AST (sliders,
+  user functions and builtins of constants make it long; numbers already settle it).
+- Chosen: Newton from a fixed grid of starts with a time budget, honest in the title that far solutions can be missed.
+  Rejected: interval or homotopy methods (complete but much more code and time per keystroke); reusing the graph's
+  crossing search (works only for two unknowns in the visible window).
+- Chosen: no rounding of irrational coordinates (only short decimals snap), so exact forms like (3 − √5)/2 still match.
+
 ## Derivatives through taylor, and how products are written (1.68.0)
 
 - Chosen: write each taylor(…) out as its polynomial before differentiating (`writeTaylor`), then use the ordinary

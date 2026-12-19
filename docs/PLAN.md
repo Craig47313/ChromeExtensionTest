@@ -3,18 +3,20 @@
 What is being worked on now, what is queued, and why. Update it when a task starts or finishes. History lives in
 `PROGRESS.md`; how things work lives in `ARCHITECTURE.md`. This file is the "what next".
 
-Last updated: 2026-12-13.
+Last updated: 2026-12-19.
 
 ## Now
 
 1. Nothing in progress. Next: see "Next round" below; items 1–3 are done, the rest need a person or a decision. Found and done
    outside the list: piecewise functions (1.51.0), probability distributions with the TI-84 names (1.52.0), χ² and F, braces
    read aloud (1.53.0), open and filled dots at piecewise boundaries (1.54.0), inverse χ², F, binomial and Poisson (1.55.0), tests and intervals (1.56.0), matrices (1.57.0), exact values beside decimals (1.58.0), primes, factoring and vectors (1.59.0), solutions under one-variable equations (1.60.0) and inequalities (1.61.0), limits (1.62.0; also fixed typed det(A)), exact lists and matrices (1.63.0), Taylor polynomials (1.64.0), complex solutions of polynomial equations (1.65.0), exact forms of quadratic surds like (3 − √5)/2 (1.66.0), polynomial solutions and inequalities at any size (1.67.0),
-   derivatives of Taylor polynomials, tidier products, d/dx of a quotient, exact multiples of e (1.68.0).
+   derivatives of Taylor polynomials, tidier products, d/dx of a quotient, exact multiples of e (1.68.0), systems of
+   equations with solve(…) (1.69.0).
 
 ## Next round (from the session report, Version 6, 2026-12-13; rough priority)
 
-1. Systems of equations: two rows like 2x + y = 5 and x − y = 1 list (x, y); exactly for linear systems, numerically for curves.
+1. ~~Systems of equations~~ done in 1.69.0 as `solve(2x + y = 5, x − y = 1)` (exact when linear, Newton for curves).
+   Follow-ups: draw a system's solutions as dots when the unknowns are x and y; solve rows in a worker (item 4).
 2. ~~Calculus on Taylor polynomials~~ done in 1.68.0 (d/dx taylor(…), T′(x); e in coefficients).
 3. More exact forms: two roots (cos 15° = (√6 + √2)/4). Multiples of e done in 1.68.0.
 4. Solve rows in a worker while a slider plays (3–14 ms per row per frame now).
@@ -40,6 +42,8 @@ Earlier round: points of interest round 3 (1.32), copy graph as image (1.33), ta
 (1.35), small parser gaps (1.35, 1.36, 1.38), fit over part of the data (1.37).
 
 ## Done this session (2026-12-12), newest first
+
+- 1.69.0: `solve(eq, eq, …)`: systems of up to 6 equations, exact when linear, Newton for curves, exact forms; the editor no longer shows sqrt(x) = y as s·q·r·t.
 
 - 1.68.0: d/dx taylor(…) and T′(x); 6x(x² + 1)², x²/2, no ln(e); d/dx 1/x is −1/x² (was 0), also typed in the editor; exact e, e/2.
 - Session report republished as Version 6 (1.61–1.67, new plan).
