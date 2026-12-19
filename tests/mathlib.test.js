@@ -1953,3 +1953,84 @@ test('exact forms with two square roots, (a√s + b√t)/q; a system in x and y 
     assert.equal(last(t).kind, 'system', t);
   }
 });
+
+test('solutions are remembered by what the row reads: worked out again only when that changes (1.71.0)', () => {
+  const ev = (rows, opts) => M.evaluate(rows.map((text, i) => ({ id: i, text })), opts);
+  const sols = (rows, opts) => ev(rows, opts).map((r) => r.solutions || r.system || null);
+  const sheet = ['a = 2', 'x^5 - 3x + a = 1', 'sin(x) = 0.3', 'solve(x^2 + y^2 = 25, y = x + 1)', 'x^2 < a', 'solve(p + q = a, p - q = 1)'];
+  let t0 = performance.now();
+  const first = sols(sheet);
+  const cold = performance.now() - t0;
+  t0 = performance.now();
+  const again = sols(sheet);
+  const warm = performance.now() - t0;
+  assert.deepEqual(again, first);
+  assert.ok(warm < cold / 3, `again ${warm.toFixed(2)} ms, first ${cold.toFixed(2)} ms`);
+  // what a row gets is its own copy: changing it changes nothing next time
+  again[2].values.push(99);
+  again[3].points.length = 0;
+  assert.deepEqual(sols(sheet), first);
+  // a slider the row reads: new solutions; rows that don't read it keep theirs
+  const moved = sols(['a = 3', ...sheet.slice(1)]);
+  assert.deepEqual(moved[4].pieces.map((p) => [p.lo, p.hi].map((v) => Math.abs(v).toFixed(12))), [['1.732050807569', '1.732050807569']]);
+  assert.deepEqual(moved[5].points, [[2, 1]]);
+  assert.deepEqual(moved[2], first[2]);
+  assert.notDeepEqual(moved[1].values, first[1].values);
+  // through a function, its restriction, a fit, the angle unit and a random seed
+  assert.deepEqual(sols(['f(x) = x^2 - 4', '0 = f(x)'])[1].values, [-2, 2]);
+  assert.deepEqual(sols(['f(x) = x^2 - 9', '0 = f(x)'])[1].values, [-3, 3]);
+  assert.deepEqual(sols(['f(x) = x {x > 0}', 'f(x) = x^2 - 4', '0 = f(x)'])[2], null, 'a name defined twice: an error, not a remembered answer');
+  assert.deepEqual(sols(['g(x) = x - 1 {x > 0}', '0.5 = g(x)'])[1].values, [1.5]);
+  assert.deepEqual(sols(['g(x) = x - 1 {x > 2}', '0.5 = g(x)'])[1].values, []);
+  const fit = (ys) => sols(['x_1 = [1, 2, 3]', `y_1 = [${ys}]`, 'y_1 ~ m x_1', 'm x = 1'])[3].values[0];
+  assert.ok(Math.abs(fit('2, 4, 6') - 0.5) < 1e-9 && Math.abs(fit('3, 6, 9') - 1 / 3) < 1e-9, 'a fitted m read by the row');
+  const deg = (angle) => sols(['sin(x) = 0.5'], { angle })[0].values.filter((v) => v > 0)[0];
+  assert.ok(Math.abs(deg('rad') - Math.PI / 6) < 1e-9 && Math.abs(deg('deg') - 30) < 1e-9);
+  const rnd = (seed) => M.evaluate([{ id: 2, text: 'x^2 = 1 + random()', seed }])[0].solutions.values[1];
+  assert.notEqual(rnd(1), rnd(2));
+  // a name that can't be read (it depends on itself): no memo, the row solves as it always did
+  assert.doesNotThrow(() => ev(['b = b + 1', 'x^2 = b']));
+  // (found while testing) a function with a restriction isn't taken for its polynomial: before, 3 = g(x) listed −2 and
+  // g(x) < 3 found nothing
+  assert.deepEqual(sols(['g(x) = x^2 - 1 {x > 0}', '3 = g(x)'])[1].values, [2]);
+  assert.deepEqual(sols(['g(x) = x^2 - 1 {x > 0}', 'h(x) = 2g(x)', '6 = h(x)'])[2].values, [2], 'through another function');
+  assert.deepEqual(sols(['g(x) = x^2 - 1 {x > 0}', 'g(x) < 3'])[1].pieces, [{ lo: 0, hi: 2, loIn: false, hiIn: false }]);
+  assert.equal(sols(['g(x) = x^2 + 1 {x > 0}', '0 = g(x)'])[1].complex, undefined, 'no complex pairs either');
+  assert.deepEqual(sols(['g(x) = x^2 - 1', '3 = g(x)'])[1].values, [-2, 2], 'without a restriction it still is a polynomial');
+});
+
+test('the editor round trip, text → LaTeX → text, keeps the value: fixes found by fuzzing the row language (1.71.0)', () => {
+  const back = (t) => M.fromLatex(M.toLatex(t));
+  const value = (t, x = 2) => {
+    const r = M.evaluate([{ id: 0, text: 'k = 0.5' }, { id: 1, text: 'b = 2' }, { id: 2, text: t }])[2];
+    return r.kind === 'value' ? r.value : r.fn ? r.fn(x) : `${r.kind}: ${r.message}`;
+  };
+  // an exponent in braces is bracketed unless it is one number or one letter: the editor's e^{kx} was e^kx = e^k·x
+  assert.equal(M.fromLatex('y=e^{kx}'), 'y=e^(kx)');
+  assert.equal(M.fromLatex('y=2^{3x}'), 'y=2^(3x)');
+  assert.equal(value(M.fromLatex('y=e^{kx}')), Math.E);
+  assert.equal(value(M.fromLatex('y=2^{3x}')), 64);
+  for (const [l, t] of [['x^{2}', 'x^2'], ['x^{n}', 'x^n'], ['2^{0.5}', '2^0.5'], ['x_{12}', 'x_12'], ['x^{-1}', 'x^(-1)'], ['x^{ab}', 'x^(ab)']]) assert.equal(M.fromLatex(l), t);
+  // a sum or product inside brackets or bars ends at the closing one; a restriction or a piecewise part after it isn't in it
+  assert.equal(M.fromLatex('\\sin\\left(\\sum_{n=1}^{3}n\\right)'), 'sin(sum(n, n, 1, 3))');
+  assert.equal(M.fromLatex('\\left(\\sum_{n=1}^{3}n\\right)^{2}'), '(sum(n, n, 1, 3))^2');
+  assert.equal(M.fromLatex('\\left|\\sum_{n=1}^{3}\\left|n-2\\right|\\right|'), '|sum(|n-2|, n, 1, 3)|');
+  assert.equal(M.fromLatex('\\sum_{n=1}^{10}x\\left\\{x<2\\right\\}'), 'sum(x, n, 1, 10){x<2}');
+  assert.equal(M.fromLatex('\\left\\{x<2:1,\\sum_{n=1}^{10}2\\right\\}'), '{x<2:1,sum(2, n, 1, 10)}');
+  assert.equal(M.fromLatex('\\sin\\left(\\lim_{x\\to 0}x\\right)'), 'sin(lim(x, x, 0))');
+  // integrals: d/dx inside, ∫∫ … dxdx, a Σ as the integrand, a command before dx
+  assert.equal(M.fromLatex('\\int_{0}^{1}\\frac{d}{dx}x^{2}dx'), 'int(d/dx x^2, x, 0, 1)');
+  assert.equal(M.fromLatex('\\int_{0}^{1}\\int_{0}^{1}xydxdy'), 'int(int(xy, x, 0, 1), y, 0, 1)');
+  assert.equal(M.fromLatex('\\int_{0}^{1}\\sum_{n=1}^{3}ndx'), 'int(sum(n, n, 1, 3), x, 0, 1)');
+  assert.equal(M.toLatex('int(pi, x, 0, 1)'), '\\int_{0}^{1}\\pi dx');
+  // text the editor gets back gives the same value
+  for (const t of ['int(pi, x, 0, 1)', 'round(sum(n, n, 1, 3))', 'abs(sum(n - 3, n, 1, 3))', 'sum(n, n, 1, 3) b', 'prod(2, k, 1, 3) * (b)',
+    'int(sum(n, n, 1, 3), x, 0, 1)', 'int(int(b, x, 0, b), x, 0, b)', 'int(d/dx x^2, x, 0, 1)', '(d/dx x^2) * x', 'sin(1)^b', 'log(100)^b', 'cos(1)^-2',
+    'e^(k x)', 'sin(x)^2', 'exp(100 x)']) {
+    const [u, v] = [value(back(t)), value(t)];
+    assert.ok(typeof v === 'number' && Math.abs(u - v) <= 1e-12 * Math.abs(v), `${t} → ${M.toLatex(t)} → ${back(t)}: ${u} vs ${v}`);
+  }
+  // sin²(x) style only for a plain whole power
+  assert.equal(M.toLatex('sin(x)^2'), '\\sin^{2}\\left(x\\right)');
+  assert.equal(M.toLatex('sin(x)^b'), '\\sin\\left(x\\right)^{b}');
+});

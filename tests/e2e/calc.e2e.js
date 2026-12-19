@@ -893,6 +893,29 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'a function’s restriction holds in the solutions of rows that call it; solutions follow the sliders they read; a typed exponent stays whole (1.71.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['g(x) = x^2 - 1 {x > 0}', '3 = g(x)', 'g(x) < 3', 'a = 2', 'x^2 = a', '']);
+    const solve = (n) => page.$$eval(`${row(n)} .row-solve .fit-item`, (c) => c.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    assert.deepEqual(await solve(2), ['x = 2'], 'not −2: g has no value there');
+    assert.deepEqual(await solve(3), ['0 < x < 2']);
+    assert.deepEqual(await solve(5), ['x = −1.414213562 = −√2', 'x = 1.414213562 = √2']);
+    // the slider to 3: the row that reads it follows (its solutions are remembered by what it reads), the others stay
+    await page.evaluate(() => {
+      const r = document.querySelectorAll('#calcRows .calc-row')[3].querySelector('input[type=range]');
+      r.value = 3;
+      r.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForTimeout(300);
+    assert.deepEqual(await solve(5), ['x = −1.732050808 = −√3', 'x = 1.732050808 = √3']);
+    assert.deepEqual(await solve(2), ['x = 2']);
+    // an exponent typed in the editor stays whole: 2^{3x} is 2^(3x), not 2^3·x (before 1.71.0 the row text was y=2^3x)
+    await typeIn(page, 6, 'y=2^3x');
+    assert.equal(await text(page, 6), 'y=2^(3x)');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

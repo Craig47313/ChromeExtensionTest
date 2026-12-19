@@ -5,6 +5,55 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-19: solutions remembered; editor round-trip bugs found by fuzzing (e^{kx} was e^k·x); restricted functions (Inkwell 1.71.0)
+
+- What (part of Version 6 plan item 4, "solve rows while a slider plays"):
+  - One-variable solutions and `solve(…)` systems are remembered across evaluations (`SOLVE_MEMO`, 48 entries LRU), keyed
+    by the row and the values of everything it reads (`readsKey`, the fits' key generalised). A slider playing, or typing
+    in another row, no longer re-solves rows that don't read it. Bench (node, this container, while an e2e run was going):
+    a 7-row sheet with a stepping slider, median 10.2 ms → 1.0 ms per evaluation.
+  - Bug found while testing (since 1.65.0/1.67.0): a row calling a sheet function with a restriction was solved from the
+    inlined polynomial, ignoring the restriction: `g(x) = x^2 - 1 {x > 0}`, `3 = g(x)` listed x = −2 and 2, `g(x) < 3`
+    found nothing, `0.5 = g(x)` for `g(x) = x - 1 {x > 2}` listed 1.5. `polyCoefs` now returns null when the row calls
+    such a function (`callsRestricted`), so the numeric search (which honours it) answers: 2; 0 < x < 2; none.
+  - A fuzz audit of the row language (random rows from a grammar through `evaluate` and through the editor's round trip
+    text → `toLatex` → `fromLatex` → text; script in the session scratchpad `fuzz/fuzz.js`, ~25,000 rows over 10 seeds)
+    found no JavaScript errors and no row over 1 s except one (below), but these round-trip bugs, all fixed:
+    - **Typed exponents of two or more tokens lost their braces**: the editor's `e^{kx}` became the text `e^kx`, which the
+      parser reads as e^k·x; `2^{3x}` → `2^3x` = 8x. So `y = e^{kx}` typed in the editor drew the wrong curve (x = 2,
+      k = 0.5: 3.30 instead of 2.72). `fromLatex` now leaves an exponent bare only when it is one number or one letter
+      (`e^(kx)`, `2^(3x)`, `x^(ab)`, `x^2`, `x^n`); subscripts are unchanged (`x_12`).
+    - A Σ / Π / lim inside brackets or bars took the closing one: `\sin\left(\sum_{n=1}^{3}n\right)` → `sin(sum(n), n,
+      1, 3)` (an error). `exprEnd(rest)` now also ends at a `)` `]` `}` `|` that closes one opened before it, at `:`, and at
+      a `{` after the summand (a restriction); a piecewise as the summand still works.
+    - ∫: `d/dx` inside an integrand was taken for the differential (`int(d/, …)`); `\int\int a\,dxdx` and a Σ as the
+      integrand lost the outer `dx` (`differential(rest, k)`, `intDepth`); `toLatex` wrote `\pidx` (an unknown command) for
+      `int(pi, x, 0, 1)`, now `\pi dx`.
+    - `toLatex` wrote Σ, ∫, d/dx on the left of a product without brackets (`sum(n, n, 1, 3)·a` came back as `sum(n·a, …)`)
+      and a Σ or ∫ integrand bare; both are bracketed now (`bigOperator`).
+    - `sin(1)^b` was written `\sin^{b}(1)` and came back as `sin^b(1)` (an error); `cos(x)^-2` as `cos^(-2)(x)` likewise.
+      `powerOfFunction` now needs a plain number exponent (also for the MathML display).
+    - Not fixed (rare): `(tau) = …` / `(a) = x` lose their brackets and come back as a definition. Slow: an inequality with a
+      constant `lim(int(sum(…)))` took 2.2 s (the constant is worked out at every grid point).
+    - New `tests/fuzz-calc.test.js`: 400 seeded rows, no JavaScript errors, round trip keeps the value / the curve at three
+      points; fails on the 1.70.0 code (checked), passes now, 0.3 s.
+  - Keys write NaN / ±∞ distinctly (`keyJSON`); with plain JSON a value going from NaN to ∞ would give the same key (seen
+    only by reading the code; no case found where it changed a result).
+- Files: `lib/mathlib.js` (`readsKey`, `fitKey` as a wrapper, `solveKey`, `SOLVE_MEMO`, `memoSolve`, `keyJSON`,
+  `callsRestricted`; the `implicit` and `system` cases; `fromLatex`: `exprEnd`, `differential`, `intDepth`, the `^` rule;
+  `toLatex`: `bigOperator`, int's space; `powerOfFunction`), `manifest.json` 1.71.0; `tests/mathlib.test.js`,
+  `tests/fuzz-calc.test.js` (new); ARCHITECTURE (new section "Solutions remembered…", polynomial rows, the fit memo, the
+  editor round trip); DECISIONS; PLAN.
+- Verified: unit tests 198 pass (+1 memo: the same sheet twice gives equal solutions and the second is < 1/3 of the time;
+  a copy changed by the caller doesn't change the memo; a slider read / not read; through a function, its restriction, a
+  fitted value, the angle unit, a random seed; a self-dependent name; the restriction fix in four forms. +1 round trips:
+  each fix above, 15 rows whose value must survive the trip. +1 file: the fuzz sample). All 76 help examples give the same
+  result after the round trip (node check). E2E: calc.e2e +1 (the restricted function's solutions in the page, the
+  slider moved: the row reading it follows, the other stays; `y=2^3x` typed in the real MathQuill editor is stored as
+  `y=2^(3x)`); the 1.60.0 test already moves a slider under a solve row. Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 90 tests, all passed.
+- Not verified: the effect on a real slow laptop.
+- Left: rows that read the playing slider are still solved on the main thread every frame (plan item 4, a worker).
+
 ## 2026-12-19: exact forms with two square roots; a system in x and y drawn as dots (Inkwell 1.70.0)
 
 - What (Version 6 plan item 3, and item 1's follow-up):

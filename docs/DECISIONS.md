@@ -2,6 +2,20 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Remember solutions by what the row reads, before moving them to a worker (1.71.0)
+
+- Chosen: a memo keyed like the fits' (`readsKey`: the row, the angle, every value it reads through functions). It makes
+  rows that don't read a playing slider free, with no async results and no change to calc.js. Rejected for now: solving in
+  a Worker (results arrive a frame late, the chips need a loading state, and the POI worker's plumbing would have to carry
+  solutions); it is still the way for rows that read the slider. Rejected: fingerprinting a row by sampling its function
+  at fixed points (cheap, but a change outside the samples, like a piecewise branch far out, would serve stale solutions).
+- Chosen: a null key (no memo) when reading a name throws, so error behaviour can't change.
+- Chosen (round trips): fix each bug where it starts (`fromLatex` reading MathQuill's LaTeX, `toLatex` writing ambiguous
+  LaTeX), and keep a 400-row seeded fuzz in the unit tests (0.3 s). Rejected: making the text parser read `e^2x` as
+  e^(2x) (it would change what typed text means; `e^2x` = e²·x is the documented rule, like `1/2x` = x/2).
+- Chosen: a row calling a restricted function is never solved as a polynomial. Rejected: carrying the restriction into
+  the polynomial path (filter roots by it, test pieces inside it): more code for a case the numeric search handles.
+
 ## Two-root exact forms by a sorted table; dots for x, y systems without moving the view (1.70.0)
 
 - Chosen: all a√s + b√t (s < t ≤ 30, |a|, |b| ≤ 6) in one sorted Float64Array, built on first use (~6 ms), and a binary

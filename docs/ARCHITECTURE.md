@@ -51,7 +51,18 @@ holds an API key.
   → `compile` (closures) → `evaluate(rows)` returns one result per row (`kind`: `value | graph | func | def | slider |
   point | points | vline | implicit | param | table | regression | error | empty`; a fitted curve is `graph` with a `regression` field). Derivatives are symbolic (`derive/simp/expand`); integrals use adaptive Gauss-Kronrod 7/15.
 - Parser quirk to remember: **implicit multiplication binds looser than `/`**, so `1/2x` is `(1/2)x`. Anything that turns
-  a fraction into text must bracket a denominator like `2x` (`isAtom` / `bracketed` in `fromLatex`).
+  a fraction into text must bracket a denominator like `2x` (`isAtom` / `bracketed` in `fromLatex`). The same for
+  exponents: the parser's `e^2x` is e²·x, so `fromLatex` leaves an exponent bare only when it is one number or one letter
+  (`x^2`, `x^n`, `2^0.5`) and brackets the rest (`e^{kx}` → `e^(kx)`; 1.71.0, before it wrote `e^kx`). Subscripts stay bare.
+- Editor round-trip rules (1.71.0, found by fuzzing; `tests/fuzz-calc.test.js` keeps a seeded sample):
+  - `fromLatex`: a Σ / Π / lim's expression ends (`exprEnd`) at the first + − = < > , or : outside brackets and bars, at
+    a `)` `]` `}` `|` that closes one opened before it, or at a `{` after it (a restriction); inside an integral
+    (`intDepth` > 0) also at the integral's `dx`. An integrand ends at its differential (`differential`: d + letter, then
+    a non-letter, the end or another differential as in `dxdy`; never the d of `d/dx`).
+  - `toLatex`: Σ, Π, ∫ and d/dx (`bigOperator`) are bracketed on the left of a product and as an integrand (they take
+    everything multiplied after them); `\int … \pi dx` has a space after a command; `sin^2(x)` style only for a plain
+    number power (`powerOfFunction`), else `\sin\left(x\right)^{b}`.
+  - Known left: `(a) = x^2` loses its brackets and comes back as a definition of a.
 - **Typeset editor** (setting `typesetMath`): each row hosts a MathQuill `MathField` (`CalcEditor._mountMq`). On edit,
   `InkMath.fromLatex(latex)` → row text; when a row is mounted, `InkMath.toLatex(text)` → editor. Guards: the `edit`
   handler ignores changes unless the row has the `active` class and `e.silent` is false, so merely opening a note never
@@ -315,7 +326,10 @@ holds an API key.
   added: m of a − b is m_a + m_b); parts without v by `compile`; user functions inlined by `subst` (parameters renamed
   to `\u0001i` first, so `f(b, a)` for `f(a, b)` is right). A coefficient with |c_k| ≤ 1e-14·m_k is cancellation round-off
   and becomes 0 ((x/3)·3 − x). 1.65.0 used jets and dropped top coefficients ≤ 1e-14 of the largest one, which also dropped
-  the 1 of x² − 10¹⁴ and x³ − 10¹⁸. Taylor rows count (symbolicOf writes them out first).
+  the 1 of x² − 10¹⁴ and x³ − 10¹⁸. Taylor rows count (symbolicOf writes them out first). Not (1.71.0) a row that calls a
+  sheet function with a restriction, directly or through other functions (`callsRestricted(ast)`, first thing in
+  `polyCoefs`): `g(x) = x^2 - 1 {x > 0}`, `3 = g(x)` is left to `solveOne`, which keeps the restriction (x = 2 only; the
+  inlined polynomial gave ±2, and `g(x) < 3` found nothing because the test points 0 and −3 are outside g's domain).
 - Using the roots (1.67.0): `=` → `solveOne` as before, then (unless `all` or `more`) `values = realRoots(roots, values,
   g)`: the polynomial's real roots (|im| ≤ 1e-9·|z|, each replaced by its 12-figure rounding when g is no larger there)
   plus any grid value not within 1e-6 of one; so `x^2 = 1e14` → ±10⁷ (the grid stops at ±10⁶) and `1e-20 x^2 + x = 1` →
@@ -352,6 +366,23 @@ holds an API key.
   (`(x ≤ −√2 or x ≥ √2)`). "true for every x" for one piece (−∞, ∞); minor chips "no real x makes it true" and "it
   repeats; the 4 pieces nearest 0". All chips in `.row-solve` have `white-space: normal` (1.61.0: the nowrap minor chip
   was wider than the rows panel and made it scroll sideways; an e2e test checks `scrollWidth <= clientWidth`).
+
+### Solutions remembered across evaluations (1.71.0; `SOLVE_MEMO`, `memoSolve`, `readsKey`, `solveKey` in `lib/mathlib.js`)
+
+- `InkMath.evaluate` runs on every edit and every frame of a playing slider, and before 1.71.0 solved every one-variable
+  equation/inequality row and every `solve(…)` row each time: 3–14 ms per row, ~50 ms for a 3-unknown curve system.
+- Now `res.solutions` (the whole block in the `implicit` case, polynomial post-processing included) and a system's
+  `{ vars, …solveSystem(…) }` come from `memoSolve(key, make)`: module-level `SOLVE_MEMO`, LRU of `SOLVE_MEMO_MAX` = 48.
+  Stored and returned as `structuredClone` copies (callers add fields to what they get).
+- Key (`solveKey(what, asts, restrict, P)`): `solve <v> <rel>` or `system <names>` + `readsKey(asts, restrict, P)` = the
+  angle unit, the JSON of the ASTs (random calls carry their seed `rs`/`ro` there), the restriction, and for every name
+  read (not in P = {x, y} or the system's unknowns), transitively through sheet functions: a function's params, AST and
+  restriction, a variable's value (`keyJSON(getVar(name))`; fitted names come through `getVar` too). If reading a name
+  throws (defined twice, depends on itself), the key is null and the row is solved without the memo, as before.
+- Effect (node, `/tmp` bench: a slider `a` stepped 60 times in a sheet with `y = a sin(x)`, four solve rows that don't read
+  a and `x^2 = a`): median 10.2 ms → 1.0 ms per evaluation; the same sheet evaluated twice: 41 ms then 0.7 ms. Rows that
+  read the playing slider are still solved every frame (plan item: a worker).
+- The POI worker evaluates the rows too (`lib/poi-worker.js`); it has its own copy of the memo.
 
 ### Systems of equations (1.69.0; `systemRow`, `solveSystem` … in `lib/mathlib.js` before `solveOne`; `_systemEl` in `calc.js`)
 
@@ -809,7 +840,9 @@ holds an API key.
     Example: a = −2.5, b = −0.5, c = 49.27 → a = 2.5, b = 0.5, c = 1.
   - `snapTiny` and `tidyPeriodic` run inside the memo (`memoFit(key, () => …)`), so they cost nothing on later evaluations.
 - **Memo** (`FIT_MEMO`, module level, 24 entries LRU): θ and the linear flag keyed by `fitKey` = angle unit + JSON of lhs/rhs ASTs + the value of
-  every name the row reads, transitively through user functions (their AST and restriction). Typing in another row doesn't refit; a 4-unknown sine
+  every name the row reads, transitively through user functions (their AST and restriction). Since 1.71.0 `fitKey(p, P)` is
+  `readsKey([p.lhs, p.rhs], p.restrict, P)`, shared with the solutions memo (next section); values go through `keyJSON` (NaN, ∞, −∞
+  as `"#NaN"` etc.; plain JSON wrote null for all three). Typing in another row doesn't refit; a 4-unknown sine
   fit to 200 points takes ~60–80 ms the first time (measured in node), ~3 ms from the memo. `zipN` got 1- and 2-argument fast paths for this
   (it was the hot spot: `Array.from` + spread per element).
 - **Standard errors** (1.30.0): after the fit, `se[j] = √(s² · (JᵀJ)⁻¹ⱼⱼ)` with s² = SSres / (points − unknowns) and J the Jacobian of the
