@@ -5,6 +5,45 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-19: complex lists; complex results drawn as dots (Inkwell 1.73.0)
+
+- What (the 1.72.0 entry's "Left" items 1 and 2):
+  - Lists of complex numbers: `[1, i, −1, −i]`; `R = [e^(2 pi i k/5) for k = [1...5]]` (the fifth roots of unity);
+    item-by-item arithmetic and functions (`|R|`, `real(R)`, `R^5` = [1, 1, 1, 1, 1], `R + 1`, `f([1, i])` = [1, −1]);
+    indexing (`R[2]`, `R[[1, 3]]`); `total`, `product`, `mean` (also `mean(1, i, −1)`), `length`, `reverse`, `join`; `max`,
+    `min` and the other statistics take `real(R)`/`|R|`. `sort`, filters (`R[R > 0]`) and lists of lists say they don't
+    work with complex numbers yet.
+  - A value or definition row whose result is complex, or a list with a complex item, is drawn as dots of the complex
+    plane at (real, imag) (a real item on the real axis), with the dot icon; clicking the icon hides them. The result,
+    exact form and copy are unchanged; the dots don't drag. The keyboard trace reads them as numbers: "z = 3 + 4i, point,
+    1 of 2. 3 + 4i, at (3, 4)", "i, point 1 of 4: (0, 1)".
+  - `SETTLE` (the share of the larger part below which an imaginary part is round-off) 1e-15 → 1e-14: R^5 gave
+    1 − 1.1·10⁻¹⁵ i, so a list of ones showed as complex. `1 + 1e-14i` now shows 1 (the 1.72.0 entry's known issue says
+    1e-15).
+  - Help panel: a 7th "Complex numbers" example, `[e^(2 pi i k/5) for k = [1...5]]`.
+  - Editor round trip (found by the fuzzer, older grammar): a piecewise after a term inside a sum, `sum(2 {x < 1: 2, k},
+    k, 1, 3)` or `prod(d/dx {x < τ: 2, k}, k, 1, 3)`, came back with the braces moved out of the sum as a restriction
+    (`sum(2, k, 1, 3){x<1:2,k}`: "Undefined variable k"). `fromLatex`'s `exprEnd` now ends the summand at a `{` only when
+    the braces hold no `:` (`braceHasColon`).
+- Files: `lib/mathlib.js` (`cZipN`, `cMap`, `hasComplex`, `CX_LIST` after `CX_OPS`; `settle` maps arrays; `realArg` refuses
+  arrays; `compile` `var` case uses `hasComplex`; `compileC` `neg`/`fact`/`bin`/`call`/`sum` item by item, new `list`, `comp`,
+  `index` cases; `toCx` takes flat lists; `EXAMPLES`; `isComplex` exported; `fromLatex` `braceHasColon`), `calc.js` (`complexPoint`, `planePoint`,
+  `graphable` replace the 4 `GRAPHABLE.has` checks; the graph item built from them), `lib/graph.js` (`complexWord`;
+  `_kbdEntries` and `_kbdSpot` read complex dots), `manifest.json` (1.73.0), `tests/mathlib.test.js` (+1 test; the 1.72.0
+  test's `[z]` line now expects a list, not an error; +1 round-trip test), `tests/e2e/calc.e2e.js` (+1), `tests/e2e/graphkeys.e2e.js` (+1),
+  README, docs.
+- Verified: `node --test tests/*.test.js timecheck/tests/planner.test.js`: 202 pass. Fuzz (scratchpad `fuzz/fuzzc173.js`,
+  the 1.72.0 grammar plus complex lists, comprehensions over complex items, list functions and indexing): 12,000 rows
+  (seeds 31, 32, 33), no JavaScript errors, no round-trip differences after the fix above; 1 slow row, the known
+  `int(lim(…))` with `lim(…, x, inf)` one (2.5 s). The two new e2e tests alone pass
+  (calc 3.2 s: dots at (3, 4), (3, 1) and the four of `[2i^k for k = [1...4]]` in their row colours, hidden by the icon,
+  not dragged; graphkeys 3.1 s). Every help example through the real MathQuill editor and back gives the same result
+  (scratchpad `roundtrip.js`: 0 differ). Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 93 tests, all passed.
+- Not verified: a screen reader reading the new trace text; whether people expect the dots (Desmos draws them too).
+- Known issues: a single complex dot off screen (`z = 100i`) doesn't move the view (like a point row; a list does);
+  `mean(R)` of the roots of unity shows round-off (≈ 10⁻¹⁷), as real rows do; round-off in `total(R)` the same.
+- Left: complex `solve(…)`; complex matrices; dragging a complex dot.
+
 ## 2026-12-19: complex numbers with i (Inkwell 1.72.0)
 
 - What (Version 6 plan item 5, "arithmetic with i"):

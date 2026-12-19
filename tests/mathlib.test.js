@@ -2076,7 +2076,7 @@ test('complex numbers: i is the imaginary unit where the sheet does not define i
   assert.equal(String(r[6].value), '2 + i');
   assert.equal(r[7].value, 7);
   assert.match(r[8].message, /round takes real numbers, not 3 \+ 4i/);
-  assert.match(r[9].message, /list doesn’t work with complex numbers yet/);
+  assert.equal(String(r[9].value), '3 + 4i', 'a list of complex numbers works from 1.73.0 (an error in 1.72.0)');
   // i defined by the sheet, a parameter or a bound variable is a plain name; an undefined name next to i is still offered as a slider
   assert.equal(rows(['i = 3', '2i'])[1].value, 6);
   assert.equal(rows(['f(i) = 2i', 'f(3)'])[1].value, 6);
@@ -2106,6 +2106,43 @@ test('complex numbers: i is the imaginary unit where the sheet does not define i
   for (const t of ['arg(1+i)', 'real(z)', 'imag(z)', 'conj(z)', '(1+2i)(3-i)', '|x+iy|=2']) assert.equal(M.fromLatex(M.toLatex(t)), t);
   assert.equal(M.fromLatex('\\arg\\left(z\\right)'), 'arg(z)');
   assert.equal(value(M.fromLatex(M.toLatex('e^(i pi)'))), -1);
+});
+
+test('complex lists: comprehensions, list functions and settling round-off (1.73.0)', () => {
+  const rows = (texts, opts) => M.evaluate(texts.map((text, id) => ({ id, text })), opts);
+  const parts = (v) => v.map((z) => (typeof z === 'number' ? [z, 0] : [z.re, z.im]).map((n) => Math.round(n * 1e9) / 1e9 + 0));
+  // a list literal, and a list of the fifth roots of unity from a comprehension
+  assert.deepEqual(parts(value('[1, i, -1, -i]')), [[1, 0], [0, 1], [-1, 0], [0, -1]]);
+  const r = rows(['R = [e^(2 pi i k/5) for k = [1...5]]', '|R|', 'real(R)', 'R^5', 'product(R)', 'length(R)', 'R[2]', 'R + 1', 'total([1, i, 2i])', 'mean([2, 2i])', 'f(x) = x^2', 'f([1, i])', 'reverse([1, i])', 'join([1], [i])']);
+  assert.equal(r[0].kind, 'def');
+  assert.equal(r[0].value.length, 5);
+  assert.deepEqual(r[1].value.map((v) => Math.round(v * 1e9) / 1e9), [1, 1, 1, 1, 1]);
+  near(r[2].value[0], Math.cos((2 * Math.PI) / 5));
+  assert.ok(r[3].value.every((v) => typeof v === 'number'), 'an imaginary part of round-off below 1e-14 is settled away: z^5 is a plain number');
+  assert.equal(M.format(r[3].value), M.format([1, 1, 1, 1, 1]));
+  near(r[4].value, 1);
+  assert.equal(r[5].value, 5);
+  near(r[6].value.re, Math.cos((4 * Math.PI) / 5));
+  near(r[7].value[4], 2);
+  assert.equal(String(r[8].value), '1 + 3i');
+  assert.equal(String(r[9].value), '1 + i');
+  assert.deepEqual(r[11].value, [1, -1]);
+  assert.deepEqual(parts(r[12].value), [[0, 1], [1, 0]]);
+  assert.deepEqual(parts(r[13].value), [[1, 0], [0, 1]]);
+  // what isn't supported yet says so
+  assert.match(one('sort([1, i])').message, /sort/);
+  assert.match(one('[[1, i], [2, 3]]').message, /Lists of lists of complex numbers aren’t supported yet/);
+  // a single complex number still settles: e^(2 pi i) is 1
+  assert.equal(value('e^(2 pi i)'), 1);
+});
+
+test('the editor round trip: a piecewise after a term inside a sum stays in the sum (1.73.0)', () => {
+  const back = (t) => M.fromLatex(M.toLatex(t));
+  assert.equal(back('sum(2 {x < 1: 2, k}, k, 1, 3)'), 'sum(2{x<1:2,k}, k, 1, 3)');
+  assert.equal(back('sum(d/dx {x < 1: 2, k x}, k, 1, 3)'), 'sum(d/dx {x<1:2,kx}, k, 1, 3)');
+  // a restriction (no ":") after the summand still ends it
+  assert.equal(back('sum(k x, k, 1, 3) {x > 0}'), 'sum(kx, k, 1, 3){x>0}');
+  assert.equal(back('sum(2 {x < 1: 2, k}, k, 1, 3) {x > 0}'), 'sum(2{x<1:2,k}, k, 1, 3){x>0}');
 });
 
 test('the editor round trip: more fixes found by fuzzing (1.72.0)', () => {

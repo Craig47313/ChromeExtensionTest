@@ -946,6 +946,47 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'complex results are dots of the complex plane: a number at (re, im), a list one dot per item; the icon hides them (1.73.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['z = 3 + 4i', '(1 + 2i)(1 - i)', 'R = [2i^k for k = [1...4]]', '|R|', '']);
+    const out = await extra(page);
+    assert.match(out[0], /^=\s*3 \+ 4i/, 'the result is unchanged');
+    assert.match(out[1], /^=\s*3 \+ i/);
+    assert.match(out[2], /^=\s*\[2i, −2, −2i, 2\]/);
+    const graphable = (n) => page.$eval(`${row(n)} .row-icon`, (i) => i.classList.contains('graphable'));
+    assert.deepEqual([await graphable(1), await graphable(2), await graphable(3), await graphable(4)], [true, true, true, false], 'a real list isn’t drawn');
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const colour = (n) => page.$eval(`${row(n)} .row-icon`, (e) => (getComputedStyle(e).color.match(/\d+/g) || []).slice(0, 3).map(Number));
+    const close = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 40;
+    const one = await colour(1);
+    assert.ok(close(await pixel(3, 4), one), `3 + 4i at (3, 4): ${await pixel(3, 4)} vs ${one}`);
+    assert.ok(close(await pixel(3, 1), await colour(2)), '3 + i at (3, 1)');
+    const three = await colour(3);
+    for (const [x, y] of [[0, 2], [-2, 0], [0, -2], [2, 0]]) assert.ok(close(await pixel(x, y), three), `a dot at (${x}, ${y})`);
+    // the icon hides the dot, the result stays
+    await page.click(`${row(1)} .row-icon`);
+    await page.waitForTimeout(200);
+    assert.ok(!close(await pixel(3, 4), one), 'hidden');
+    assert.match((await extra(page))[0], /^=\s*3 \+ 4i/);
+    // the dot isn't dragged: pressing on it leaves the row as it was
+    await page.mouse.move(0, 0);
+    const box = await page.$eval('#graphCanvas', (c) => { const r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await page.mouse.move(box[0] + 3 * 40, box[1] - 1 * 40);
+    await page.mouse.down();
+    await page.mouse.move(box[0] + 4 * 40, box[1] - 2 * 40, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    assert.equal(await text(page, 2), '(1 + 2i)(1 - i)');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

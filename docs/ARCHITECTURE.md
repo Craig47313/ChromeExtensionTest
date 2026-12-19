@@ -56,7 +56,9 @@ holds an API key.
   (`x^2`, `x^n`, `2^0.5`) and brackets the rest (`e^{kx}` → `e^(kx)`; 1.71.0, before it wrote `e^kx`). Subscripts stay bare.
 - Editor round-trip rules (1.71.0, found by fuzzing; `tests/fuzz-calc.test.js` keeps a seeded sample):
   - `fromLatex`: a Σ / Π / lim's expression ends (`exprEnd`) at the first + − = < > , or : outside brackets and bars, at
-    a `)` `]` `}` `|` that closes one opened before it, or at a `{` after it (a restriction); inside an integral
+    a `)` `]` `}` `|` that closes one opened before it, or at a `{` after it (a restriction; not when the braces hold a
+    `:` of their own, `braceHasColon`, 1.73.0: `2{x < 1: 2, k}` and `d/dx {…: …}` are a piecewise in the summand, which
+    before was moved out as `sum(2, k, 1, 3){x<1:2,k}`); inside an integral
     (`intDepth` > 0) also at the integral's `dx`. An integrand ends at its differential (`differential`: d + letter, then
     a non-letter, the end or another differential as in `dxdy`; never the d of `d/dx`, nor (1.72.0, `inName`) a d inside
     a run of letters that contains a `RESERVED` name over it: the d of `normalpdf`, `tpdf`, `binompdf`).
@@ -372,7 +374,7 @@ holds an API key.
   repeats; the 4 pieces nearest 0". All chips in `.row-solve` have `white-space: normal` (1.61.0: the nowrap minor chip
   was wider than the rows panel and made it scroll sideways; an e2e test checks `scrollWidth <= clientWidth`).
 
-### Complex numbers (1.72.0; complex block before `BUILTINS`, `compileC` … after `compile` in `lib/mathlib.js`)
+### Complex numbers (1.72.0, lists and graph dots 1.73.0; complex block before `BUILTINS`, `compileC` … after `compile` in `lib/mathlib.js`)
 
 - **When i is the imaginary unit**: a `var` node `i` that is not a parameter/bound name and not defined by the sheet
   (`defs.has('i')` false). `missingNames` never reports `i` (no "add slider: i" chip; not a fit parameter; not a
@@ -382,16 +384,25 @@ holds an API key.
   (`3 - 4i`, used by the copy button); `format` writes `3 − 4i` (`complexText`; a part that formats as "1" is just `i`).
 - **Two compilers**: `compile` (real, the hot path) never sees a Complex. At compile time it throws `NeedComplex` (a
   `MathError` whose message says complex numbers don't work there) for the free `i` and for a `var` whose `getVar` value is
-  Complex; a call of a sheet function whose body needs complex numbers throws it from `getFunc`. The row is then compiled
-  by `compileC(node, params, cpar)`, where every value is a Complex:
+  Complex or a list with a Complex in it (`hasComplex`, 1.73.0); a call of a sheet function whose body needs complex
+  numbers throws it from `getFunc`. The row is then compiled
+  by `compileC(node, params, cpar)`, where every value is a Complex or (1.73.0) a flat array of them:
   - done natively: `num`, `var` (params, i, sheet variables via `toCx(getVar)`), `neg`, `bin` (`CX_OPS`: + − * / ^),
     `fact` (real argument), `call` (`CX_FUNCS` with complex arguments; any other non-raw builtin with real arguments via
     `realArg`, so `round(real(z))`, `max(|z|, 2)`, `normalcdf(…)` work; sheet functions via `getFuncC`; `a(…)` = a·(…)),
     `sum` (prod too; limits real), `pw` (conditions real, values complex).
-  - the rest (lists, ranges, indexing, int, d/dx, f′, lim, taylor, tuples, raw builtins like `total`) is compiled by
+  - lists (1.73.0): `list` (flat; an item that is a list throws "Lists of lists of complex numbers aren’t supported
+    yet"), `comp` (`[e^(2πik/5) for k = [1...5]]`; the bound name goes into `cpar`; counts `MAX_WORK` like the real one),
+    `index` (`R[2]`, `R[[1, 3]]`; a filter `L[L > 2]` is not native). Item-by-item operations go through `cZipN(vals, fn)`
+    (a single value repeated, "Lists must be the same length (3 and 4)" otherwise) and `cMap`: `neg`, `fact`, `bin`, the
+    `CX_FUNCS`, the real-argument builtins (`round(real(R))`) and `sum`'s accumulator. Whole-list functions `CX_LIST`:
+    `total`, `product`, `mean` (also `mean(1, i, −1)`), `length`, `reverse`, `join`. `STATS` builtins (`max`, `min`, …)
+    take the flattened items as real numbers (`max(real(R))`; `max(R)` says "max takes real numbers, not i").
+  - the rest (ranges, filters, int, d/dx, f′, lim, taylor, tuples, other raw builtins like `sort`) is compiled by
     `compile` and lifted with `toCx` when it reads nothing complex; if it reads a complex parameter (`cpar`, a function's
     parameters in `getFuncC`) or `compile` throws `NeedComplex`, it is "`<what>` doesn’t work with complex numbers yet".
-  - `toCx` refuses lists and matrices ("Lists don’t mix with complex numbers yet").
+  - `toCx` takes a flat list of numbers (1.73.0) and refuses matrices and lists of lists ("Matrices don’t mix with
+    complex numbers yet (A is a matrix)"). `realArg` refuses a list ("`<name>` takes a number here, not a list").
 - **Where rows switch**: `valueOf(ast)` (value rows, `getVar`, `x = …` lines, point coordinates): `compile` or
   `settle(compileC(…))`. `compileR(ast, params, probe)` (`graph`, `implicit`, `polar`, parametric items, `expr` with x):
   `compile`, or `compileC` returning the real value where `settle` gives a number and NaN elsewhere; if the value at the
@@ -400,7 +411,8 @@ holds an API key.
   makes the row a `def`, drawn (via `getFuncC`) only when its param is x and its value at 0.5 is real (`h(x) = |x + i|`).
   `x = z` and `(z, 1)` with a complex z are errors that say what to write. `system` and `regression` rows just show the
   `NeedComplex` message.
-- **`settle(v)`**: a Complex → a number when `im` is 0 or |im| ≤ `SETTLE` (1e-15) · max(|re|, |im|); NaN when a part is
+- **`settle(v)`**: (an array: item by item, 1.73.0) a Complex → a number when `im` is 0 or |im| ≤ `SETTLE` (1e-14 from
+  1.73.0, 1e-15 in 1.72.0: a fifth root of unity to the 5th is 1 − 1.1·10⁻¹⁵ i) · max(|re|, |im|); NaN when a part is
   NaN or (with a nonzero im) infinite; otherwise a Complex with |re| below the same bound set to 0. Applied to every row
   result and variable value, so `e^(iπ)` is −1 (a number) and rows reading it compile real. `realArg(z, name)` uses the
   same bound and throws "`name` takes real numbers, not 3 + 4i".
@@ -420,8 +432,16 @@ holds an API key.
 - **Editor**: `real imag conj arg` in `OPERATOR_NAMES`; `arg` in `LATEX_FUNCS` because MathQuill writes `\arg`.
 - **Speed** (node): `|x + iy| = 2` 86 ms per million evaluations (real `x^2 + y^2 = 4`: 74); `y = real(e^(ix))` 152.
   The real path is unchanged (the checks are at compile time).
-- Not supported yet: complex lists/matrices, complex numbers as points on the graph, complex `solve(…)`, integrals or
-  limits of complex expressions.
+- **On the graph** (1.73.0, `calc.js`): a `value` or `def` result that is a Complex, or a list with one in it
+  (`complexPoint(res)`), is drawn: a Complex as a `{ kind: 'point', point: [re, im], complex: true }` item, a list as
+  `{ kind: 'points', points, complex: true }` (a real item at (x, 0); `planePoint`). `graphable(res)` (= `GRAPHABLE` or
+  `complexPoint`) replaces the `GRAPHABLE.has(kind)` checks for the row icon (the dot icon), the icon's hide toggle and
+  row selection. The row keeps its result, exact form and copy button; the dots have no `drag`. A list of them is a
+  `points` item, so `revealPoints` brings it into view when none of it is on screen; a single dot is not (like a point
+  row). `lib/graph.js` `complexWord([re, im])` reads them as numbers in the keyboard trace: "z = 3 + 4i, point, 1 of 2.
+  3 + 4i, at (3, 4)" and "i, point 1 of 4: (0, 1)".
+- Not supported yet: lists of lists and matrices of complex numbers, `sort`/filters/stats of complex lists, complex
+  `solve(…)`, integrals or limits of complex expressions.
 
 ### Solutions remembered across evaluations (1.71.0; `SOLVE_MEMO`, `memoSolve`, `readsKey`, `solveKey` in `lib/mathlib.js`)
 

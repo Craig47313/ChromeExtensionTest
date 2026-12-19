@@ -2,6 +2,22 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Complex results are dots of the complex plane; complex lists only flat (1.73.0)
+
+- Chosen: a value or definition row whose result is complex (or a list with a complex item) is also drawn as a dot at
+  (re, im), keeping its result; the icon hides it like any graphed row. It makes the 1.72.0 entry's "not drawn" item
+  go away the way Desmos does it. Rejected: a separate `point(z)` function (another name to learn, and `(real(z),
+  imag(z))` already does that); rejected: dots only behind a setting (every other graphable row draws by default).
+- Chosen: the dots aren't dragged. Dragging would have to rewrite `3 + 4i` or solve for a slider inside a complex
+  expression; the real-point drag code (1.46/1.50) solves real equations only. Left for later if asked for.
+- Chosen: complex lists are flat lists inside `compileC` (`cZipN` mirrors the real `bin`'s item-by-item rule), with the
+  list functions that make sense for complex numbers (`total`, `product`, `mean`, `length`, `reverse`, `join`).
+  Rejected for now: `sort`, `median`, filters and other ordering functions (complex numbers have no order; they say they
+  don't work); lists of lists and matrices (would need a complex matrix type through `matMul`, `det`, `inv`).
+- Chosen: `SETTLE` raised from 1e-15 to 1e-14 of the larger part, because the fifth roots of unity to the 5th gave
+  1 − 1.1·10⁻¹⁵ i (5 multiplications of round-off) and so a list of 1s showed as complex. 1e-14 is still 100 times below
+  what 10 significant digits can show. Rejected: settling by the shown digits (a row's value would depend on its display).
+
 ## Complex numbers: a second compiler entered on demand, i reserved unless defined (1.72.0)
 
 - Chosen: `compile` stays real and throws `NeedComplex` at compile time; such rows are compiled again by `compileC`

@@ -199,6 +199,21 @@ module.exports = {
     assert.deepEqual(errors, []);
     await ctx.close();
   },
+  async 'a complex result is a point of the complex plane, read out as the number (1.73.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, [{ text: 'z = 3 + 4i' }, { text: 'R = [i^k for k = [1...4]]' }]);
+    await page.focus('#graphCanvas');
+    await page.waitForTimeout(80);
+    assert.match(await said(page), /^Graph, 2 items\./, 'both rows are drawn');
+    assert.match(await press(page, 'ArrowDown'), /^z = 3 \+ 4i, point, 1 of 2\. 3 \+ 4i, at \(3, 4\)$/);
+    assert.match(await press(page, 'ArrowDown'), /, points, 2 of 2\. 1, point 4 of 4: \(1, 0\)$/, 'the list starts at its point nearest the trace');
+    assert.equal(await press(page, 'Home'), 'i, point 1 of 4: (0, 1)');
+    assert.equal(await press(page, 'ArrowRight'), '−1, point 2 of 4: (−1, 0)', 'a real item is on the real axis');
+    assert.equal(await press(page, 'ArrowRight'), '−i, point 3 of 4: (0, −1)');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'a point whose coordinates are sliders moves from the keyboard: Enter picks it up, arrows move it, Escape puts it back'() {
     const { ctx, page, errors } = await openInkwell();
     const id = await page.evaluate(async () => {

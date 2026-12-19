@@ -4,6 +4,13 @@
 
   const COLORS = ['#c74440', '#2d70b3', '#388c46', '#6042a6', '#fa7e19', '#1e1e2e'];
   const GRAPHABLE = new Set(['graph', 'vline', 'point', 'points', 'implicit', 'param', 'histogram', 'boxplot']);
+  // A complex result (z = 3 + 4i, (1 + 2i)(3 − i)) is also a point of the complex plane, drawn at (re, im) (1.73.0), and a
+  // list with complex numbers in it one point per item (a real item on the real axis); the row stays a value row (the
+  // result, exact form and copy button are unchanged) and its points aren't dragged.
+  const complexPoint = (res) =>
+    !!res && (res.kind === 'value' || res.kind === 'def') && (InkMath.isComplex(res.value) || (Array.isArray(res.value) && res.value.some(InkMath.isComplex)));
+  const planePoint = (v) => (InkMath.isComplex(v) ? [v.re, v.im] : [v, 0]);
+  const graphable = (res) => !!res && (GRAPHABLE.has(res.kind) || complexPoint(res));
   const INK = '#1e1e2e'; // the black curve color, flipped to light ink in dark mode
   const DEFAULT_SETTINGS = { angle: 'rad', ...GraphView.DEFAULT_OPTIONS };
   const newId = () => Math.random().toString(36).slice(2, 10);
@@ -718,7 +725,7 @@
       const num = el('span', { class: 'row-num' });
       const icon = el('button', { class: 'row-icon', tabIndex: -1 });
       icon.addEventListener('click', () => {
-        if (!GRAPHABLE.has((this.results[this.rows.indexOf(row)] || {}).kind)) return;
+        if (!graphable(this.results[this.rows.indexOf(row)])) return;
         row.hidden = !row.hidden;
         this.update();
         this.onChange();
@@ -769,7 +776,7 @@
       const e = this.els.get(row.id);
       if (!e) return;
       e.el.classList.add('active');
-      this.select(GRAPHABLE.has((this.results[this.rows.indexOf(row)] || {}).kind) ? row.id : null);
+      this.select(graphable(this.results[this.rows.indexOf(row)]) ? row.id : null);
     }
 
     _blurred(row) {
@@ -1561,8 +1568,9 @@
           this._fillComputed(row);
           this._markTableError(row);
         }
-        if (GRAPHABLE.has(res.kind) && !row.hidden) {
-          const item = { ...res, color: this.shown(row.color), rowId: row.id, label: this._speakLabel(row, i) };
+        if (graphable(res) && !row.hidden) {
+          const shape = !complexPoint(res) ? res : Array.isArray(res.value) ? { kind: 'points', points: res.value.map(planePoint), complex: true } : { kind: 'point', point: planePoint(res.value), complex: true };
+          const item = { ...shape, color: this.shown(row.color), rowId: row.id, label: this._speakLabel(row, i) };
           if (row.table && res.kind === 'points' && Array.isArray(res.columns)) item.series = this._tableSeries(row, res);
           if (res.kind === 'point') {
             const drag = this._pointDragTargets(row, sliders, deps);
@@ -1595,12 +1603,12 @@
         icon.classList.add('warn');
         icon.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 3 2 21h20z" fill="#e8743b"/><path d="M12 10v5M12 18h.01" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
         icon.title = res.message;
-      } else if (GRAPHABLE.has(res.kind)) {
+      } else if (graphable(res)) {
         icon.classList.add('graphable');
         if (row.hidden) icon.classList.add('off');
         icon.title = row.hidden ? 'Show on graph' : 'Hide from graph (right-click: change color)';
         icon.innerHTML =
-          res.kind === 'point' || res.kind === 'points'
+          res.kind === 'point' || res.kind === 'points' || complexPoint(res)
             ? '<svg width="14" height="14" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#fff"/></svg>'
             : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M3 16c3 0 3.5-8 6-8s3.5 8 6 8 3.5-8 6-8"/></svg>';
       } else {
