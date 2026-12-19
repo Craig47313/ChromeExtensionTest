@@ -2034,3 +2034,87 @@ test('the editor round trip, text → LaTeX → text, keeps the value: fixes fou
   assert.equal(M.toLatex('sin(x)^2'), '\\sin^{2}\\left(x\\right)');
   assert.equal(M.toLatex('sin(x)^b'), '\\sin\\left(x\\right)^{b}');
 });
+
+test('complex numbers: i is the imaginary unit where the sheet does not define it (1.72.0)', () => {
+  const rows = (texts, opts) => M.evaluate(texts.map((text, id) => ({ id, text })), opts);
+  const cplx = (text, re, im, opts) => {
+    const v = value(text, opts);
+    assert.ok(v && typeof v === 'object', `${text} → ${M.format(v)}, not complex`);
+    near(v.re, re);
+    near(v.im, im);
+  };
+  // arithmetic, powers, Euler; a real result is a plain number (round-off in the other part is dropped)
+  cplx('(1 + 2i)(3 - i)', 5, 5);
+  cplx('(1 + 2i)/(3 - i)', 0.1, 0.7);
+  assert.equal(value('i^2'), -1);
+  assert.equal(value('e^(i pi)'), -1);
+  assert.equal(value('(1 + i)^8'), 16, 'whole powers multiply exactly');
+  assert.equal(M.format(value('e^(i pi/2)')), 'i');
+  near(value('i^i'), Math.exp(-Math.PI / 2));
+  cplx('sqrt(-4) + i', 0, 3);
+  cplx('sqrt(i)', Math.SQRT1_2, Math.SQRT1_2);
+  cplx('ln(-1 + 0i)', 0, Math.PI);
+  cplx('(-8)^(1/3) + 0i', 1, Math.sqrt(3)); // the principal root in a complex row…
+  assert.equal(value('(-8)^(1/3)'), -2); // …the real one in a real row
+  assert.ok(Number.isNaN(value('sqrt(-4)')), 'a row without i stays real');
+  cplx('sin(i)', 0, Math.sinh(1));
+  cplx('asin(2 + 0i)', Math.PI / 2, -Math.log(2 + Math.sqrt(3)));
+  assert.equal(value('sum(i^n, n, 0, 3)'), 0);
+  // parts: |z|, arg, real, imag, conj (also of real numbers)
+  near(value('|3 + 4i|'), 5);
+  near(value('arg(1 + i)'), Math.PI / 4);
+  near(value('arg(1 + i)', { angle: 'deg' }), 45);
+  assert.deepEqual([value('arg(-2)'), value('real(5)'), value('imag(5)'), value('conj(5)')], [Math.PI, 5, 0, 5]);
+  // complex definitions, functions with complex arguments, real-valued functions of them
+  const r = rows(['z = 3 + 4i', 'z^2', '|z|', 'f(x) = x^2 + 1', 'f(1 + i)', 'g(w) = w + i', 'g(2)', 'real(z) + imag(z)', 'round(z)', '[z]']);
+  assert.equal(r[0].kind, 'def');
+  assert.equal(String(r[0].value), '3 + 4i', 'copied as row text');
+  assert.equal(M.format(r[1].value), '−7 + 24i');
+  assert.equal(r[2].value, 5);
+  assert.equal(String(r[4].value), '1 + 2i');
+  assert.equal(r[5].kind, 'def', 'a function with i in it is a definition, not an error');
+  assert.equal(String(r[6].value), '2 + i');
+  assert.equal(r[7].value, 7);
+  assert.match(r[8].message, /round takes real numbers, not 3 \+ 4i/);
+  assert.match(r[9].message, /list doesn’t work with complex numbers yet/);
+  // i defined by the sheet, a parameter or a bound variable is a plain name; an undefined name next to i is still offered as a slider
+  assert.equal(rows(['i = 3', '2i'])[1].value, 6);
+  assert.equal(rows(['f(i) = 2i', 'f(3)'])[1].value, 6);
+  assert.deepEqual(value('[i^2 for i = [1...3]]'), [1, 4, 9]);
+  assert.equal(value('sum(i, i, 1, 3)'), 6);
+  assert.deepEqual(one('q + i').missing, ['q']);
+  // curves and equations draw where the value is real
+  near(at('y = real(e^(i x))', 1), Math.cos(1));
+  const c = one('|x + i y| = 2');
+  assert.equal(c.kind, 'implicit');
+  near(c.fn(2, 0), 0);
+  assert.deepEqual(one('|x + i| = 2').solutions.values.map((v) => Math.round(v * 1e9) / 1e9), [-1.732050808, 1.732050808]);
+  assert.match(one('y = x + i').message, /isn’t a real number \(at x = 0\.5 it is 0\.5 \+ i\)/);
+  assert.equal(rows(['h(x) = |x + i|', 'y'])[0].kind, 'graph');
+  assert.equal(rows(['z = 1 + i', 'x = real(z)'])[1].kind, 'vline');
+  assert.match(rows(['z = 1 + i', '(z, 1)'])[1].message, /write \(real\(z\), imag\(z\)\)/);
+  // exact forms, as row text that gives the same number back
+  for (const [t, e] of [['cos(pi/3) + i sin(pi/3)', '1/2 + sqrt(3)/2i'], ['sqrt(i)', 'sqrt(2)/2 + sqrt(2)/2i'], ['(1 + i)/3', '1/3 + 1/3i'], ['-sqrt(3)/2 i', '-sqrt(3)/2i'], ['sqrt(2) - 1 + (sqrt(2) - 1)i', 'sqrt(2) - 1 + (sqrt(2) - 1)i']]) {
+    const v = value(t);
+    assert.equal(M.exactItems(v), e, t);
+    const w = value(e);
+    near(w.re, v.re);
+    near(w.im, v.im);
+  }
+  assert.equal(M.exactItems(value('(1 + 2i)(3 - i)')), null, 'whole parts: the decimal says it all');
+  // the editor: the new names and i survive LaTeX and back
+  for (const t of ['arg(1+i)', 'real(z)', 'imag(z)', 'conj(z)', '(1+2i)(3-i)', '|x+iy|=2']) assert.equal(M.fromLatex(M.toLatex(t)), t);
+  assert.equal(M.fromLatex('\\arg\\left(z\\right)'), 'arg(z)');
+  assert.equal(value(M.fromLatex(M.toLatex('e^(i pi)'))), -1);
+});
+
+test('the editor round trip: more fixes found by fuzzing (1.72.0)', () => {
+  const back = (t) => M.fromLatex(M.toLatex(t));
+  // exp(10)^e is (e^10)^e, not e^(10^e); a left side in brackets keeps them, so (y) = 3x stays an equation, (a) = x isn't a definition
+  assert.equal(back('exp(10)^e'), '(e^10)^e');
+  assert.equal(back('(y) = 3x'), '(y)=3x');
+  assert.deepEqual(M.evaluate([{ text: back('(a) = x') }])[0].missing, ['a'], 'an equation that reads a (a slider is offered), not a definition of a');
+  // the d of normalpdf isn't an integral's d
+  assert.equal(back('int(normalpdf(2, -1), x, 0, 2)'), 'int(normalpdf(2,-1), x, 0, 2)');
+  near(value(back('int(normalpdf(2, -1), x, 0, 2)')), value('int(normalpdf(2, -1), x, 0, 2)'));
+});

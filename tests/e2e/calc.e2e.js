@@ -916,6 +916,36 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'complex numbers: i is the imaginary unit; results, exact forms and copies; curves draw where real; arg types as a name (1.72.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['z = 3 + 4i', '|z|', '(1 + 2i)(3 - i)', 'e^(i pi)', 'cos(pi/3) + i sin(pi/3)', 'y = real(e^(i x))', 'y = x + i', '']);
+    const out = await extra(page);
+    assert.match(out[0], /^=\s*3 \+ 4i/);
+    assert.match(out[1], /^=\s*5$/);
+    assert.match(out[2], /^=\s*5 \+ 5i/);
+    assert.match(out[3], /^=\s*−1$/, 'e^(iπ) is −1, its round-off dropped');
+    assert.match(out[4], /^=\s*0\.5 \+ 0\.8660254038i/);
+    const exact = (n) => page.$$eval(`${row(n)} .row-exact`, (b) => b.map((x) => x.title.replace('Exact value: click to copy ', '')));
+    assert.deepEqual(await exact(5), ['1/2 + sqrt(3)/2i']);
+    assert.ok(await page.$(`${row(5)} .row-exact math msqrt`), 'typeset with a root');
+    assert.deepEqual(await exact(3), [], 'whole parts: nothing to add');
+    // a curve from complex numbers draws (its colour dot), one that is never real says why
+    assert.ok(await page.$(`${row(6)} .row-icon.graphable`), 'y = real(e^(ix)) is drawn');
+    assert.ok(await page.$(`${row(7)}.error`));
+    assert.match(out[6], /isn’t a real number/);
+    // a click copies the row text that types back
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.click(`${row(1)} .row-result:not(.row-exact)`);
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '3 + 4i');
+    // arg typed in the editor is a function name, and i a letter in it
+    await typeIn(page, 8, 'arg(1+i');
+    assert.ok(await page.$(`${row(8)} .mq-operator-name`), 'arg set as a function name, not a·r·g');
+    assert.equal(await text(page, 8), 'arg(1+i)');
+    await until(async () => /^=\s*0\.7853981634/.test((await extra(page))[7] || ''), { what: 'arg(1 + i) = π/4' });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

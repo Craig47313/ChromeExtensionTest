@@ -5,6 +5,50 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-19: complex numbers with i (Inkwell 1.72.0)
+
+- What (Version 6 plan item 5, "arithmetic with i"):
+  - `i` is the imaginary unit wherever the sheet doesn't define it (a row `i = …`, a function parameter `i`, the `n` of a
+    sum or the `i` of `[… for i = …]` keep it a plain name). `(1 + 2i)(3 − i)` = 5 + 5i, `e^(iπ)` = −1, `(1 + i)^8` = 16,
+    `i^i` = 0.2078795764, `sqrt(−4) + i` = 3i, `sum(i^n, n, 0, 3)` = 0.
+  - New functions `real`, `imag`, `conj`, `arg` (of a real number too: `arg(−2)` = π); `|z|` / `abs`, `sqrt`, `exp`, `ln`,
+    `log`, the trig and hyperbolic functions and their inverses take complex numbers (principal values). Other builtins
+    take real numbers in a complex row (`round(real(z))`; `round(z)` says "round takes real numbers, not 3 + 4i").
+  - Definitions (`z = 3 + 4i`), rows reading them (`z^2`, `|z|`), sheet functions called with complex arguments
+    (`f(1 + i)`), functions with i in them (`g(w) = w + i`, then `g(2)` = 2 + i), piecewise values.
+  - Curves and equations that use complex numbers draw where their value is real: `y = real(e^(ix))`, `y = |z|x`,
+    `h(x) = |x + i|`, `|x + iy| = 2` (a circle), and one-variable solutions work (`|x + i| = 2` → x = ±√3). One whose value
+    isn't real at the probe point says so: "That isn’t a real number (at x = 0.5 it is 0.5 + i), so it can’t be drawn".
+  - Results: `3 + 4i`, `−7 + 24i`, `−i`; copied as row text (`3 + 4i`); exact forms beside them (`1/2 + √3/2 i` for
+    cos(π/3) + i sin(π/3), `√2/2 + √2/2 i` for √i).
+  - A complex result whose imaginary part is round-off is a plain number (e^(iπ) = −1 + 1.2·10⁻¹⁶ i → −1), so rows reading
+    it stay real.
+  - Help panel: a "Complex numbers" section (6 examples). The editor sets `real`, `imag`, `conj`, `arg` as function names
+    (`OPERATOR_NAMES` in calc.js; MathQuill writes `\arg`, now read back).
+  - Not changed: a row without i stays real (`sqrt(−4)` is undefined, `(−8)^(1/3)` = −2 as before; with i in the row it is
+    the principal root 1 + √3 i). Lists, matrices, integrals, limits, taylor, solve(…), points and fits don't take complex
+    numbers yet: they say so.
+  - Round-trip fixes found by fuzzing the new grammar and the old one again: `exp(10)^e` was written `e^{10}^{e}` (=
+    e^(10^e)), now `\left(e^{10}\right)^{e}`; a left side wholly in brackets keeps them (`(y) = 3x` came back as the graph
+    `y = 3x`, `(a) = x` as a definition of a: the 1.71.0 entry's "not fixed" item); the d of `normalpdf` (any function
+    name) was taken for an integral's d (`int(normalpdf(2, -1), x, 0, 2)` came back as `int(normalp, f, 0, 2)(2,-1)dx`).
+- Files: `lib/mathlib.js` (complex block before the builtins: `Complex`, `cx`, `NeedComplex`, `settle`, `realArg`,
+  `complexText`, `c*` arithmetic, `CX_FUNCS`, `CX_OPS`; in `evaluateRows`: `valueOf`, `compileR`, `compileC`, `toCx`,
+  `getFuncC`; `compile`'s `var` case; the row cases; `format`, `exactItems` → `complexExact`; `missingNames`; `EXAMPLES`;
+  `LATEX_FUNCS`; `toLatex` `^`, relation left side, `wholeBracket`; `fromLatex` `inName`), `calc.js` (`OPERATOR_NAMES`),
+  `manifest.json` (1.72.0), `tests/mathlib.test.js` (+2 tests), `tests/fuzz-calc.test.js` (i and the new functions in the
+  grammar, complex values compared), `tests/e2e/calc.e2e.js` (+1 test), README, docs.
+- Verified: `node --test tests/*.test.js timecheck/tests/planner.test.js`: 200 pass. New e2e test alone passes (3.1 s) and
+  the help-panel e2e test; every help example (94 rows with 12 extra complex rows) through the real MathQuill editor and
+  back gives the same result (scratchpad `roundtrip.js`: 0 differ). Fuzz (scratchpad `fuzz/fuzzc.js`, grammar with i, z =
+  3 − 4i, real/imag/conj/arg): 8,000 rows, no JavaScript errors, no round-trip differences after the fixes above; exact
+  forms pasted back give the same number. Speed (node): `|x + iy| = 2` evaluates at 86 ms per million points against 74
+  for `x^2 + y^2 = 4`; `y = real(e^(ix))` 152 ms per million. Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 91 tests, all passed.
+- Not verified: how the new results read in a screen reader (the text is "3 + 4i"); a real Chrome profile.
+- Known issues: an imaginary part below 10⁻¹⁵ of the real part is dropped (`1 + 1e-20i` shows 1). Complex numbers are
+  not drawn as points (Desmos does); write `(real(z), imag(z))`. In `solve(…)` an undefined i is no longer an unknown.
+- Left: points for complex values; complex lists; complex solve.
+
 ## 2026-12-19: solutions remembered; editor round-trip bugs found by fuzzing (e^{kx} was e^k·x); restricted functions (Inkwell 1.71.0)
 
 - What (part of Version 6 plan item 4, "solve rows while a slider plays"):
@@ -35,6 +79,7 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
       `powerOfFunction` now needs a plain number exponent (also for the MathML display).
     - Not fixed (rare): `(tau) = …` / `(a) = x` lose their brackets and come back as a definition. Slow: an inequality with a
       constant `lim(int(sum(…)))` took 2.2 s (the constant is worked out at every grid point).
+      - Note (1.72.0): the brackets case is fixed (`wholeBracket` in `toLatex`); the slow case is not.
     - New `tests/fuzz-calc.test.js`: 400 seeded rows, no JavaScript errors, round trip keeps the value / the curve at three
       points; fails on the 1.70.0 code (checked), passes now, 0.3 s.
   - Keys write NaN / ±∞ distinctly (`keyJSON`); with plain JSON a value going from NaN to ∞ would give the same key (seen

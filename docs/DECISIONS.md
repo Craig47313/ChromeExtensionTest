@@ -2,6 +2,26 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Complex numbers: a second compiler entered on demand, i reserved unless defined (1.72.0)
+
+- Chosen: `compile` stays real and throws `NeedComplex` at compile time; such rows are compiled again by `compileC`
+  (all values Complex). The real hot path (graphs, fits, implicit grids) pays nothing. Rejected: a Complex value type
+  inside `compile` (every `bin` would test for it, like matrices, and every builtin would need a complex version or a
+  guard); rejected: compileC lifting every real subtree through `compile` (then `sqrt(−4) + i` would be NaN + i, since
+  the lifted `sqrt(−4)` is real).
+- Chosen: per row, a row is complex when it uses i or reads a complex value; `sqrt(−4)` alone stays undefined and
+  `(−8)^(1/3)` stays −2, as before. Rejected: Desmos's sheet-wide complex mode (one row with i would change what every
+  other row means).
+- Chosen: `i` is the imaginary unit only when the sheet doesn't define it; `i = 3`, `f(i) = …`, `[… for i = …]`,
+  `sum(…, i, …)` keep it a name, so old sheets that define i don't change. Rejected: always reserving i (would break
+  those sheets); rejected: keeping undefined i a slider (then `2 + 3i` would offer a slider).
+- Chosen: results settle to real when the imaginary part is ≤ 1e-15 of the larger part, so e^(iπ) = −1 and its rows stay
+  real. Rejected: exact zero only (e^(iπ) would show −1 + 1.2 × 10⁻¹⁶i); rejected: 1e-12 (would hide real small parts).
+- Chosen: curves and equations draw where the value is real, and say so when it isn't at a probe point. Rejected: drawing
+  the real part silently (`y = x + i` would draw y = x, which is wrong).
+- Chosen names: `real`, `imag`, `conj`, `arg` (Desmos's). Rejected: TI's `angle(` (taken by the angle between vectors)
+  and `re`/`im` (short words that split other names: `time` → t·im·e).
+
 ## Remember solutions by what the row reads, before moving them to a worker (1.71.0)
 
 - Chosen: a memo keyed like the fits' (`readsKey`: the row, the angle, every value it reads through functions). It makes

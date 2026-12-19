@@ -11,8 +11,8 @@ let seed = 2024;
 const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 const pick = (a) => a[Math.floor(rnd() * a.length)];
 const NUMS = ['0', '1', '2', '3', '0.5', '10', '1e3', '2.5', '7', '-1', '1/3', 'pi', 'e', 'tau'];
-const NAMES = ['a', 'b', 'x', 'y', 'n'];
-const F1 = ['sin', 'cos', 'tan', 'sqrt', 'abs', 'ln', 'log', 'exp', 'floor', 'round', 'atan', 'sec', 'sign', 'mean', 'max', 'sort', 'det', 'norm'];
+const NAMES = ['a', 'b', 'x', 'y', 'n', 'i']; // i: the imaginary unit (1.72.0)
+const F1 = ['sin', 'cos', 'tan', 'sqrt', 'abs', 'ln', 'log', 'exp', 'floor', 'round', 'atan', 'sec', 'sign', 'mean', 'max', 'sort', 'det', 'norm', 'real', 'imag', 'conj', 'arg'];
 const F2 = ['max', 'min', 'gcd', 'mod', 'nCr', 'log', 'round', 'dot', 'normalpdf'];
 function expr(d) {
   if (d <= 0) return rnd() < 0.5 ? pick(NUMS) : pick(NAMES);
@@ -77,6 +77,7 @@ test('random rows: no JavaScript errors, and the editor’s LaTeX round trip kee
     const pts = [[0.7, -0.4], [-1.3, 2.2], [2.5, 0.3]];
     let ok = true;
     if (res.kind === 'value' && typeof res.value === 'number') ok = res2.kind === 'value' && same(res.value, res2.value);
+    else if (res.kind === 'value' && res.value && 're' in res.value) ok = res2.kind === 'value' && res2.value && same(res.value.re, res2.value.re) && same(res.value.im, res2.value.im);
     else if (res.kind === 'graph') ok = res2.kind === 'graph' && pts.every(([x]) => same(at(res.fn, x), at(res2.fn, x)));
     else if (res.kind === 'implicit') ok = res2.kind === 'implicit' && pts.every(([x, y]) => same(at(res.fn, x, y), at(res2.fn, x, y)));
     if (!ok) problems.push(`round trip: ${text} → ${back}`);

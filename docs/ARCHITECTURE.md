@@ -58,11 +58,16 @@ holds an API key.
   - `fromLatex`: a Σ / Π / lim's expression ends (`exprEnd`) at the first + − = < > , or : outside brackets and bars, at
     a `)` `]` `}` `|` that closes one opened before it, or at a `{` after it (a restriction); inside an integral
     (`intDepth` > 0) also at the integral's `dx`. An integrand ends at its differential (`differential`: d + letter, then
-    a non-letter, the end or another differential as in `dxdy`; never the d of `d/dx`).
+    a non-letter, the end or another differential as in `dxdy`; never the d of `d/dx`, nor (1.72.0, `inName`) a d inside
+    a run of letters that contains a `RESERVED` name over it: the d of `normalpdf`, `tpdf`, `binompdf`).
   - `toLatex`: Σ, Π, ∫ and d/dx (`bigOperator`) are bracketed on the left of a product and as an integrand (they take
     everything multiplied after them); `\int … \pi dx` has a space after a command; `sin^2(x)` style only for a plain
-    number power (`powerOfFunction`), else `\sin\left(x\right)^{b}`.
-  - Known left: `(a) = x^2` loses its brackets and comes back as a definition of a.
+    number power (`powerOfFunction`), else `\sin\left(x\right)^{b}`. 1.72.0: a power of `exp(…)` brackets it
+    (`\left(e^{10}\right)^{e}`; `e^{10}^{e}` reads as e^(10^e)); a relation's left side wholly in brackets
+    (`wholeBracket`: the first `(` closed by the last `)`) keeps them, so `(y) = 3x` stays an equation and `(a) = x` isn't
+    a definition of a.
+  - Known left: a product of single letters as a left side, `(a)(b) = x`, comes back as `ab=x` (a definition of ab);
+    `int(d x, x, 0, 1)` (d as a variable) is ambiguous.
 - **Typeset editor** (setting `typesetMath`): each row hosts a MathQuill `MathField` (`CalcEditor._mountMq`). On edit,
   `InkMath.fromLatex(latex)` → row text; when a row is mounted, `InkMath.toLatex(text)` → editor. Guards: the `edit`
   handler ignores changes unless the row has the `active` class and `e.silent` is false, so merely opening a note never
@@ -366,6 +371,57 @@ holds an API key.
   (`(x ≤ −√2 or x ≥ √2)`). "true for every x" for one piece (−∞, ∞); minor chips "no real x makes it true" and "it
   repeats; the 4 pieces nearest 0". All chips in `.row-solve` have `white-space: normal` (1.61.0: the nowrap minor chip
   was wider than the rows panel and made it scroll sideways; an e2e test checks `scrollWidth <= clientWidth`).
+
+### Complex numbers (1.72.0; complex block before `BUILTINS`, `compileC` … after `compile` in `lib/mathlib.js`)
+
+- **When i is the imaginary unit**: a `var` node `i` that is not a parameter/bound name and not defined by the sheet
+  (`defs.has('i')` false). `missingNames` never reports `i` (no "add slider: i" chip; not a fit parameter; not a
+  `solve(…)` unknown).
+- **Values**: `class Complex { re, im }` (`isComplex`); made with `cx(re, im)`, which turns an imaginary −0 into 0 (else
+  `sqrt` and `ln` land on the other side of their branch cut: `sqrt(−4)` would be −2i). `toString()` is row text
+  (`3 - 4i`, used by the copy button); `format` writes `3 − 4i` (`complexText`; a part that formats as "1" is just `i`).
+- **Two compilers**: `compile` (real, the hot path) never sees a Complex. At compile time it throws `NeedComplex` (a
+  `MathError` whose message says complex numbers don't work there) for the free `i` and for a `var` whose `getVar` value is
+  Complex; a call of a sheet function whose body needs complex numbers throws it from `getFunc`. The row is then compiled
+  by `compileC(node, params, cpar)`, where every value is a Complex:
+  - done natively: `num`, `var` (params, i, sheet variables via `toCx(getVar)`), `neg`, `bin` (`CX_OPS`: + − * / ^),
+    `fact` (real argument), `call` (`CX_FUNCS` with complex arguments; any other non-raw builtin with real arguments via
+    `realArg`, so `round(real(z))`, `max(|z|, 2)`, `normalcdf(…)` work; sheet functions via `getFuncC`; `a(…)` = a·(…)),
+    `sum` (prod too; limits real), `pw` (conditions real, values complex).
+  - the rest (lists, ranges, indexing, int, d/dx, f′, lim, taylor, tuples, raw builtins like `total`) is compiled by
+    `compile` and lifted with `toCx` when it reads nothing complex; if it reads a complex parameter (`cpar`, a function's
+    parameters in `getFuncC`) or `compile` throws `NeedComplex`, it is "`<what>` doesn’t work with complex numbers yet".
+  - `toCx` refuses lists and matrices ("Lists don’t mix with complex numbers yet").
+- **Where rows switch**: `valueOf(ast)` (value rows, `getVar`, `x = …` lines, point coordinates): `compile` or
+  `settle(compileC(…))`. `compileR(ast, params, probe)` (`graph`, `implicit`, `polar`, parametric items, `expr` with x):
+  `compile`, or `compileC` returning the real value where `settle` gives a number and NaN elsewhere; if the value at the
+  probe (x = 0.5, y = 0.5, θ = 0.5, t = 0.5) is not real the row is an error ("That isn’t a real number (at x = 0.5 it is
+  0.5 + i), so it can’t be drawn: draw real(…), imag(…) or |…| of it"). `func` rows: `getFunc` throwing `NeedComplex`
+  makes the row a `def`, drawn (via `getFuncC`) only when its param is x and its value at 0.5 is real (`h(x) = |x + i|`).
+  `x = z` and `(z, 1)` with a complex z are errors that say what to write. `system` and `regression` rows just show the
+  `NeedComplex` message.
+- **`settle(v)`**: a Complex → a number when `im` is 0 or |im| ≤ `SETTLE` (1e-15) · max(|re|, |im|); NaN when a part is
+  NaN or (with a nonzero im) infinite; otherwise a Complex with |re| below the same bound set to 0. Applied to every row
+  result and variable value, so `e^(iπ)` is −1 (a number) and rows reading it compile real. `realArg(z, name)` uses the
+  same bound and throws "`name` takes real numbers, not 3 + 4i".
+- **Functions** (`CX_FUNCS`, each `(d) => fn` with d the angle unit): `abs`, `arg` (atan2, in degrees when the sheet is),
+  `real`, `imag`, `conj`, `sqrt` (from the larger of (|z| ± re)/2, no cancellation), `exp`, `ln` (principal, −π < arg ≤ π),
+  `log` (base 10 or `log(z, b)`), `sin cos tan sec csc cot` (degrees scale both parts), `asin acos atan` (exact Math for real
+  arguments in range; `asin(z) = −i ln(iz + √(1 − z²))`, `atan(z) = (i/2)(ln(1 − iz) − ln(1 + iz))`), `sinh cosh tanh`.
+  `cpow`: whole exponents |n| ≤ 1024 by repeated squaring (exact for whole a + bi); a real base ≥ 0 with a real exponent by
+  `Math.pow`; 0^b = 0 for re(b) > 0; otherwise `exp(b ln a)` (principal: `(−8)^(1/3)` = 1 + √3 i in a complex row, −2 in a
+  real row, whose `^` keeps the real odd root). `cdiv` uses Smith's method.
+- **Real builtins** `arg`, `real`, `imag`, `conj` (1-argument, in `BUILTINS`, so they work on lists of real numbers too):
+  0 or π, itself, 0, itself.
+- **Exact forms**: `exactItems(z)` → `complexExact(z)`: `exactItems([re, |im|])` (so whole parts alone give null), joined
+  as row text `1/2 + sqrt(3)/2i` (reads as (√3/2)·i: implicit products bind left to right after a division), an
+  imaginary part with a top-level sum bracketed: `(sqrt(2) - 1)i`. calc.js shows it with `_exactEl` like a real exact
+  form (no calc.js change: `typeof exact === 'string'`).
+- **Editor**: `real imag conj arg` in `OPERATOR_NAMES`; `arg` in `LATEX_FUNCS` because MathQuill writes `\arg`.
+- **Speed** (node): `|x + iy| = 2` 86 ms per million evaluations (real `x^2 + y^2 = 4`: 74); `y = real(e^(ix))` 152.
+  The real path is unchanged (the checks are at compile time).
+- Not supported yet: complex lists/matrices, complex numbers as points on the graph, complex `solve(…)`, integrals or
+  limits of complex expressions.
 
 ### Solutions remembered across evaluations (1.71.0; `SOLVE_MEMO`, `memoSolve`, `readsKey`, `solveKey` in `lib/mathlib.js`)
 
