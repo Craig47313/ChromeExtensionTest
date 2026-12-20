@@ -5,6 +5,41 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-20: solve(…) with complex coefficients; linregttest, linregtint, anova, ftest; exponent brackets (Inkwell 1.77.0)
+
+- What (Version 7 plan item 3, second part): `solve(z^2 = i)` lists ±(√2/2)(1 + i), `solve(z^3 = -8i)` lists −√3 − i, 2i,
+  √3 − i (the De Moivre exercises), `solve(z^2 - (1 + i) z + i = 0)` lists 1 and i; a named complex number is a
+  coefficient (`w = 3 + 4i`, `solve(z^2 = w)` → ±(2 + i)). Before, any `solve` with i said complex numbers don't work
+  there. Each root is one chip with its exact form, as the conjugate pairs are. Details in ARCHITECTURE, "solve(…) of a
+  polynomial with complex coefficients"; the choice in DECISIONS.
+- Statistics (the TI-84 procedures the 1.56.0 list left out): `linregttest(X, Y[, alt])`, `linregtint(X, Y[, C])`,
+  `anova(L₁, …)` (2–20 groups), `ftest(L₁, L₂[, alt])` / `ftest(s₁, n₁, s₂, n₂[, alt])`; aliases `LinRegTTest`,
+  `LinRegTInt`, `ANOVA`; four help examples under "Tests and intervals". Checked against scipy on 1,200 random cases
+  (worst relative error 8e-13). ARCHITECTURE, "Tests and intervals"; DECISIONS, "Slope test, ANOVA and F test".
+- Bug fix (since 1.71.0 at least): `fromLatex` took an exponent that begins with ( and ends with ) for one group, so the
+  editor's `e^{(x+1)(x-1)}` became `e^(x+1)(x-1)`, read as e^(x+1)·(x−1); typing `2^(1+1)(1+2)` gave 12. Now `oneGroup`
+  counts brackets. Found by fuzz seed 72 (`exp(d/dx z * 3)` → `e^(d/dx z)* (3)`).
+- Checked, not changed: typing `randint` and `linregtint` (ending in the auto-command `int`) in the editor keeps the
+  letters without help from `guardAutoCommands` (e2e asserts it; why MathQuill doesn't make ∫ there was not looked into).
+- Files: `lib/mathlib.js` (`polyRoots` and `polish` take [re, im] pairs; `polyExpand(node, v, complex)`; `polyCoefsC`;
+  the `system` case; `slopeFit`, `linRegTTest`, `linRegTInt`, `anova`, `fTest`, `STAT_REPORTS`, `ALIASES`, `EXAMPLES`;
+  `oneGroup` in `fromLatex`), `calc.js` (`complexText`/`complexExact` with `one`; `_systemEl`; `OPERATOR_NAMES`),
+  `manifest.json` (1.77.0), `tests/mathlib.test.js` (+3), `tests/e2e/calc.e2e.js` (+2), README, docs.
+- Verified: `node --test tests/*.test.js timecheck/tests/planner.test.js`: 209 pass. Real polynomials unchanged:
+  scratchpad `polycmp.js` (3,000 random real polynomials of degree 1–8, whole and 4-figure decimal coefficients, as rows
+  with =, < and ≥ and as one-unknown `solve`s: 5,904 results) gives byte-identical JSON before and after. Editor round trip (scratchpad `roundtrip.js`: the 89 help examples plus `solve(z^3 = -8i)`, `solve(z^2 - (1 + i) z + i = 0)`,
+  `solve(z^2 = i)`, `solve(i z^2 + z = 1)`, `linregtint(…, 90)`, `ftest(…, -1)` through the real editor): 95 rows, 0 differ.
+  Fuzz (`fuzzc176.js`, which includes one-equation `solve`s with i): seeds 71–74, 16,000 rows, 0 internal errors; seed 72's
+  round-trip finding is the exponent bug above (0 after the fix on 72–74). The new e2e test fails with the old exponent
+  check put back (checked) and passes with the fix.
+  Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 99 tests, all passed.
+- Not verified: complex polynomials of high degree with clustered roots (only the real-coefficient cluster handling was
+  tested at length in 1.65–1.67).
+- Known issues: the row `x^2 = i` outside `solve` is still the "can't be drawn" error. Older, seen by fuzz seed 71: the
+  implicit row `y - 1 = lim(lim(7, x, 1), x, 0)` takes 1.8 s the first time (a lim over x nested in a lim over x, inside
+  an implicit row; 1.76.0 the same; one lim takes 64 ms, nested lims over t 1 ms). Not fixed.
+- Left: complex matrices (plan item 3).
+
 ## 2026-12-20: eigenvectors eigvec(A), diag; solve(…) lists complex solutions (Inkwell 1.76.0)
 
 - What (Version 7 plan item 1, real part): `eigvec(A)` is the matrix of eigenvectors as columns in `eig(A)`'s order,

@@ -2,6 +2,26 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Slope test, ANOVA and F test follow the TI-84 (1.77.0)
+
+- Chose: the TI-84's four procedures by their lower-case names (`linregttest`, `linregtint`, `anova`, `ftest`) plus the
+  TI spellings as aliases, reporting through `STAT_REPORTS` like the 1.56.0 tests (value = p or [lo, hi]; the rest as
+  chips). `ftest` takes standard deviations, not variances, in its summary form, as the TI-84's 2-SampFTest does.
+  ANOVA reports only the right-tail p (an F of 0 is not evidence for anything). A blank cell drops its pair (`slopeFit`)
+  or its value (anova), like the table columns elsewhere.
+- Rejected: `linregttest` taking a regression row (`y_1 ~ m x_1 + b`) as its argument: a regression row is not a value
+  in the language; the lists are what a student has. Rejected for now: two-way ANOVA (needs a design layout argument).
+
+## Complex coefficients: one root finder for both kinds of polynomial (1.77.0)
+
+- Chose: generalize `polyRoots`, `polish` and `polyExpand` to [re, im] pairs, keeping a real polynomial's arithmetic
+  bit-identical (real leading coefficient divides part by part; adding a 0 imaginary part changes no value), checked by
+  comparing 5,904 results before and after. Rejected: a second copy of Aberth for complex coefficients (two root finders
+  to keep in step).
+- Roots of a complex polynomial are listed one by one, not in ± pairs (they aren't conjugates). Rejected: showing them in
+  polar form (r∠θ); a + bi with the exact form matches the rest of the calculator, and `abs`/`arg` give r and θ.
+- Only inside `solve(…)`: a row `z^2 = i` has no real curve to draw, and `x` rows list solutions under a curve.
+
 ## solve(…) of one polynomial uses the polynomial's roots (1.76.0)
 
 - Chose: route a single polynomial equation in `solve(…)` through the same `polyCoefs` → `polyRoots` path as a row in x,

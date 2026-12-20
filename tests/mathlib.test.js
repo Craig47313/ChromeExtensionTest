@@ -2320,3 +2320,93 @@ test('solve(…) of one polynomial equation lists every solution, complex ones i
   const r = M.evaluate([{ id: 0, text: 'a = 4' }, { id: 1, text: 'solve(x^2 + a = 0)' }]);
   near(r[1].system.complex[0].im, 2);
 });
+
+test('solve(…) of a polynomial with complex coefficients: z^2 = i, z^3 = −8i (1.77.0)', () => {
+  const sys = (t) => {
+    const r = one(t);
+    assert.equal(r.kind, 'system', `${t} → ${r.kind} ${r.message || ''}`);
+    return r.system;
+  };
+  const parts = (s) => s.roots.map((z) => [z.re, z.im]);
+  const close = (got, want) => {
+    assert.equal(got.length, want.length);
+    got.forEach(([a, b], k) => { near(a, want[k][0], 1e-12); near(b, want[k][1], 1e-12); });
+  };
+  const h = Math.SQRT1_2;
+  // the square roots of i, the cube roots of −8i (De Moivre), sorted by real part
+  let s = sys('solve(z^2 = i)');
+  assert.deepEqual(s.points, []);
+  close(parts(s), [[-h, -h], [h, h]]);
+  s = sys('solve(z^3 = -8i)');
+  close(parts(s), [[-Math.sqrt(3), -1], [0, 2], [Math.sqrt(3), -1]]);
+  assert.equal(s.roots[1].re, 0, 'a real part that is round-off is 0');
+  // real roots are listed as usual: z^2 − (1 + i)z + i = (z − 1)(z − i)
+  s = sys('solve(z^2 - (1 + i) z + i = 0)');
+  assert.deepEqual(s.points, [[1]]);
+  close(parts(s), [[0, 1]]);
+  close(parts(sys('solve((1 + i) z = 2)')), [[1, -1]]);
+  close(parts(sys('solve(z^2 + i z + 2 = 0)')), [[0, -2], [0, 1]]);
+  // with a named complex number
+  const r = M.evaluate([{ id: 0, text: 'w = 3 + 4i' }, { id: 1, text: 'solve(z^2 = w)' }]);
+  close(r[1].system.roots.map((z) => [z.re, z.im]), [[-2, -1], [2, 1]]);
+  // real coefficients still give conjugate pairs
+  assert.ok(sys('solve(z^4 = -16)').complex);
+  assert.equal(sys('solve(z^4 = -16)').roots, undefined);
+  // the root finder takes [re, im] pairs: (z − i)² has i twice
+  const [z] = M.polyRoots([[-1, 0], [0, -2], [1, 0]]);
+  assert.equal(z.m, 2);
+  near(z.re, 0, 1e-12);
+  near(z.im, 1, 1e-12);
+});
+
+test('linregttest, linregtint, anova, ftest: the TI-84’s slope test and interval, one-way ANOVA, two variances (1.77.0)', () => {
+  const report = (t) => {
+    const r = one(t);
+    assert.equal(r.kind, 'value', `${t} → ${r.kind} ${r.message || ''}`);
+    return Object.fromEntries(r.report.map((i) => [`${i.name}${i.note ? ` (${i.note})` : ''}`, i.value]));
+  };
+  // checked against scipy (linregress, f_oneway, f.cdf) on 600 random cases in development, worst relative error 8e-13
+  const X = '[1, 2, 3, 4, 5]';
+  const Y = '[2, 4.1, 5.9, 8.2, 9.9]';
+  let r = report(`linregttest(${X}, ${Y})`);
+  near(r.t, 42.10913);
+  assert.equal(r.df, 3);
+  near(r['p (β ≠ 0)'], 2.9475475e-5);
+  near(r['b (slope)'], 1.99);
+  near(r['a (intercept)'], 0.05);
+  near(r['r²'], 0.99831098114);
+  near(value(`linregttest(${X}, ${Y}, 1)`), 1.47377376e-5);
+  const [lo, hi] = value(`linregtint(${X}, ${Y}, 95)`);
+  near(lo, 1.8396034552);
+  near(hi, 2.1403965448);
+  r = report('anova([1, 2, 3], [2, 3, 4], [5, 6, 7])');
+  assert.equal(r.F, 13);
+  near(r['p (all means equal)'], 0.006591796875);
+  assert.equal(r['SS (between)'], 26);
+  assert.equal(r['MS (within)'], 1);
+  r = report('ftest(2.1, 12, 1.4, 15)');
+  near(r.F, 2.25);
+  near(r['p (σ₁ ≠ σ₂)'], 0.1550953545);
+  near(value('ftest([1, 2, 3, 4, 9], [2, 3, 4, 5, 6], 1)'), 0.10876461);
+  // the TI-84's names
+  near(value(`LinRegTTest(${X}, ${Y})`), 2.9475475e-5);
+  near(value('ANOVA([1, 2, 3], [2, 3, 4], [5, 6, 7])'), 0.006591796875);
+  // what they need
+  assert.match(one('linregttest([1, 1, 1], [1, 2, 3])').message, /every x is the same/);
+  assert.match(one('linregttest([1, 2], [1, 2])').message, /at least 3 points/);
+  assert.match(one('linregttest([1, 2, 3], [1, 2])').message, /same length/);
+  assert.match(one('anova([1, 2, 3])').message, /2–20 arguments/);
+  assert.match(one('anova([1], [2])').message, /more numbers than groups/);
+  assert.match(one('ftest([1, 2], [3, 3])').message, /no spread/);
+  assert.match(one('ftest(1, 2, 3)').message, /ftest takes two lists/);
+});
+
+test('an exponent of several bracketed groups keeps its brackets from the editor: e^{(x+1)(x-1)} (1.77.0)', () => {
+  // the exponent was written bare when it began with ( and ended with ), as if one group: e^(x+1)(x-1), that is e^(x+1)·(x−1)
+  assert.equal(M.fromLatex('e^{\\left(x+1\\right)\\left(x-1\\right)}'), 'e^((x+1)(x-1))');
+  assert.equal(M.fromLatex('2^{\\left(1+1\\right)\\left(1+2\\right)}'), '2^((1+1)(1+2))');
+  near(value(M.fromLatex('2^{\\left(1+1\\right)\\left(1+2\\right)}')), 64);
+  near(value(M.fromLatex(M.toLatex('exp((1 + 1) * 3)'))), Math.exp(6));
+  assert.equal(M.fromLatex('e^{\\left(x+1\\right)}'), 'e^(x+1)', 'one group stays as it was');
+  assert.equal(M.fromLatex('x^{\\left(2\\right)}'), 'x^2');
+});

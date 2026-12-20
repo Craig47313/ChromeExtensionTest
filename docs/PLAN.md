@@ -7,7 +7,9 @@ Last updated: 2026-12-20.
 
 ## Now
 
-1. Inkwell 1.76.0: eigenvectors `eigvec(A)` and `diag` (Version 7 item 1); `solve(…)` of a polynomial lists complex solutions. Done before it: 1.75.0, what students type
+1. Inkwell 1.77.0: `solve(…)` of a polynomial with complex coefficients; the TI-84's slope test and interval, ANOVA and
+   F test; the editor's exponent-bracket fix. Done before it: 1.76.0, eigenvectors `eigvec(A)`
+   and `diag`, and `solve(…)` of a polynomial lists complex solutions. Done before it: 1.75.0, what students type
    (`∛`, `[1..5]`, asinh/acosh/atanh, trunc, mode, iqr, seq, limit).
 2. Earlier: see "Next round" below. Found and done
    outside the list: piecewise functions (1.51.0), probability distributions with the TI-84 names (1.52.0), χ² and F, braces
@@ -23,7 +25,8 @@ Last updated: 2026-12-20.
 2. Polar form of complex numbers: 3 + 4i could also show 5∠53.13° or 5e^(0.927i), as a setting or a function; and drag a
    complex dot to change a + bi (the dots are fixed today).
 3. Complex `solve(…)` and complex matrices. ~~One polynomial equation's complex solutions~~ done in 1.76.0
-   (`solve(z^3 = 1)`). Left: complex coefficients (`solve(z^2 = i)`), complex matrices `[[1, i], [0, 1]]`.
+   (`solve(z^3 = 1)`); ~~complex coefficients~~ done in 1.77.0 (`solve(z^3 = -8i)`). Left: complex matrices
+   `[[1, i], [0, 1]]`.
 4. Solve rows in a worker while a slider plays (carried over; item 4 below).
 5. Open and filled dots on parametric and implicit piecewise rows (carried over).
 6. Need a person or a decision: weighted fits (a notation); a real screen reader (the complex results' labels, "3 + 4i, at
@@ -63,6 +66,9 @@ Earlier round: points of interest round 3 (1.32), copy graph as image (1.33), ta
 (1.35), small parser gaps (1.35, 1.36, 1.38), fit over part of the data (1.37).
 
 ## Done this session (2026-12-12), newest first
+
+- 1.77.0: `solve(…)` of a polynomial with complex coefficients (`solve(z^2 = i)`, `solve(z^3 = -8i)`), each root listed;
+  `linregttest`, `linregtint`, `anova`, `ftest`; an exponent such as `(x+1)(x-1)` keeps its brackets from the editor.
 
 - 1.76.0: `eigvec(A)` (eigenvectors as columns, whole numbers where they can be; defective and complex cases are errors),
   `diag(L)` / `diag(A)`; `eig` of a constant matrix with real eigenvalues now mixes with matrices in one row.

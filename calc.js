@@ -104,7 +104,7 @@
   // How a table's y column is drawn (saved on the column only when it differs from the default).
   // MathQuill: letters that become a symbol as soon as they are typed, and words set upright as one function name
   const AUTO_COMMANDS = ['pi', 'tau', 'phi', 'theta', 'sqrt', 'int', 'infty', 'sum', 'prod'];
-  const OPERATOR_NAMES = 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius erf normalpdf normalcdf invNorm binompdf binomcdf poissonpdf poissoncdf geometpdf geometcdf tpdf tcdf invT invnorm invt chisqpdf chisqcdf Fpdf Fcdf fpdf fcdf invBinom invPoisson invChisq invF invbinom invpoisson invchisq invf ttest ztest proptest chisqgof tinterval zinterval propinterval det inv transpose rref trace dim identity chisqtest isprime isPrime factor divisors primes dot cross crossP dotP norm unit angle lim taylor solve real imag conj arg eig asinh acosh atanh arcsinh arccosh arctanh arsinh arcosh artanh trunc mode iqr seq limit eigvec eigenvectors eigenvalues eigVc eigVl diag'.split(' ');
+  const OPERATOR_NAMES = 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius erf normalpdf normalcdf invNorm binompdf binomcdf poissonpdf poissoncdf geometpdf geometcdf tpdf tcdf invT invnorm invt chisqpdf chisqcdf Fpdf Fcdf fpdf fcdf invBinom invPoisson invChisq invF invbinom invpoisson invchisq invf ttest ztest proptest chisqgof tinterval zinterval propinterval det inv transpose rref trace dim identity chisqtest isprime isPrime factor divisors primes dot cross crossP dotP norm unit angle lim taylor solve real imag conj arg eig asinh acosh atanh arcsinh arccosh arctanh arsinh arcosh artanh trunc mode iqr seq limit eigvec eigenvectors eigenvalues eigVc eigVl diag linregttest linregtint anova ftest LinRegTTest LinRegTInt ANOVA'.split(' ');
   // An auto-command inside a longer name: MathQuill makes the symbol as soon as its letters are typed, so intercept became
   // ∫ercept, product Πuct and tinterval t∫erval. While the letters before the caret plus the typed one still start a longer
   // name, the letter is written plainly (write() runs no auto-commands) and remembered in e.held; when the next key doesn't
@@ -289,14 +289,17 @@
   // An exact form as plain text for a chip: sqrt(3)/2 → √3/2, 3pi/4 → 3π/4, -1/3 → −1/3.
   const exactText = (t) => t.replace(/sqrt\((\d+)\)/g, '√$1').replace(/pi/g, 'π').replace(/-/g, '−');
 
-  // A conjugate pair { re, im } as text (1.65.0): −1 ± 2i, ±i, 0.5 ± 0.8660254038i
-  function complexText({ re, im }, digits = 10) {
-    const i = InkMath.format(im, digits) === '1' ? 'i' : `${InkMath.format(im, digits)}i`;
+  // A conjugate pair { re, im } as text (1.65.0): −1 ± 2i, ±i, 0.5 ± 0.8660254038i; with `one`, the number itself
+  // (1.77.0, a root of a polynomial with complex coefficients): 0.7071067812 + 0.7071067812i, −2i
+  function complexText({ re, im }, digits = 10, one = false) {
+    const b = InkMath.format(one ? Math.abs(im) : im, digits);
+    const i = b === '1' ? 'i' : `${b}i`;
+    if (one) return re === 0 ? `${im < 0 ? '−' : ''}${i}` : `${InkMath.format(re, digits)} ${im < 0 ? '−' : '+'} ${i}`;
     return re === 0 ? `±${i}` : `${InkMath.format(re, digits)} ± ${i}`;
   }
   // …and its exact form when a part has one and neither part is left as a long decimal: −1/2 ± (√3/2)i, ±i√2; null when
   // the decimals already say it all
-  function complexExact({ re, im }) {
+  function complexExact({ re, im }, one = false) {
     const part = (v) => {
       const e = InkMath.exactForm(v);
       if (e) return { text: exactText(e), exact: true };
@@ -305,10 +308,11 @@
       const q = [2, 3, 4, 5, 6, 8, 10].find((d) => Math.abs(v * d - Math.round(v * d)) <= 1e-12 * Math.max(1, Math.abs(v * d)));
       return q ? { text: `${Math.round(v * q) < 0 ? '−' : ''}${Math.abs(Math.round(v * q))}/${q}`, exact: false } : null;
     };
-    const [a, b] = [re === 0 ? { text: '0', exact: false } : part(re), part(im)];
+    const [a, b] = [re === 0 ? { text: '0', exact: false } : part(re), part(one ? Math.abs(im) : im)];
     if (!a || !b || (!a.exact && !b.exact)) return null;
     const surd = /^(\d*)√(\d+)$/.exec(b.text);
     const i = b.text === '1' ? 'i' : surd ? `${surd[1]}i√${surd[2]}` : /^[\d.]+$/.test(b.text) ? `${b.text}i` : `(${b.text})i`;
+    if (one) return re === 0 ? `${im < 0 ? '−' : ''}${i}` : `${a.text} ${im < 0 ? '−' : '+'} ${i}`;
     return re === 0 ? `±${i}` : `${a.text} ± ${i}`;
   }
 
@@ -1769,7 +1773,7 @@
       const { vars, points } = sys;
       if (sys.infinite) chip(sys.linear ? 'infinitely many solutions: the equations don’t fix every unknown' : 'infinitely many solutions: the equations meet along a whole curve', ' minor');
       else if (!points.length) {
-        if (!sys.complex) chip(sys.linear ? 'no solution: the equations contradict each other' : 'no solution found near 0', ' minor');
+        if (!sys.complex && !(sys.roots || []).length) chip(sys.linear ? 'no solution: the equations contradict each other' : 'no solution found near 0', ' minor');
       }
       else if (points.length <= 3) {
         for (const p of points) chip(p.flatMap((r, i) => [i ? ', ' : '', name(vars[i]), ` = ${InkMath.format(r)}`, exact(r) ? el('span', { class: 'note' }, ` = ${exactText(exact(r))}`) : '']));
@@ -1787,7 +1791,15 @@
           chip([name(vars[0]), ` = ${complexText(z)}`, ex ? el('span', { class: 'note' }, ` = ${ex}`) : ''], ' solve-complex');
         }
       } else chip([name(vars[0]), ` = ${cx.map((z) => complexText(z, 6)).join(', ')}`], ' solve-list solve-complex');
-      if (cx.length && !points.length) chip('no real solution', ' minor');
+      // a polynomial with complex coefficients (1.77.0): each root on its own, not in pairs
+      const rs = sys.roots || [];
+      if (rs.length <= 3) {
+        for (const z of rs) {
+          const ex = complexExact(z, true);
+          chip([name(vars[0]), ` = ${complexText(z, 10, true)}`, ex ? el('span', { class: 'note' }, ` = ${ex}`) : ''], ' solve-complex');
+        }
+      } else chip([name(vars[0]), ` = ${rs.map((z) => complexText(z, 6, true)).join(', ')}`], ' solve-list solve-complex');
+      if ((cx.length || rs.length) && !points.length) chip('no real solution', ' minor');
       if (sys.more) chip('there are more; these are the ones near 0', ' minor');
       return wrap;
     }

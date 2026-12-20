@@ -1082,6 +1082,42 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'solve(…) of a polynomial with complex coefficients lists each root on its own: the cube roots of −8i (1.77.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['solve(z^3 = -8i)', 'solve(z^2 - (1 + i) z + i = 0)', '']);
+    const chips = (n) => page.$$eval(`${row(n)} .row-system .fit-item`, (c) => c.map((x) => x.textContent));
+    await until(async () => (await chips(1)).length === 4, { what: 'three roots and a note under solve(z^3 = −8i)' });
+    assert.deepEqual(await chips(1), ['z = −1.732050808 − i = −√3 − i', 'z = 2i', 'z = 1.732050808 − i = √3 − i', 'no real solution']);
+    assert.deepEqual(await chips(2), ['z = 1', 'z = i'], 'a real root as usual, then i');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
+  async 'linregttest, linregtint, anova and ftest report under the row; linregtint and randint type as names; 2^(1+1)(1+2) is 64 (1.77.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['X = [1, 2, 3, 4, 5]', 'Y = [2, 4.1, 5.9, 8.2, 9.9]', 'linregttest(X, Y)', 'anova([1, 2, 3], [2, 3, 4], [5, 6, 7])', 'ftest(2.1, 12, 1.4, 15)', '', '', '']);
+    await typeIn(page, 6, 'linregtint(X,Y,95');
+    await typeIn(page, 7, 'randint(1,6');
+    await typeIn(page, 8, '2^(1+1)(1+2'); // both groups in the exponent: 2^6, not 2^2·3
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 6), 'linregtint(X,Y,95)');
+    assert.equal(await text(page, 7), 'randint(1,6)');
+    assert.ok(!(await page.$('#calcRows .mq-int')), 'no integral sign was made on the way');
+    assert.ok(await page.$(`${row(6)} .mq-operator-name`), 'set as a function name');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no row is an error');
+    const out = await extra(page);
+    assert.match(out[2], /^=\s*0\.0000294754/, 'the value is p for β ≠ 0');
+    assert.match(out[2], /t = 42\.11 df = 3 p = .*\(β ≠ 0\)/);
+    assert.match(out[3], /^=\s*0\.006591796875.*F = 13/);
+    assert.match(out[4], /^=\s*0\.155095.*F = 2\.25/);
+    assert.match(out[5], /^=\s*\[1\.8396, 2\.1404\]/);
+    assert.match(out[6], /^=\s*[1-6]\b/);
+    assert.match(out[7], /^=\s*64\b/, 'an exponent of two bracketed groups keeps them together');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

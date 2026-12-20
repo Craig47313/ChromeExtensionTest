@@ -54,6 +54,9 @@ holds an API key.
   a fraction into text must bracket a denominator like `2x` (`isAtom` / `bracketed` in `fromLatex`). The same for
   exponents: the parser's `e^2x` is e²·x, so `fromLatex` leaves an exponent bare only when it is one number or one letter
   (`x^2`, `x^n`, `2^0.5`) and brackets the rest (`e^{kx}` → `e^(kx)`; 1.71.0, before it wrote `e^kx`). Subscripts stay bare.
+  An exponent that is already one bracket from its first character to its last (`oneGroup(s)`, a depth count) is not
+  bracketed again; until 1.77.0 that test was the regex `/^\(.*\)$/`, which also matched `(x+1)(x-1)`, so
+  `e^{(x+1)(x-1)}` became `e^(x+1)(x-1)` = e^(x+1)·(x−1) and a typed `2^(1+1)(1+2)` gave 12, not 64 (found by fuzz seed 72).
 - Editor round-trip rules (1.71.0, found by fuzzing; `tests/fuzz-calc.test.js` keeps a seeded sample):
   - `fromLatex`: a Σ / Π / lim's expression ends (`exprEnd`) at the first + − = < > , or : outside brackets and bars, at
     a `)` `]` `}` `|` that closes one opened before it, or at a `{` after it (a restriction; not when the braces hold a
@@ -478,6 +481,26 @@ holds an API key.
 - Before: `solve(x^2 = -4)` said "no solution found near 0" while the row `x^2 = -4` listed ±2i, and `solve(z^3 = 1)` gave
   only z = 1.
 
+### solve(…) of a polynomial with complex coefficients (1.77.0; `polyCoefsC`, `polyExpand(node, v, complex)`, `polyRoots`)
+
+- `polyRoots(c)` takes numbers or [re, im] pairs. Internally every coefficient is a pair; the leading coefficient divides
+  part by part when it is real (so a real polynomial takes bit-identical steps: scratchpad `polycmp.js` compared 5,904
+  solution results of random real polynomial rows and one-unknown `solve`s before and after, 0 differ), by complex
+  division otherwise. Horner and `polish` add the coefficient's imaginary part. The start radius is |p[d]|^(1/d).
+- `polyExpand(node, v, complex = false)` works on pairs (`convC` for products; magnitudes `m` stay real). With `complex`
+  false a constant part goes through `compile` and must be a real number (the old rule: a part with i is not a
+  polynomial); with true it goes through `valueOf` (compile, then `compileC`), so i and complex sliders are coefficients.
+  `polyCoefs` returns the real parts (numbers) as before; `polyCoefsC(ast, v)` returns pairs, each part ≤ 1e-14 of its
+  magnitude made 0.
+- The `system` case, before compiling the sides (which would throw `NeedComplex` for i): one unknown and one equation →
+  `polyCoefsC`; when some coefficient has an imaginary part, the result (memoized under `csystem …`) is `{ vars, points
+  (real roots: |im| ≤ 1e-9 of the size), roots: [{ re, im, m }] (the others, real part ≤ 1e-12 of the size made 0,
+  sorted by re then im), poly: true }`. Real coefficients fall through to the 1.76.0 path (conjugate `complex` pairs).
+- `calc.js`: `complexText(z, digits, one)` and `complexExact(z, one)` with `one` write a single number (a ± sign from
+  im, not ±); `_systemEl` shows `sys.roots` one chip each (one list when more than 3), then "no real solution" when there
+  are no real ones. `solve(z^3 = -8i)`: "z = −1.732050808 − i = −√3 − i", "z = 2i", "z = 1.732050808 − i = √3 − i".
+- A row `x^2 = i` (not inside solve) is still an error ("That isn't a real number…, so it can't be drawn").
+
 ### Eigenvectors and diag (1.76.0; `eigenvectors`, `nullSpace`, `niceVector` before `eigenvalues` in `lib/mathlib.js`)
 
 - `eigvec(A)` (also `eigenvectors`, `eigVc`; `eigenvalues` and `eigVl` are `eig`; all in `ALIASES`): a Matrix whose
@@ -826,8 +849,24 @@ holds an API key.
   chip has all digits), `.minor` chips smaller and muted (`app.css`), labels that are words (`/^[a-z]{2,}( |$)/i`: df, margin,
   level) upright, symbols in `<i>`.
 - Errors name the function and say what is expected (`T_USAGE`, `Z_USAGE`, `I_USAGE`, `ZI_USAGE`; s = 0 → "the spread is 0").
+- 1.77.0, the TI-84's LinRegTTest, LinRegTInt, ANOVA( and 2-SampFTest (same `STAT_REPORTS` machinery; aliases
+  `LinRegTTest`, `LinRegTInt`, `ANOVA`; all names in `calc.js` `OPERATOR_NAMES`):
+  - `slopeFit(name, X, Y)`: least squares y = a + b x over the pairs where both cells are finite (a blank cell drops its
+    pair); needs equal lengths, ≥ 3 points and Sxx > 0. Returns `{ n, a, b, s = √(SSE/(n − 2)), se = s/√Sxx, r, df = n − 2 }`.
+  - `linregttest(X, Y[, alt])` (`LRT_USAGE`): t = b/se, df = n − 2, p via `pItems` with hypothesis text `β ≠ 0` etc.
+    Items: t, df, the three p's, b (slope), a (intercept), s, SE (of b), r², r. Value: p for the chosen alternative.
+  - `linregtint(X, Y[, C])` (`LRI_USAGE`): b ± t*·se, t* = `invTAt((1 + C)/2, n − 2)`. Value `[lo, hi]`; items b, margin,
+    t*, df, SE, s, a, level.
+  - `anova(L₁, …, Lₖ)`, 2–20 groups (`STAT_REPORTS` max 20): blanks dropped per group; needs N > k and MS(within) > 0.
+    F = MS(between)/MS(within) on (k − 1, N − k); p = `fSides(F, df1, df2)[1]` (right tail only, as ANOVA is). Items: F,
+    p (all means equal), df/SS/MS between, df/SS/MS within.
+  - `ftest(L₁, L₂[, alt])` or `ftest(s₁, n₁, s₂, n₂[, alt])` (`F_USAGE`; s are standard deviations, as the TI-84's
+    Sx1, n1, Sx2, n2): F = s₁²/s₂² on (n₁ − 1, n₂ − 1); `pItems(left, right, alt)` with p≠ = 2·min(tails), capped at 1.
+    Items: F, df₁, df₂, the three p's (σ₁ ≠ σ₂ …), s₁, s₂, n₁, n₂.
+  - Checked against scipy (`linregress`, `t.ppf`, `f_oneway`, `f.cdf/sf`) on 1,200 random cases in development
+    (scratchpad `statref.py` + `statcheck.js`): worst relative error 8e-13. The unit test pins scipy's values.
 - Not done: pooled two-sample t; paired t (write `ttest(L₁ − L₂, 0)`); (χ² independence: `chisqtest`, 1.57.0, under Matrices);
-  linear-regression t-test; ANOVA; 2-sample F test; z interval for two means.
+  z interval for two means; two-way ANOVA; a multiple-regression test.
 ### Textbook function notation
 
 - **Powers on function names:** `parseTokens` `primary()`: a one-argument builtin followed by `^` reads the exponent with `unary()` then the argument (`functionArgument`: `(x)` or the next factor), so
