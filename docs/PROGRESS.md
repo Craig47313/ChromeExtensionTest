@@ -5,6 +5,50 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-20: sums and products to ∞; d²/dx²; constant limits worked out once; two round-trip fixes (Inkwell 1.79.0)
+
+- What: `sum(f, n, a, inf)` (and from `-inf`, and −∞…∞; `prod` of positive factors) is worked out instead of "A sum
+  needs finite limits": `seriesSum` / `endlessSum` in `lib/mathlib.js` (method in ARCHITECTURE "Sums and products to
+  ∞"). Grows without end → ∞ / −∞; terms that don't go to 0 → "This sum doesn’t settle: its terms don’t go to 0"; too slow
+  to tell → "This sum settles too slowly to work out (it may not settle at all)"; a bad term names its n. On a curve each
+  point is a sum of at most 2^11 terms and an unsettled point is a gap. Exact forms gained multiples of π² and ln 2, so
+  Σ 1/n² shows π²/6. New help example `sum(1/n^2, n, 1, inf)`.
+- `d^2/dx^2 f` (up to 9): nested `deriv` nodes, the outer one marked `order` so the editor shows one d²/dx² fraction
+  (`\frac{d^{2}}{dx^{2}}`); `d^2/dx^3` says to write the same power. Help example `d^2/dx^2 x^3`.
+- A `lim` that reads none of the row's names is folded to a constant at compile time (solving
+  `y − 1 = lim(lim(7, x, 1), x, 0)` 1,798 → 13 ms; the known slow row from the 1.72 fuzz audit).
+- Found by fuzzing (seeds 86–91, 24,000 rows; 0 internal errors, 0 slow), both older than this round:
+  `||sum(pi, n, 1, 3)||` came back from the editor as `||sum(pi||, n, 1, 3)` (the 1.78.0 bar-parity guess; now
+  `\left|`/`\right|` keep their direction through `fromLatex` as U+E000/U+E001), and `log(round(x, inv(e)), 7b)` as
+  `log_7b(…)`, an error (a regex allowed one level of nested brackets; now `logSubscripts` counts them). I first changed
+  `toLatex` to avoid `\log_{7b}`, then found the existing test that says any base is a subscript on purpose (1.7x), and
+  put it back.
+- Changed old tests (behaviour changed on purpose): `sum(n, n, 1, inf)` is ∞, not /finite/ (`sum(n, n, inf, 1)` still
+  is); the exact-values test no longer lists `ln(2)` and `pi^2` as having no form (now `ln(3)`, `pi^3`).
+- Files: `lib/mathlib.js`, `tests/mathlib.test.js` (+4 tests), `tests/e2e/calc.e2e.js` (+1), `manifest.json` 1.79.0,
+  README, docs.
+- Verified:
+  - Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js`: 215 pass.
+  - Series against mpmath 1.4.1 (30 digits): 45 cases (p-series p = 4, 3, 2, 1.5, 1.1, 1.01, 1.001; alternating 1/n,
+    1/(2n+1), 1/√n, 1/ln n, n/(n²+1), 1/n²; geometric 0.5, 0.99, 0.9999, −0.999; 1/n!, 2ⁿ/n!, n/2ⁿ, n²/2ⁿ, (2/3)ⁿn³;
+    telescoping; 1/(n²+1), 1/(n²−0.5), ln n/n², sin n/n², cos n/n², e^(−n²), 1/(2n−1)², atan(1/n²), 1/(n³+n),
+    1/(n^1.5+n); divergent 1, n, 1/n, 1/√n, (−1)ⁿ, sin n, 1/(n ln n)): every value within 1e-9 relative (nearly all
+    1e-15) through the real library, every divergent one ∞ or an error. 20 more divergent or tricky ones ((1+1/n)(−1)ⁿ,
+    1/n^0.99, ln n/n, 1/ln n, (−1)ⁿn, 1/(n√ln n), 1/(n ln n ln ln n), ln ln n/n, sin n (1+1/n), cos n, n/(n+1),
+    floor(n/100), a sum that switches from 1/n² to 1/n at n = 5000, (−1)ⁿ/ln ln n (= −8.7495512411, matches)): no
+    wrong value. Too slow (honest message): 1/(n ln² n), sin n/n, 1/(n√ln n).
+  - mpmath's `nsum` was itself wrong on two: Σ ln n/n² (gave 0.93697; −ζ′(2) = 0.93754825) and Σ 1/(n^1.5 + n) (gave
+    1.67073; `method='euler-maclaurin'` 1.68400947). Seen because our partial sums of positive terms passed its value.
+  - Random decimals: 200,000 in ±10, none got a π² or ln 2 form.
+  - Editor round trip (`roundtrip.js`, real MathQuill): 106 rows (every help example + 10 new forms), 0 differ.
+  - e2e: `calc.e2e.js` "a sum to ∞ typed with the Σ sign … (1.79.0)" passes alone (8.5 s): types Σ, n=1, ↑, infty, →,
+    1/n^2 and d^2 → / dx^2 → → x^3 in the editor.
+  Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 101 tests, all passed.
+- Not verified: speed on a slow school laptop (a curve that is a sum to ∞ everywhere, e.g. ζ, costs ~300 ms per 1,000
+  samples here); a screen reader on d²/dx² (MathML checked as text only).
+- Known issues: conditionally convergent sums with irregular signs (Σ sin n/n, Fourier series) and very slow ones say
+  "too slowly"; sums inside sums to ∞ hit "too many steps" quickly; complex terms aren't supported to ∞.
+
 ## 2026-12-20: names students try; unknown function names say so (Inkwell 1.78.0)
 
 - What: probing 60 function names from Desmos, the TI-84/Nspire and textbooks found many read letter by letter

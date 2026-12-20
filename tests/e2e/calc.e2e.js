@@ -1143,6 +1143,36 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'a sum to ∞ typed with the Σ sign settles (π²/6) or says why not; d²/dx² typed as a fraction; a nested limit is quick (1.79.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['', '', 'sum((-1)^n, n, 0, inf)', 'y - 1 = lim(lim(7, x, 1), x, 0)', 'y = sum(x^n/n!, n, 0, inf)', 'd^2/dx^2 (x+1)^3', '']);
+    const keys = async (n, list) => {
+      await page.click(`${row(n)} .row-mq`, { position: { x: 4, y: 12 } });
+      for (const k of list) {
+        if (/^(Up|Down|Left|Right)$/.test(k)) await page.keyboard.press(`Arrow${k}`);
+        else await page.keyboard.type(k);
+      }
+      await page.waitForTimeout(150);
+    };
+    // Σ, the lower box, up to the upper box for ∞, right to the term
+    await keys(1, ['sum', 'n=1', 'Up', 'infty', 'Right', '1/n^2']);
+    assert.equal(await text(page, 1), 'sum(1/n^2, n, 1, inf)');
+    // d^2 over dx^2: "/" takes d² as the top of the fraction
+    await keys(2, ['d^2', 'Right', '/', 'dx^2', 'Right', 'Right', 'x^3']);
+    assert.equal(await text(page, 2), 'd^2/dx^2 x^3');
+    await page.click(`${row(7)} .row-mq`, { position: { x: 4, y: 12 } }); // away from the typed rows
+    await page.waitForTimeout(400);
+    const out = await extra(page);
+    assert.match(out[0], /1\.644934067/, 'Σ 1/n² from 1 to ∞');
+    assert.match(out[0], /π/, 'and its exact value π²/6');
+    assert.equal(await page.$eval(`${row(3)} .row-msg`, (e) => e.textContent), 'This sum doesn’t settle: its terms don’t go to 0');
+    assert.match(out[3], /y\s*=\s*8/, 'the nested limit is 7, so y = 8');
+    assert.equal(await text(page, 6), 'd^2/dx^2 (x+1)^3', 'd²/dx² stays one fraction through the editor');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 1, 'only Σ (−1)ⁿ is an error');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

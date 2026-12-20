@@ -465,7 +465,9 @@ test('sum and prod add or multiply the terms of an expression', () => {
 });
 
 test('sum and prod limits and mistakes', () => {
-  assert.match(one('sum(n, n, 1, inf)').message, /finite/);
+  // to ∞ is worked out since 1.79.0 (Σ n is ∞); from ∞ still isn't a sum
+  assert.equal(one('sum(n, n, 1, inf)').value, Infinity);
+  assert.match(one('sum(n, n, inf, 1)').message, /finite/);
   assert.match(one('sum(n, n, 1, 1e6)').message, /too many terms/);
   near(one('sum(sum(sum(1, k, 1, 100), j, 1, 100), i, 1, 100)').value, 1e6);
   assert.match(one('sum(sum(1, j, 1, 5e4), i, 1, 5e4)').message, /too many steps/, 'nested sums share one budget');
@@ -1424,7 +1426,9 @@ test('exact values: fractions, multiples of π, square roots (1.58.0)', () => {
   assert.equal(ex('sqrt(2/3)'), 'sqrt(6)/3');
   assert.equal(ex('tan(30°)'), 'sqrt(3)/3');
   // nothing when the decimal already shows the value, or no small exact form is within 1e-11
-  for (const t of ['0.5', '1.25', '0.1 + 0.2', '7', 'ln(2)', '0.3333333333', '10^-7', '123456.5/3', 'pi^2']) assert.equal(ex(t), null, t);
+  // (ln(2) and pi^2 were here until 1.79.0, which added multiples of π² and ln 2 for sums to ∞; calc.js doesn't repeat a
+  // form the row already says)
+  for (const t of ['0.5', '1.25', '0.1 + 0.2', '7', '0.3333333333', '10^-7', '123456.5/3', 'ln(3)', 'pi^3']) assert.equal(ex(t), null, t);
   assert.equal(ex('e'), 'e', 'since 1.68.0 multiples of e have a form');
   for (const v of [NaN, Infinity, [1, 2], '1/3']) assert.equal(M.exactForm(v), null);
   // each form typed back gives the same number
@@ -2470,4 +2474,88 @@ test('a Σ, Π or lim whose expression has |…| after a number or letter keeps 
   // a bar that closes one the Σ is inside still ends it
   assert.equal(M.fromLatex('\\left|\\sum_{k=1}^{3}k\\right|+1'), '|sum(k, k, 1, 3)|+1');
   assert.equal(M.fromLatex('|\\sum_{k=1}^{3}k|+|x|'), '|sum(k, k, 1, 3)|+|x|');
+});
+
+test('d^2/dx^2 is the second derivative (d^3/dx^3 … up to 9); it comes back from the editor as typed (1.79.0)', () => {
+  near(at('d^2/dx^2 x^3', 2), 12);
+  near(at('d^3/dx^3 (x^4)', 1), 24);
+  near(at('y = d^2/dx^2 e^(2x)', 0), 4);
+  const rows = M.evaluate([{ text: 'f(x) = sin x' }, { text: 'y = d^2/dx^2 f(x)' }]);
+  near(rows[1].fn(1), -Math.sin(1));
+  assert.equal(M.fromLatex('\\frac{d^{2}}{dx^{2}}x^{3}'), 'd^2/dx^2 x^3');
+  assert.equal(M.fromLatex('\\frac{d^2}{dt^2}\\sin t'), 'd^2/dt^2 sin t');
+  assert.equal(M.fromLatex(M.toLatex('d^2/dx^2 (x+1)^3')), 'd^2/dx^2 (x+1)^3');
+  // two d/dx typed one after the other stay two
+  assert.equal(M.fromLatex(M.toLatex('d/dx d/dx x^3')), 'd/dx (d/dx x^3)');
+  assert.match(M.typeset('d^2/dx^2 x^3'), /<mfrac><msup><mi>d<\/mi><mn>2<\/mn><\/msup><mrow><mi>d<\/mi><msup><mi>x<\/mi><mn>2<\/mn><\/msup><\/mrow><\/mfrac>/);
+  assert.equal(one('d^2/dx^3 x^3').message, 'Write the same power on d and dx: d^2/dx^2');
+  // a slider called d is still d
+  assert.equal(M.evaluate([{ text: 'd = 3' }, { text: 'd^2/2' }])[1].value, 4.5);
+});
+
+test('a limit that reads none of the row’s names is worked out once: y − 1 = lim(lim(7, x, 1), x, 0) is quick (1.79.0)', () => {
+  const t0 = Date.now();
+  const [r] = M.evaluate([{ text: 'y - 1 = lim(lim(7, x, 1), x, 0)' }]);
+  assert.ok(Date.now() - t0 < 500, `took ${Date.now() - t0} ms`);
+  assert.deepEqual(r.solutions.values, [8]);
+  // a limit that does read x is still worked out at each x
+  near(at('lim((x + h)^2 - x^2, h, 0) + x', 2), 2);
+  near(at('lim(((x + h)^2 - x^2)/h, h, 0)', 3), 6);
+});
+
+test('sums to ∞: Σ 1/n² = π²/6, alternating, two-sided, products; ∞ when it grows, and why when it can’t settle (1.79.0)', () => {
+  const v = (t) => one(t).value;
+  near(v('sum(1/n^2, n, 1, inf)'), Math.PI ** 2 / 6, 1e-14);
+  assert.equal(M.exactForm(v('sum(1/n^2, n, 1, inf)')), 'pi^2/6');
+  assert.equal(M.exactForm(v('sum(1/(2n - 1)^2, n, 1, inf)')), 'pi^2/8');
+  assert.equal(M.exactForm(v('sum((-1)^(n+1)/n, n, 1, inf)')), 'ln(2)');
+  assert.equal(M.exactForm(v('sum((-1)^n/(2n + 1), n, 0, inf)')), 'pi/4');
+  near(v('sum(1/n!, n, 0, inf)'), Math.E, 1e-15);
+  near(v('sum(ln(n)/n^2, n, 1, inf)'), 0.9375482543158437, 1e-13); // −ζ′(2): mpmath's nsum gets this one wrong (0.93697)
+  near(v('sum(1/n^1.01, n, 1, inf)'), 100.57794333849678, 1e-11);
+  near(v('sum((-1)^n/ln(n), n, 2, inf)'), 0.9242998972229388, 1e-13);
+  near(v('sum(0.9999^n, n, 0, inf)'), 10000, 1e-12);
+  near(v('sum(e^(-n^2), n, -inf, inf)'), 1.772637204826652, 1e-14);
+  near(v('sum(1/n^2, n, -inf, -1)'), Math.PI ** 2 / 6, 1e-14);
+  near(v('prod(1 - 1/n^2, n, 2, inf)'), 0.5, 1e-13);
+  assert.equal(M.exactForm(v('prod(4n^2/(4n^2 - 1), n, 1, inf)')), 'pi/2'); // Wallis
+  // a slider in the term; a function of its own variable, called with a number
+  near(M.evaluate([{ text: 'a = 0.5' }, { text: 'sum(a^n, n, 0, inf)' }])[1].value, 2);
+  near(M.evaluate([{ text: 'z(s) = sum(1/n^s, n, 1, inf)' }, { text: 'z(4)' }])[1].value, Math.PI ** 4 / 90, 1e-14);
+  // growing without end is ∞; what can't settle says why
+  assert.equal(v('sum(1/n, n, 1, inf)'), Infinity);
+  assert.equal(v('sum(-sqrt(n), n, 1, inf)'), -Infinity);
+  assert.equal(v('prod(1 + 1/n, n, 1, inf)'), Infinity);
+  assert.equal(one('sum((-1)^n, n, 0, inf)').message, 'This sum doesn’t settle: its terms don’t go to 0');
+  assert.equal(one('sum((1 + 1/n)(-1)^n, n, 1, inf)').message, 'This sum doesn’t settle: its terms don’t go to 0');
+  assert.match(one('sum(1/(n ln(n)), n, 2, inf)').message, /too slowly/);
+  assert.equal(one('sum(1/n, n, 0, inf)').message, 'The term at n = 0 is infinite');
+  assert.equal(one('sum(sqrt(n - 5), n, 1, inf)').message, 'The term at n = 1 isn’t defined');
+  assert.match(one('prod(n - 3, n, 1, inf)').message, /factors above 0/);
+  assert.match(one('sum([1, 2]/n^2, n, 1, inf)').message, /numbers/);
+  assert.match(one('sum(i^n/2^n, n, 0, inf)').message, /real numbers only/);
+  // on a curve: each point is a sum (2^11 terms at most); outside where it settles, nothing is drawn
+  const ex = M.evaluate([{ text: 'y = sum(x^n/n!, n, 0, inf)' }])[0];
+  near(ex.fn(1.5), Math.exp(1.5), 1e-14);
+  const geo = M.evaluate([{ text: 'y = sum(x^n, n, 0, inf)' }])[0];
+  near(geo.fn(0.99), 100, 1e-10);
+  assert.ok(Number.isNaN(geo.fn(-1.5)), 'Σ (−1.5)ⁿ has no value');
+  assert.equal(geo.fn(1.5), Infinity);
+  const zeta = M.evaluate([{ text: 'y = sum(1/n^x, n, 1, inf)' }])[0];
+  near(zeta.fn(2), Math.PI ** 2 / 6, 1e-12);
+  // the editor's Σ with ∞
+  assert.equal(M.fromLatex('\\sum_{n=1}^{\\infty}\\frac{1}{n^2}'), 'sum(1/n^2, n, 1, inf)');
+  assert.equal(M.toLatex('sum(1/n^2, n, 1, inf)'), '\\sum_{n=1}^{\\infty}\\frac{1}{n^{2}}');
+});
+
+test('found by fuzzing: ||Σ π|| and log(x, 7b) come back from the editor as they were (1.79.0)', () => {
+  // \left| and \right| say which way they face, so the Σ's summand stops at the first closing one
+  assert.equal(M.fromLatex(M.toLatex('y = ||sum(pi, n, 1, 3)||')), 'y=||sum(pi, n, 1, 3)||');
+  assert.equal(M.fromLatex('\\left|\\left|\\sum_{n=1}^{3}\\pi\\right|\\right|'), '||sum(pi, n, 1, 3)||');
+  assert.equal(M.fromLatex('\\sum_{k=1}^{3}k\\left|k-2\\right|'), 'sum(k|k-2|, k, 1, 3)');
+  assert.equal(M.fromLatex('\\left|\\sum_{k=1}^{3}k\\right|+\\left|x\\right|'), '|sum(k, k, 1, 3)|+|x|');
+  // a subscript base whatever the brackets inside: log_{7b}(round(x, inv(e))) stayed log_7b(…) (one level of brackets only)
+  assert.equal(M.fromLatex('\\log_{2b}\\left(\\operatorname{round}\\left(x,\\operatorname{inv}\\left(e\\right)\\right)\\right)'), 'log(round(x,inv(e)), 2b)');
+  assert.equal(M.fromLatex(M.toLatex('log(round(x, inv(e)), 7b)')), 'log(round(x,inv(e)), 7b)');
+  assert.equal(M.fromLatex('\\log_{2}\\left(\\log_{3}\\left(\\left(x\\right)\\right)\\right)'), 'log(log((x), 3), 2)');
 });

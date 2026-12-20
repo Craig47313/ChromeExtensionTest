@@ -64,7 +64,11 @@ holds an API key.
     before was moved out as `sum(2, k, 1, 3){x<1:2,k}`). A `|` after an operator opens a bar; after a number or letter
     it closes an open one, else (1.78.0) it opens when `barsAhead(k)` (bars from it to where the enclosing bracket
     closes) is even, i.e. its partner is still to come (`Σ k|k − 2|`, `Σ 2|k|`, `d/dx |x|`; before, these came back as
-    `sum(k, k, 1, 3)|k-2|`), and ends the expression when odd (`|Σ k| + 1`, `|Σ k| + |x|`). Inside an integral
+    `sum(k, k, 1, 3)|k-2|`), and ends the expression when odd (`|Σ k| + 1`, `|Σ k| + |x|`). (1.79.0) That guess is only
+    for plain `|`: the editor's `\left|` / `\right|` become `BAR_OPEN` / `BAR_CLOSE` (U+E000 / U+E001) in `fromLatex`'s
+    parts, so `exprEnd` knows which way each faces (a `BAR_CLOSE` with no bar open in the expression ends it); `fromLatex`
+    turns both into `|` on its last line (`BAR_MARKS`). Fuzz seed 90 found `||Σ π||` → `||sum(pi||, n, 1, 3)`: two
+    closing bars ahead is even, so the parity guess opened one. Inside an integral
     (`intDepth` > 0) also at the integral's `dx`. An integrand ends at its differential (`differential`: d + letter, then
     a non-letter, the end or another differential as in `dxdy`; never the d of `d/dx`, nor (1.72.0, `inName`) a d inside
     a run of letters that contains a `RESERVED` name over it: the d of `normalpdf`, `tpdf`, `binompdf`).
@@ -74,6 +78,9 @@ holds an API key.
     (`\left(e^{10}\right)^{e}`; `e^{10}^{e}` reads as e^(10^e)); a relation's left side wholly in brackets
     (`wholeBracket`: the first `(` closed by the last `)`) keeps them, so `(y) = 3x` stays an equation and `(a) = x` isn't
     a definition of a.
+  - `fromLatex`'s `log_b(…)` → `log(…, b)` (1.79.0, `logSubscripts`): a bracket-counting scan, recursive for nested logs.
+    Until then a regex that allowed one level of brackets inside, so `\log_{7b}(round(x, inv(e)))` stayed `log_7b(…)`,
+    which the parser rejects ("“7b” can’t be a logarithm base"); found by fuzz seed 87.
   - Known left: a product of single letters as a left side, `(a)(b) = x`, comes back as `ab=x` (a definition of ab);
     `int(d x, x, 0, 1)` (d as a variable) is ambiguous.
 - **Typeset editor** (setting `typesetMath`): each row hosts a MathQuill `MathField` (`CalcEditor._mountMq`). On edit,
@@ -84,6 +91,16 @@ holds an API key.
   infty sum prod`), `autoOperatorNames` = `OPERATOR_NAMES` (both constants at the top of `calc.js`). `/` opens a
   denominator that keeps what you type until `→`. With the setting off, rows are plain `<input>`s (`.calc-typeset` class
   on `#calcRows` toggles which is shown).
+- **Second derivatives `d^2/dx^2 f`** (1.79.0; `primary()` in `parseTokens`, `derivOrder`/`derivInner` before `walk`):
+  tokens d ^ n / d letter ^ n with the same whole n in 1…9, then something a product can start with, parse to n nested
+  `deriv` nodes; the outermost gets `order: n`. Nothing that evaluates a deriv reads `order`; only `toLatexNode`
+  (`\frac{d^{2}}{dx^{2}}…`) and `toML` (`<msup>` d 2 over d <msup> x 2) do, through `derivOrder(n)`, which checks the
+  chain really is n plain derivs in that variable (else it writes them one by one). So `d/dx d/dx x^3` (no order) stays
+  two fractions through the editor and `d^2/dx^2 x^3` stays one. `fromLatex`: `\frac{d^2}{dx^2}` (MathQuill writes the
+  2 in braces or not) → `d^2/dx^2 `. Different powers (`d^2/dx^3`) → "Write the same power on d and dx: d^2/dx^2". A
+  slider named d: `d^2/2` is unchanged (no `/ d letter ^` after it); `d^2/dx^2 x` with a slider d is now a derivative,
+  as `d/dx x` always was. In the editor, typing `d^2`, →, `/` puts d² over the bar (MathQuill takes the superscript with
+  it); e2e types it that way.
 - **`/` after d/dx** (`guardDerivFraction(e, ev)` in `calc.js`, 1.68.0): MathQuill's `/` (a `Fraction` built by
   `createLeftOf`) puts every node left of the caret, back to a binary operator or Σ, into the numerator, so typing d/dx, →,
   `1/x` built `\frac{\frac{d}{dx}1}{x}` = (d/dx 1)/x = 0. A second capture-phase `keydown` listener: on `/` with no
@@ -740,6 +757,10 @@ holds an API key.
   by typing it in a browser; an e2e test types `det(A` now.
 - Cost: 48 evaluations of f and two Wynn tables (24²) per two-sided limit: ~0.2 ms a row; a graph whose every point is a
   limit costs ~35 µs a sample (2,000 samples 70 ms), so such graphs redraw noticeably slower.
+- Constant folding (1.79.0, `compile`'s `lim` case): a limit that reads none of the row's `params` is worked out once at
+  compile time and returned as a constant. Solving `y − 1 = lim(lim(7, x, 1), x, 0)` for y used to run the nested limit
+  at every point of the solve grid (1,798 ms); now 13 ms, and a single constant lim 64 → 5 ms. Errors from such a limit
+  now come when the row is compiled, not at its first evaluation; a limit of x on a curve is unchanged.
 - Misses (by design of a numeric method): limits that settle slower than the samples can show (20 − 1/ln x at ∞ and
   ln(ln x) at ∞ give undefined, x^0.01 at 0⁺ too); oscillation with amplitude that shrinks slower than 1e-5 over the
   samples reads as no limit; a function whose behaviour changes below h ≈ 6e-9·max(1,|a|) is never seen.
@@ -775,6 +796,11 @@ holds an API key.
      square-free, then a/q reduced → `sqrt(2)/2`, `2sqrt(3)`, `-2sqrt(5)/3`.
   2b. (1.68.0) a multiple of e, right after π: v/e = p/q with q ≤ 24, p ≤ 100 → `e`, `e/2`, `-3e/4`, `2e`. e + 1, e², 1/e
      have none (π is tried first, so no value gets both).
+  2c. (1.79.0) a multiple of π²: v/π² = p/q with q ≤ 24, p ≤ 100 → `pi^2/6`, `3pi^2/4`; then of ln 2: v/ln 2 = p/q with
+     q ≤ 12, p ≤ 24 → `ln(2)`, `2ln(2)`, `3ln(2)/2`. For sums to ∞. 200,000 random decimals in ±10: none got either (the
+     11 that got anything got fractions or a root, as before). Until 1.79.0 the exact-values test listed `ln(2)` and
+     `pi^2` as having no form; calc.js's `saysExact` still hides a form the row already says, so typing `ln(2)` shows
+     no extra.
   4. (1.66.0) a quadratic surd (p + r√s)/q by `quadSurd(v)`: |v| ≤ 1000, q 1…12, s square-free 2…100 (`SQUARE_FREE`, 61
      of them), r 1…12 with either sign, p = q·v ∓ r√s whole and ≠ 0, gcd(p, r, q) = 1; smallest q, then s, then r wins.
      Text: `1 + sqrt(2)`, `sqrt(2) - 1` (a negative p goes last when r > 0), `-1 - sqrt(2)`, `(3 - sqrt(5))/2`,
@@ -1303,12 +1329,63 @@ holds an API key.
 ### Sums and products (`sum`, `prod`; AST node `{ t: 'sum', op: '+'|'*', body, v, lo, hi }`)
 
 - Text form `sum(body, n, lo, hi)` / `prod(...)` (like `int(f, x, a, b)`): `parseTokens` builds the node, `SPECIAL` now includes both words so a bare `sum` is a clear error
-  and `sum` is no longer split into the letters s·u·m. `compile` loops `n` from `ceil(lo)` to `floor(hi)` (1e-9 slack), empty range gives 0 (or 1 for prod), infinite limits and
+  and `sum` is no longer split into the letters s·u·m. `compile` loops `n` from `ceil(lo)` to `floor(hi)` (1e-9 slack), empty range gives 0 (or 1 for prod);
   more than `MAX_TERMS` = 100000 terms in one sum, or `MAX_WORK` = 2,000,000 terms across nested sums (a shared counter `scope.__work`), are errors (a graph samples a row about once per pixel). The index is bound like an integral's variable (`walk`, `subst`).
+  An end at ±∞ (1.79.0) goes to `endlessSum` (next section); from +∞ or to −∞ is still "needs finite limits".
 - `derive`: d/dv of a sum is the sum of the derivatives when the limits don't use v; products and limits that use v are errors. `toML` uses `<munderover>`, `toLatexNode`
   writes `\sum_{n=1}^{10}body`. `fromLatex` reads `\sum_{n=1}^{10}` / `\prod`: the summand runs to the first top-level `+ - = < > ,` (a leading sign is allowed).
   `calc.js` `autoCommands` includes `sum prod`, so typing them in the editor gives the sign with lower/upper boxes (lower `n=1`, Up for the upper limit, Right for the body).
 - Not done: `∑` over a list, `\sum` without limits, nested typed sums with `+` inside the body (use brackets).
+
+### Sums and products to ∞ (1.79.0; `seriesSum`, `endlessSum`, `seriesK` before `evaluateRows` in `lib/mathlib.js`)
+
+- `compile`'s `sum` case: when `ceil(lo)` is −∞ or `floor(hi)` is +∞ it calls `endlessSum(term, a, b, times, name, one)`.
+  `term(k)` sets the index in a copied scope, counts one `MAX_WORK` step (sums inside share the count, so
+  Σₙ Σₖ₌₁ⁿ … to ∞ is "too many steps"), and throws "A sum to ∞ needs terms that are numbers" for a list or matrix.
+  `compileC` (rows with i) throws "A sum to ∞ works with real numbers only".
+- Constant folding: a sum that reads none of `params` (`usesName`) is worked out on its first call with `seriesK = 20`
+  and cached in the closure (sliders are baked into the compiled code, so this is safe). `valueOf` (a row that is one
+  number, including a user function it calls: `z(4)` with `z(s) = sum(1/n^s, n, 1, inf)`) sets `seriesK = 20` for the
+  call. Everything else (each point of a curve) runs with `seriesK = 11`. `one` = constant or seriesK ≥ 20: what can't
+  be settled throws a MathError with the reason; on a curve that point is NaN (a gap) instead.
+- `endlessSum`: to +∞ → `seriesSum(f, a)`; from −∞ → `seriesSum(m ↦ f(−m), −b)`; both → `seriesSum(f, 0)` +
+  `seriesSum(m ↦ f(−m), 1)` with `seriesK − 1` each (so the two stay inside MAX_WORK). A product is
+  exp(Σ ln factor): a factor < 0 throws "A product to ∞ needs factors above 0 (the one at n = k is v)", a factor 0 makes
+  it 0; Σ ln → −∞ gives 0 and → +∞ gives ∞. Two parts with ±∞ of opposite signs: "one part goes to ∞, the other to −∞".
+- `seriesSum(term, a)` → `{ value }` or `{ why: 'undefined' | 'infinite', at }` or `{ why: 'terms' | 'slow' }`:
+  1. Adds up to N = 2^seriesK terms with Neumaier compensation. Keeps the first 64 sums (`partial`), the latest 64 sums
+     and terms (`lastSums`, `lastTerms`), the sum at counts 2^j (`checks`), the largest |term| in each block (2^(j−1),
+     2^j] (`blocks`) and the block's one sign (`lastSign`).
+  2. A non-finite term: ±∞ after 8 terms in a row of one sign, each no smaller than the last (`sameRun`: Σ 2ⁿ overflows at
+     n = 1024) → that ∞; after 8 growing terms of mixed sign (`growRun`: Σ (−2)ⁿ) → 'terms'; else 'undefined' / 'infinite'
+     at that n (Σ 1/n from 0: "The term at n = 0 is infinite").
+  3. Early stop: what is left is about t/(1 − r) for terms shrinking by r = |t/t_prev|; when t ≤ 1e-17·(1 − r)·|S| for 8
+     terms in a row (count ≥ 16) and three terms 2^10, 2^15, 2^20 further on are tiny (≤ 1e-15·|S|, or not finite), S is
+     the value. The (1 − r) matters: with "t ≤ 1e-17·|S|" alone, Σ 1/n³ stopped at n ≈ 5·10⁵ with 2·10⁻¹² still to come.
+     The look-ahead catches floor(n/100) (99 zeros first).
+  4. After N terms: the last block's largest |term| ≥ 0.999 × the one before → terms don't go to 0: ±∞ if that block's
+     terms keep one sign (Σ 1, Σ n), else 'terms' (Σ (−1)ⁿ, Σ sin n, Σ (1 + 1/n)(−1)ⁿ). Then the steps between `checks`:
+     the last 5 nonzero, one sign, each ratio ≥ 1 − 1e-9 (not shrinking at all) → ±∞ (Σ 1/n, 1/√n, ln n/n). The
+     threshold is that tight on purpose: p-series with p = 1.01 have ratio 2^-0.01 = 0.993 and p = 1.001 0.9993, and
+     both converge (to 100.578 and 1000.577; both found correctly).
+  5. Estimates, each Wynn ε (`wynnEstimates`, shared with lim) with the best agreeing consecutive pair (i ≥ 4): (A) a
+     strictly alternating start: ε on `partial`, kept if they agree to 1e-12; (C) the last 64 terms all nonzero with
+     ratios ≤ 0.995 and within 0.01 of each other (geometric-like; Σ xⁿ/n at x = 0.99 on a curve): ε on `lastSums`;
+     (B) ε on `checks`: the rest after 2^j terms is c₁N^-p + c₂N^-p-1 + … for rational and log terms, i.e. a sum of
+     geometric sequences in j, which ε is exact for. B and C are kept within 1e-10 (seriesK 20) or 1e-8 (curves). Else
+     'slow': "This sum settles too slowly to work out (it may not settle at all)" (Σ 1/(n ln n) diverges, Σ 1/(n ln² n)
+     and Σ sin n/n converge; all three give this).
+- Accuracy, checked against mpmath on 45 series (`series/` in the scratchpad of that session; the cases are listed in
+  docs/PROGRESS.md 1.79.0): every value within 1e-9 relative, almost all within 1e-15. mpmath's `nsum` itself was wrong
+  for Σ ln n/n² (0.93697; it is −ζ′(2) = 0.9375482543) and Σ 1/(n^1.5 + n) (1.67073; Euler–Maclaurin gives 1.68400947):
+  the partial sums of a positive series passed its value, which is how that showed.
+- Cost: a constant sum that needs all 2^20 terms ~50–200 ms (once per evaluation); one that stops early ~0 ms. A curve:
+  2^11 terms a point at most, `y = sum(1/n^x, n, 1, inf)` (ζ) ~300 ms per 1,000 samples, `y = sum(x^n/n!, n, 0, inf)`
+  ~16 ms; a Fourier series Σ sin(nx)/n to ∞ is 'slow' everywhere (nothing drawn, ~400 ms) — type a finite upper limit.
+- Exact forms of the results: 1.79.0 added multiples of π² (`pi^2/6`) and ln 2 (see Exact values), so Σ 1/n² shows
+  π²/6, Σ (−1)ⁿ⁺¹/n ln 2, Wallis's product π/2, Σ (−1)ⁿ/(2n + 1) π/4.
+- Editor: `\sum_{n=1}^{\infty}` ↔ `sum(…, n, 1, inf)` already round-tripped (`infty` is an auto-command, `LATEX_WORDS`
+  maps `\infty` to `inf`).
 
 ### Polar and parametric curves (`kind: 'param'`)
 

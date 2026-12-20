@@ -2,6 +2,29 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Sums to ∞: numeric, with acceleration, and say when it can't tell (1.79.0)
+
+- Chosen: add terms (up to 2^20 for one number, 2^11 per point of a curve) and accelerate with Wynn's ε on the sums at
+  2^j terms (and on the first / last 64 sums for alternating / geometric terms); keep a value only when consecutive
+  estimates agree to 1e-10 (1e-8 on a curve); call it ±∞ only when the steps between those sums don't shrink at all
+  (ratio ≥ 1 − 1e-9) or the terms don't go to 0 and keep one sign; otherwise say it settles too slowly.
+- Why: a value students check (π²/6, ln 2, e) must be right to the digits shown, and a divergent series must never get a
+  finite number. Checked on 45 series against mpmath and on 20 adversarial divergent ones: none got a wrong value; three
+  hard cases (Σ 1/(n ln n), Σ 1/(n ln² n), Σ sin n/n) say "too slowly" rather than guess.
+- Rejected: Richardson extrapolation in 1/n (one of the methods mpmath's nsum tries by default) — it assumes the rest is a series in 1/n, so it fails for
+  n^-1.5 tails, and mpmath's own nsum gets two of our cases wrong by 6e-4 and 8e-3; Levin u — unstable at the orders
+  double precision allows; a symbolic sum (Σ 1/n² = ζ(2) by rule) — a different product; a fixed cut-off with a
+  "≈" — wrong digits for slow series (Σ 1/n² to 10⁶ is off in the 7th digit); a "diverges" verdict from the ratio
+  threshold 0.98 — it called Σ 1/n^1.01 divergent.
+- Curves get fewer terms (2^11) because a graph evaluates a row about once per pixel; one number (`valueOf`) and constant
+  sums get 2^20. Products are e^Σ ln, so only factors > 0 (a factor 0 makes 0).
+
+## Second derivatives as nested d/dx with an `order` mark (1.79.0)
+
+- Chosen: `d^2/dx^2 f` parses to two `deriv` nodes, the outer marked `order: 2`; only the LaTeX/MathML writers read the
+  mark. Rejected: a new node type or an `n` field on `deriv` (every consumer — derive, expand, simp, compile, walk —
+  would need a case); writing every nested pair as d²/dx² (would rewrite a typed d/dx d/dx).
+
 ## Unknown function names: say so, only when the row fails (1.78.0)
 
 - Chose: keep reading an unknown word as a product of letters (Desmos does the same, and `kx(x − 2)` must stay k·x·(x − 2)),
