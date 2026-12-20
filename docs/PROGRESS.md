@@ -5,6 +5,28 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-20: what students type: ∛, [1..5], asinh/acosh/atanh, trunc, mode, iqr, seq, limit (Inkwell 1.75.0)
+
+- What: a scratchpad audit (`common.js`, 160 inputs a student would type from the TI-84, Desmos and textbooks; `common2.js`,
+  graph rows) found these missing. Now: `∛27` = 3, `[1..5]` and `[1, 3..9]` are ranges, `asinh acosh atanh` (also
+  `arcsinh`/`arsinh`…; complex with i), `trunc(−2.7)` = −2, `mode(L)` (ties give a sorted list), `iqr(L)` (Q₃ − Q₁ with
+  `quartile`'s quartiles), `seq(n^2, n, 1, 5[, step])` as a list comprehension, `limit(…)` as `lim`. Help examples mention
+  `trunc`, `mode`, `iqr` and `seq`. Details in ARCHITECTURE, "What students type"; choices in DECISIONS.
+- Files: `lib/mathlib.js` (`normalize`, tokenizer `..`, `BUILTINS`, `STATS`, `ALIASES`, `SPECIAL` + parser for `seq`,
+  `CX_FUNCS`, `RUN_ON`, `compileC` STATS path, `EXAMPLES`), `calc.js` (`OPERATOR_NAMES`), `manifest.json` (1.75.0),
+  `tests/mathlib.test.js` (+1), `tests/e2e/calc.e2e.js` (+1), README, docs.
+- Verified: `node --test tests/*.test.js timecheck/tests/planner.test.js`: 204 pass. Complex values against Python's
+  `cmath` at 60 points (scratchpad `cxcheck.js`): equal except 3 on branch cuts, where Inkwell takes the other side (see
+  ARCHITECTURE). Scratchpad `roundtrip.js` with 16 extra rows (∛, `..`, seq, mode, iqr, arcsinh, limit, trunc, artanh
+  curves): 100 rows through the real editor and back, 0 differ. Fuzzing with the new forms added (`fuzzc175.js`, seeds 51
+  and 52, 8,000 rows): 0 internal errors, 0 LaTeX round-trip differences, 0 slow rows. New e2e test alone passes (4.0 s).
+  Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 95 tests, all passed.
+- Not verified: how a screen reader says the new names (they are ordinary operator names).
+- Known issues: `∛-8` and `√-4` typed as text are errors (a function name before a minus sign); in the editor the root
+  sign takes its argument in a box, so this only affects pasted text. A sheet that used `mode`, `iqr`, `seq` or `trunc` as
+  a product of letters (m·o·d·e) now gets the function.
+- Left: `∜`, `±`; the Version 7 plan in PLAN.md.
+
 ## 2026-12-19: eigenvalues, eig(A) (Inkwell 1.74.0)
 
 - What (Version 7 plan item 1, first half): `eig(A)` lists the eigenvalues of a real square matrix, complex ones too:

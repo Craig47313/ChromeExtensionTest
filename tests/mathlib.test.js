@@ -2189,3 +2189,56 @@ test('the editor round trip: more fixes found by fuzzing (1.72.0)', () => {
   assert.equal(back('int(normalpdf(2, -1), x, 0, 2)'), 'int(normalpdf(2,-1), x, 0, 2)');
   near(value(back('int(normalpdf(2, -1), x, 0, 2)')), value('int(normalpdf(2, -1), x, 0, 2)'));
 });
+
+test('what students type: ∛, [1..5], asinh/acosh/atanh, trunc, mode, iqr, seq, limit (1.75.0)', () => {
+  const rows = (texts) => M.evaluate(texts.map((text, id) => ({ id, text })));
+  // ∛ is cbrt; it types as a cube root
+  near(value('∛27'), 3);
+  near(value('2∛8'), 4);
+  assert.equal(M.fromLatex(M.toLatex('∛27')), 'cbrt(27)');
+  // two dots are a range, as three are
+  assert.deepEqual(value('[1..5]'), [1, 2, 3, 4, 5]);
+  assert.deepEqual(value('[1, 3..9]'), [1, 3, 5, 7, 9]);
+  assert.deepEqual(value('[5..1]'), [5, 4, 3, 2, 1]);
+  // the inverse hyperbolic functions, under all three names
+  near(value('asinh(1)'), Math.asinh(1));
+  near(value('arcsinh(1)'), Math.asinh(1));
+  near(value('arsinh(1)'), Math.asinh(1));
+  near(value('arccosh(2)'), Math.acosh(2));
+  near(value('artanh(0.5)'), Math.atanh(0.5));
+  near(value('sinh(asinh(3))'), 3);
+  near(at('y = arctanh(x)', 0.5), Math.atanh(0.5));
+  // a real row stays real (acosh(0.5) has no real value); with i they are complex, checked against Python's cmath off the cuts
+  assert.ok(Number.isNaN(value('acosh(0.5)')));
+  const c = (t) => { const z = value(t); return typeof z === 'number' ? [z, 0] : [z.re, z.im]; };
+  const close = ([a, b], [x, y]) => { near(a, x); near(b, y); };
+  close(c('asinh(i)'), [0, Math.PI / 2]);
+  close(c('acosh(0.5 + 0i)'), [0, Math.PI / 3]);
+  close(c('asinh(1 + i)'), [1.0612750619050357, 0.6662394324925153]);
+  close(c('acosh(3 - 2i)'), [1.9686379257930964, -0.6061378223872937]);
+  close(c('atanh(-1 - i)'), [-0.40235947810852507, -1.0172219678978514]);
+  // on a cut, the limit from below on (1, ∞), as asin and acos do (Python's cmath gives the other side for +0i)
+  close(c('atanh(2 + 0i)'), [0.5 * Math.log(3), -Math.PI / 2]);
+  // trunc goes toward 0
+  assert.equal(value('trunc(-2.7)'), -2);
+  assert.equal(value('trunc(2.7)'), 2);
+  // mode: the most frequent value; a tie lists them all, smallest first
+  assert.equal(value('mode(4, 4, 5)'), 4);
+  assert.deepEqual(value('mode([1, 1, 2, 2, 3])'), [1, 2]);
+  const r = rows(['L = [3, 3, 1, 7, 7, 7]', 'mode(L)', 'iqr(L)', 'quartile(L, 3) - quartile(L, 1)', 'y = mode(L) x']);
+  assert.equal(r[1].value, 7);
+  assert.equal(r[2].value, r[3].value);
+  near(r[4].fn(2), 14);
+  assert.equal(value('iqr([1, 2, 3, 4, 5, 6, 7, 8])'), 4);
+  assert.equal(value('mode(real([1, i, 1]))'), 1);
+  // seq(expression, variable, from, to[, step]) is a list comprehension
+  assert.deepEqual(value('seq(n^2, n, 1, 4)'), [1, 4, 9, 16]);
+  assert.deepEqual(value('seq(n, n, 1, 10, 3)'), [1, 4, 7, 10]);
+  assert.deepEqual(value('seq(x^2, x, 0, 1, 0.5)'), [0, 0.25, 1]);
+  near(at('y = total(seq(k x, k, 1, 3))', 2), 12);
+  assert.equal(M.fromLatex(M.toLatex('seq(n^2, n, 1, 4)')), '[n^2 for n=[1...4]]');
+  assert.match(one('seq(n, n, 1)').message, /seq needs \(expression, variable, from, to\)/);
+  assert.match(one('seq(n, 2, 1, 3)').message, /seq needs/);
+  // limit is lim
+  near(value('limit(sin(x)/x, x, 0)'), 1);
+});

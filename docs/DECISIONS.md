@@ -2,6 +2,21 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## What students type: accept the common spellings rather than teach one (1.75.0)
+
+- Chose: accept `∛`, `[1..5]`, `arcsinh`/`arsinh`, `limit`, and the TI-84's `seq(expr, n, a, b, step)` as other spellings
+  of what Inkwell already had, mapped in `normalize`, the tokenizer, `ALIASES` and the parser. A student who types what
+  their calculator or textbook says should get an answer, not an error that names another syntax.
+- `seq` is parsed into the existing comprehension node instead of being a new function: one evaluator, and the editor
+  shows it as `[n^2 for n = [1...5]]`. Rejected: a `seq` builtin (it would need its own variable binding, as `sum` has).
+- `mode` lists all tied values (sorted) rather than the first or smallest: the textbook definition, and a list is a
+  normal value here. Rejected: an error for "no mode" when nothing repeats (it gives the whole list; a teacher can say
+  that means no mode).
+- Branch cuts of asinh/acosh/atanh: kept the formula's own side (limit from below on (1, ∞)), consistent with `asin` and
+  `acos` from 1.72.0, rather than copying `cmath`'s signed-zero rule; Inkwell has no signed zeros.
+- Not done: `∜` and `±` (no clear meaning in a row: ± would need two results), and a comma restriction like
+  `y = x^2, x > 0` (braces already do it: `y = x^2 {x > 0}`).
+
 ## Eigenvalues by Hessenberg QR, not from the characteristic polynomial (1.74.0)
 
 - Chosen: balance, Hessenberg reduction and the Francis double-shift QR iteration (EISPACK's hqr). Backward stable;

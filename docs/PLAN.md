@@ -3,11 +3,13 @@
 What is being worked on now, what is queued, and why. Update it when a task starts or finishes. History lives in
 `PROGRESS.md`; how things work lives in `ARCHITECTURE.md`. This file is the "what next".
 
-Last updated: 2026-12-19.
+Last updated: 2026-12-20.
 
 ## Now
 
-1. Nothing in progress. Next: see "Next round" below; items 1–3 are done, the rest need a person or a decision. Found and done
+1. Inkwell 1.75.0: what students type that the common-inputs audit (scratchpad `common.js`, 160 inputs) found missing:
+   `∛`, `[1..5]`, asinh/acosh/atanh (and arcsinh, arsinh…), trunc, mode, iqr, `seq(expr, n, a, b[, step])`, `limit`.
+2. Earlier: see "Next round" below. Found and done
    outside the list: piecewise functions (1.51.0), probability distributions with the TI-84 names (1.52.0), χ² and F, braces
    read aloud (1.53.0), open and filled dots at piecewise boundaries (1.54.0), inverse χ², F, binomial and Poisson (1.55.0), tests and intervals (1.56.0), matrices (1.57.0), exact values beside decimals (1.58.0), primes, factoring and vectors (1.59.0), solutions under one-variable equations (1.60.0) and inequalities (1.61.0), limits (1.62.0; also fixed typed det(A)), exact lists and matrices (1.63.0), Taylor polynomials (1.64.0), complex solutions of polynomial equations (1.65.0), exact forms of quadratic surds like (3 − √5)/2 (1.66.0), polynomial solutions and inequalities at any size (1.67.0),
    derivatives of Taylor polynomials, tidier products, d/dx of a quotient, exact multiples of e (1.68.0), systems of
@@ -15,7 +17,21 @@ Last updated: 2026-12-19.
    across evaluations and a restricted function's polynomial fix (1.71.0), complex numbers with i (1.72.0), complex lists
    and complex results drawn as dots (1.73.0), eigenvalues eig(A) (1.74.0).
 
-## Next round (from the session report, Version 6, 2026-12-13; rough priority)
+## Next round (from the session report, Version 7, 2026-12-20; rough priority)
+
+1. Eigenvectors. `eig(A)` lists eigenvalues since 1.74; the vectors need a null space of A − λI, complex for complex λ, so
+   they come with complex matrices (item 3) or real-only first.
+2. Polar form of complex numbers: 3 + 4i could also show 5∠53.13° or 5e^(0.927i), as a setting or a function; and drag a
+   complex dot to change a + bi (the dots are fixed today).
+3. Complex `solve(…)` and complex matrices: `solve(z^2 = −4)` and `[[1, i], [0, 1]]` say "not supported yet"; both reuse
+   the complex compiler (1.72) with the existing Newton and matrix code.
+4. Solve rows in a worker while a slider plays (carried over; item 4 below).
+5. Open and filled dots on parametric and implicit piecewise rows (carried over).
+6. Need a person or a decision: weighted fits (a notation); a real screen reader (the complex results' labels, "3 + 4i, at
+   (3, 4)", were checked as text, not heard); a slow school laptop; a TI-84 comparison; Timecheck 0.8.4's prompt on a real
+   profile; Onitry token measurements and launch decisions.
+
+## Previous round (from the session report, Version 6, 2026-12-13; rough priority)
 
 1. ~~Systems of equations~~ done in 1.69.0 as `solve(2x + y = 5, x − y = 1)` (exact when linear, Newton for curves).
    Follow-ups: ~~draw a system's solutions as dots when the unknowns are x and y~~ done in 1.70.0; solve rows in a worker
@@ -62,6 +78,7 @@ Earlier round: points of interest round 3 (1.32), copy graph as image (1.33), ta
 - 1.69.0: `solve(eq, eq, …)`: systems of up to 6 equations, exact when linear, Newton for curves, exact forms; the editor no longer shows sqrt(x) = y as s·q·r·t.
 
 - 1.68.0: d/dx taylor(…) and T′(x); 6x(x² + 1)², x²/2, no ln(e); d/dx 1/x is −1/x² (was 0), also typed in the editor; exact e, e/2.
+- Session report republished as Version 7 (1.68–1.74 and the fuzzing audit, new plan) on 2026-12-20; same link.
 - Session report republished as Version 6 (1.61–1.67, new plan).
 - 1.67.0: polynomial solutions and inequality pieces from the roots, at any size (x² = 10¹⁴).
 - 1.66.0: exact forms (p + r√s)/q: (1 + √5)/2, √2 − 1.

@@ -461,6 +461,32 @@ holds an API key.
 - Exact forms: `exactItems` of a flat list with Complex items (1.74.0) passes each as its two parts (re, |im|) to
   `exactParts` and joins them with `complexJoin` (the 1.72.0 joining). A matrix with Complex items still has none.
 
+### What students type: names and symbols added by the common-inputs audit (1.75.0; `lib/mathlib.js`)
+
+- Found by a scratchpad audit of 160 inputs a student would type (TI-84, Desmos, textbook spellings). All in the row
+  language, so the editor, pasted text and imported sheets get them.
+- `normalize`: `∛` → ` cbrt ` (so `∛27` and `2∛8` work; `∛-8` and `√-4` are still errors: a bare function name before a
+  minus sign reads as a variable). Tokenizer: `..` is the `...` op, so `[1..5]` and `[1, 3..9]` are ranges.
+- `BUILTINS`: `asinh`, `acosh`, `atanh` (`Math.*`), `trunc` (`Math.trunc`, toward 0); `mode` (the most frequent value; on a
+  tie, the tied values as a sorted list, so a list where nothing repeats gives the whole list sorted) and `iqr`
+  (`quartiles(v)[3] − quartiles(v)[1]`, the same quartiles as `quartile(L, k)`). `mode` and `iqr` are in `STATS`, so they
+  take lists and `real(…)` of complex lists; `compileC`'s STATS path now wraps an array result item by item.
+- `ALIASES`: `arcsinh`/`arsinh` → `asinh`, `arccosh`/`arcosh` → `acosh`, `arctanh`/`artanh` → `atanh`, `limit` → `lim`.
+  (`sinh^-1(x)` stays the existing error that points at 1/sinh.)
+- `CX_FUNCS`: asinh z = ln(z + √(z² + 1)), acosh z = ln(z + √(z + 1)√(z − 1)), atanh z = (ln(1 + z) − ln(1 − z))/2. Off the
+  branch cuts they match Python's `cmath` (scratchpad `cxcheck.js`: 57 of 60 points). On a cut the value is the limit from
+  below on (1, ∞) and from above on (−∞, −1), as `asin` and `acos` give (1.72.0); `cmath` reads the sign of a zero imaginary
+  part and gives the other side for +0i (atanh(2 + 0i): here 0.549 − 1.571i, `cmath` 0.549 + 1.571i). A real row stays
+  real: `acosh(0.5)` is NaN (undefined), `acosh(0.5 + 0i)` is iπ/3. `RUN_ON` has the three, so `asinh 2x` reads like `sin 2x`.
+- `seq(expr, v, a, b[, step])` (the TI-84's): `seq` is in `SPECIAL`; the parser's call branch turns it into the
+  comprehension node `{ t: 'comp', body, v, a: { t: 'range', a, b, c } }` with `c = a + step` (the range's second item),
+  so it is exactly `[expr for v = [a, a + step ... b]]` and `toLatex` writes it that way (it comes back from the editor as
+  a comprehension). Wrong arity or a non-name second argument: "seq needs (expression, variable, from, to), …". A step
+  pointing away from b gives [] (as ranges do).
+- `calc.js` `OPERATOR_NAMES` adds `asinh acosh atanh arcsinh arccosh arctanh arsinh arcosh artanh trunc mode iqr seq limit`,
+  so they type upright as one name. None contains an `AUTO_COMMANDS` word, so `LONGER` is unaffected; typing `mod` then
+  `e` makes `mode`.
+
 ### Solutions remembered across evaluations (1.71.0; `SOLVE_MEMO`, `memoSolve`, `readsKey`, `solveKey` in `lib/mathlib.js`)
 
 - `InkMath.evaluate` runs on every edit and every frame of a playing slider, and before 1.71.0 solved every one-variable

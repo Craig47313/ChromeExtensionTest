@@ -1020,6 +1020,31 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'what students type: ∛, [1..5], seq, mode, iqr, limit, arcsinh and trunc work, and the names type upright (1.75.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['∛27', '[1..5]', 'seq(n^2, n, 1, 4)', 'mode([3, 3, 1, 7, 7, 7])', 'limit(sin(x)/x, x, 0)', 'y = arcsinh(x)', '', '', '']);
+    const out = await extra(page);
+    assert.match(out[0], /^=\s*3\b/);
+    assert.match(out[1], /^=\s*\[1, 2, 3, 4, 5\]/);
+    assert.match(out[2], /^=\s*\[1, 4, 9, 16\]/, 'seq is a list comprehension');
+    assert.match(out[3], /^=\s*7\b/);
+    assert.match(out[4], /^=\s*1\b/);
+    assert.ok(await page.$eval(`${row(6)} .row-icon`, (i) => i.classList.contains('graphable')), 'y = arcsinh(x) is a curve');
+    // typed: each is one upright name, not letters multiplied
+    await typeIn(page, 7, 'arcsinh(1');
+    assert.ok(await page.$(`${row(7)} .mq-operator-name`), 'arcsinh set as a function name');
+    assert.equal(await text(page, 7), 'arcsinh(1)');
+    await until(async () => /^=\s*0\.881373587/.test((await extra(page))[6] || ''), { what: 'arcsinh(1) = 0.881373587' });
+    await typeIn(page, 8, 'trunc(-2.7');
+    assert.equal(await text(page, 8), 'trunc(-2.7)');
+    await until(async () => /^=\s*−2\b/.test((await extra(page))[7] || ''), { what: 'trunc(−2.7) = −2' });
+    await typeIn(page, 9, 'iqr([1,2,3,4,5,6,7,8');
+    assert.ok(await page.$(`${row(9)} .mq-operator-name`), 'iqr set as a function name');
+    await until(async () => /^=\s*4\b/.test((await extra(page))[8] || ''), { what: 'iqr = 4' });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);
