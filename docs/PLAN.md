@@ -7,8 +7,9 @@ Last updated: 2026-12-20.
 
 ## Now
 
-1. Inkwell 1.77.0: `solve(…)` of a polynomial with complex coefficients; the TI-84's slope test and interval, ANOVA and
-   F test; the editor's exponent-bracket fix. Done before it: 1.76.0, eigenvectors `eigvec(A)`
+1. Inkwell 1.78.0: names students try (Desmos/TI list, matrix and vector functions) and unknown-function messages. Done
+   before it: 1.77.0, `solve(…)` with complex coefficients, the TI-84's slope test and interval, ANOVA and F test, the
+   editor's exponent-bracket fix. Done before it: 1.76.0, eigenvectors `eigvec(A)`
    and `diag`, and `solve(…)` of a polynomial lists complex solutions. Done before it: 1.75.0, what students type
    (`∛`, `[1..5]`, asinh/acosh/atanh, trunc, mode, iqr, seq, limit).
 2. Earlier: see "Next round" below. Found and done
@@ -66,6 +67,9 @@ Earlier round: points of interest round 3 (1.32), copy graph as image (1.33), ta
 (1.35), small parser gaps (1.35, 1.36, 1.38), fit over part of the data (1.37).
 
 ## Done this session (2026-12-12), newest first
+
+- 1.78.0: `stats`, `unique`, `var`, `varp`, `cov`, `covp`, `spearman`, `mad`, `count`, `rank`, `nullspace`, `proj`, TI
+  spellings (`sgn`, `fPart`, `iPart`, `fnInt`); a misspelt function name says so and suggests the nearest.
 
 - 1.77.0: `solve(…)` of a polynomial with complex coefficients (`solve(z^2 = i)`, `solve(z^3 = -8i)`), each root listed;
   `linregttest`, `linregtint`, `anova`, `ftest`; an exponent such as `(x+1)(x-1)` keeps its brackets from the editor.

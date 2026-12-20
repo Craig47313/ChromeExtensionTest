@@ -2,6 +2,18 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Unknown function names: say so, only when the row fails (1.78.0)
+
+- Chose: keep reading an unknown word as a product of letters (Desmos does the same, and `kx(x − 2)` must stay k·x·(x − 2)),
+  but when that row then fails with "Undefined variable", look for a ≥ 3-letter word before `(` made only of single
+  letters and replace the message with "“rnak” isn’t a function Inkwell knows — did you mean rank(…)?". A row that
+  works (all letters defined) is left alone. Rejected: making every unknown multi-letter word before `(` an error
+  (breaks products like `abc(x + 1)` with sliders a, b, c); suggestions by prefix only (misses transpositions like
+  `rnak`). Two-letter words and 3-letter words with x, y or t are never flagged, to keep `kx(…)`, `ax(…)` products.
+- `mad` is the mean absolute deviation from the mean (Desmos), not the median absolute deviation (R, scipy's
+  `median_abs_deviation`). `cov` is the sample covariance (n − 1), `covp` the population one, as Desmos names them.
+- `stats(L)` gives the five-number summary as its value (Desmos's `stats`), with the TI's 1-Var Stats numbers as chips.
+
 ## Slope test, ANOVA and F test follow the TI-84 (1.77.0)
 
 - Chose: the TI-84's four procedures by their lower-case names (`linregttest`, `linregtint`, `anova`, `ftest`) plus the

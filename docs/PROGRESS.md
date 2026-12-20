@@ -5,6 +5,34 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-20: names students try; unknown function names say so (Inkwell 1.78.0)
+
+- What: probing 60 function names from Desmos, the TI-84/Nspire and textbooks found many read letter by letter
+  (`rank(A)` → "Undefined variable “r”"). Added `stats(L)` (five-number summary; n, x̄, s, σ, Σx, Σx² as chips),
+  `unique`, `varp`, `mad`, `cov`, `covp`, `spearman`, `fpart`, `rank`, `nullspace`, `proj`; aliases `var`, `count`, `sgn`,
+  `fnInt`, `iPart`/`ipart`, `fPart`, `kernel`. A row that fails because a ≥ 3-letter word before `(` was read as letters
+  now says "“rnak” isn’t a function Inkwell knows — did you mean rank(…)?" without slider chips for its letters. Details:
+  ARCHITECTURE "Names students try"; choices in DECISIONS "Unknown function names".
+- Files: `lib/mathlib.js` (BUILTINS, `STATS`, `numberPairs`, `covariance`, `ranksOf`, `spearman`, `matrixTol`,
+  `oneVarStats` in `STAT_REPORTS`, `ALIASES`, `NOT_TYPOS`, `unknownCall`, `editDistance`, `unknownCallMessage`, the error
+  case of `evaluateRows`, `EXAMPLES`), `calc.js` (`OPERATOR_NAMES`), `manifest.json` (1.78.0), `tests/mathlib.test.js`
+  (+1), `tests/e2e/calc.e2e.js` (+1), README, docs.
+- Bug fix (older than 1.73.0 at least): `fromLatex`'s `exprEnd` took a `|` after a number or letter for a closing bar, so the
+  editor's Σ k|k − 2| became `sum(k, k, 1, 3)|k-2|` (an error, or a wrong value when k was defined) and Σ 2|k − 2| became
+  `sum(2, k, 1, 3)|k-2|`. Now such a bar opens when its partner is still to come (`barsAhead`). Found by fuzz seed 83
+  (`prod(d/dx |0|, k, 1, 3)`); shown on the 1.76.0 lib too.
+- Verified: `node --test tests/*.test.js timecheck/tests/planner.test.js`: 211 pass. Numbers checked against numpy/scipy:
+  2,831 checks (ARCHITECTURE "Names students try"), 0 wrong. Editor round trip (scratchpad `roundtrip.js`, the 94 help
+  examples plus extras): 106 rows with the new names, 102 with `sum(k|k - 2|, k, 1, 3)`, `sum(2|k - 2|, k, 1, 3) + 1`,
+  `prod(d/dx |x|, k, 1, 3)`, `lim(x|x|, x, 0)`, `|sum(k, k, 1, 3)| + |x|`; 0 differ both times. Fuzz (`fuzzc178.js`: the
+  1.76 generator plus the new names and misspellings rnak, shuffle, abc, fact): seeds 81–85, 20,000 rows, 0 internal
+  errors; seed 83's round trip is the bar bug above (0 after the fix on 83–85); the slow row is the known nested lim.
+  New e2e test passes alone.
+  Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 100 tests, all passed.
+- Not verified: how often the unknown-name message fires on a legitimate product of ≥ 3 undefined letters before a
+  bracket (`abc(x + 1)` with no sliders yet): it then says "abc isn't a function" instead of offering sliders a, b, c.
+- Left: `shuffle` (needs the random-seed plumbing), `covariance` as a long name, complex `rank`/`nullspace`.
+
 ## 2026-12-20: solve(…) with complex coefficients; linregttest, linregtint, anova, ftest; exponent brackets (Inkwell 1.77.0)
 
 - What (Version 7 plan item 3, second part): `solve(z^2 = i)` lists ±(√2/2)(1 + i), `solve(z^3 = -8i)` lists −√3 − i, 2i,

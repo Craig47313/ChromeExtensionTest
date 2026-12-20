@@ -2410,3 +2410,64 @@ test('an exponent of several bracketed groups keeps its brackets from the editor
   assert.equal(M.fromLatex('e^{\\left(x+1\\right)}'), 'e^(x+1)', 'one group stays as it was');
   assert.equal(M.fromLatex('x^{\\left(2\\right)}'), 'x^2');
 });
+
+test('names students try: stats, unique, var, varp, cov, spearman, mad, count, rank, nullspace, proj, TI spellings (1.78.0)', () => {
+  const run = (...rows) => M.evaluate(rows.map((text, id) => ({ id, text })));
+  // checked against numpy and scipy (np.cov, np.var, spearmanr, matrix_rank) on 700 random cases in development
+  const L = '[5, 1, 4, 1, 3]';
+  const N = '[2, 0, 9, 1, 3]';
+  assert.deepEqual(value(`unique(${L})`), [5, 1, 4, 3]);
+  near(value(`var(${L})`), 3.2);
+  near(value(`varp(${L})`), 2.56);
+  near(value('varp(2, 4, 4, 4, 5, 5, 7, 9)'), 4);
+  near(value(`mad(${L})`), 1.44);
+  near(value(`cov(${L}, ${N})`), 3.5);
+  near(value(`covp(${L}, ${N})`), 2.8);
+  near(value(`spearman(${L}, ${N})`), 0.6668859288553503); // scipy.stats.spearmanr, ties averaged
+  near(value('spearman([1, 2, 3, 4], [1, 3, 2, 4])'), 0.8);
+  assert.equal(value(`count(${L})`), 5);
+  // stats: the five-number summary, and n, x̄, s, σ, Σx, Σx² under it
+  const [st] = run(`stats(${L})`);
+  assert.deepEqual(st.value, [1, 1, 3, 4.5, 5]);
+  const items = Object.fromEntries(st.report.map((i) => [i.name, i.value]));
+  assert.equal(items.n, 5);
+  near(items['x̄'], 2.8);
+  near(items.s, Math.sqrt(3.2));
+  near(items['σ'], 1.6);
+  assert.equal(items['Σx'], 14);
+  assert.equal(items['Σx²'], 52);
+  // linear algebra
+  assert.equal(value('rank([[1, 2, 3], [4, 5, 6], [7, 8, 9]])'), 2);
+  assert.equal(value('rank([[1, 2], [2, 4]])'), 1);
+  assert.deepEqual(value('nullspace([[1, 2], [2, 4]])').rows, [[2], [-1]]);
+  assert.deepEqual(value('kernel([[1, 2, 3], [4, 5, 6], [7, 8, 9]])').rows, [[1], [-2], [1]]);
+  assert.match(one('nullspace(identity(3))').message, /only the zero vector.*rank 3/);
+  assert.deepEqual(value('proj([1, 2, 3], [1, 1, 1])'), [2, 2, 2]);
+  assert.match(one('proj([1, 2], [0, 0])').message, /zero vector/);
+  // TI spellings
+  assert.equal(value('sgn(-2)'), -1);
+  near(value('fPart(-2.7)'), -0.7);
+  assert.equal(value('iPart(-2.7)'), -2);
+  near(value('fnInt(x^2, x, 0, 1)'), 1 / 3);
+  // a word that is no function says so instead of "Undefined variable “r”", with the nearest name
+  assert.equal(one('rnak([[1, 2], [2, 4]])').message, '“rnak” isn’t a function Inkwell knows — did you mean rank(…)?');
+  assert.equal(one('fact(5)').message, '“fact” isn’t a function Inkwell knows — did you mean factorial(…)?');
+  assert.equal(one('arcsec(2)').message, '“arcsec” isn’t a function Inkwell knows — write acos(1/x) instead');
+  assert.equal(one('shuffle([1, 2])').message, '“shuffle” isn’t a function Inkwell knows');
+  const [, sh] = run('L = [1, 2]', 'shuffle(L)');
+  assert.deepEqual(sh.missing, [], 'no slider buttons for s, h, u, f, l, e');
+  // products of letters are still products: two letters, or three with x in them, or a known name inside
+  assert.equal(one('y = kx(x - 2)').message, 'Undefined variable “k”');
+  assert.equal(run('y = sinx(2)')[0].kind, 'graph');
+});
+
+test('a Σ, Π or lim whose expression has |…| after a number or letter keeps it from the editor: Σ k|k − 2| (1.78.0)', () => {
+  // the bar after k was taken for a closing one, so the editor's Σ k|k − 2| became sum(k, k, 1, 3)·|k − 2|
+  assert.equal(M.fromLatex('\\sum_{k=1}^{3}k\\left|k-2\\right|'), 'sum(k|k-2|, k, 1, 3)');
+  near(value(M.fromLatex('\\sum_{k=1}^{3}k\\left|k-2\\right|')), 4);
+  assert.equal(M.fromLatex('\\sum_{k=1}^{3}2\\left|k-2\\right|+1'), 'sum(2|k-2|, k, 1, 3)+1');
+  assert.equal(M.fromLatex('\\prod_{k=1}^{3}\\frac{d}{dx}\\left|x\\right|'), 'prod(d/dx |x|, k, 1, 3)');
+  // a bar that closes one the Σ is inside still ends it
+  assert.equal(M.fromLatex('\\left|\\sum_{k=1}^{3}k\\right|+1'), '|sum(k, k, 1, 3)|+1');
+  assert.equal(M.fromLatex('|\\sum_{k=1}^{3}k|+|x|'), '|sum(k, k, 1, 3)|+|x|');
+});

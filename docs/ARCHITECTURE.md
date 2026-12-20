@@ -61,7 +61,10 @@ holds an API key.
   - `fromLatex`: a Σ / Π / lim's expression ends (`exprEnd`) at the first + − = < > , or : outside brackets and bars, at
     a `)` `]` `}` `|` that closes one opened before it, or at a `{` after it (a restriction; not when the braces hold a
     `:` of their own, `braceHasColon`, 1.73.0: `2{x < 1: 2, k}` and `d/dx {…: …}` are a piecewise in the summand, which
-    before was moved out as `sum(2, k, 1, 3){x<1:2,k}`); inside an integral
+    before was moved out as `sum(2, k, 1, 3){x<1:2,k}`). A `|` after an operator opens a bar; after a number or letter
+    it closes an open one, else (1.78.0) it opens when `barsAhead(k)` (bars from it to where the enclosing bracket
+    closes) is even, i.e. its partner is still to come (`Σ k|k − 2|`, `Σ 2|k|`, `d/dx |x|`; before, these came back as
+    `sum(k, k, 1, 3)|k-2|`), and ends the expression when odd (`|Σ k| + 1`, `|Σ k| + |x|`). Inside an integral
     (`intDepth` > 0) also at the integral's `dx`. An integrand ends at its differential (`differential`: d + letter, then
     a non-letter, the end or another differential as in `dxdy`; never the d of `d/dx`, nor (1.72.0, `inName`) a d inside
     a run of letters that contains a `RESERVED` name over it: the d of `normalpdf`, `tpdf`, `binompdf`).
@@ -516,6 +519,41 @@ holds an API key.
 - Checked (scratchpad `eigvcheck.js`): 3,000 random matrices 1×1–7×7 (integer and decimal symmetric, triangular, Q·D·Q⁻¹
   with whole Q and distinct D): worst |A v − λ v| / (max|A|·max|v|) 1.0·10⁻¹², P never singular, no false "defective".
   Speed: symmetric 30×30 30 ms, 100×100 0.36 s (one O(n³) elimination per eigenvalue).
+
+### Names students try: Desmos and TI list, matrix and vector functions; unknown function names (1.78.0; `lib/mathlib.js`)
+
+- Found by probing 60 function names from Desmos, the TI-84/Nspire and textbooks: each unknown one was read letter by
+  letter (`rank(A)` = r·a·n·k·A) and said "Undefined variable “r”".
+- `BUILTINS` added: `varp` (population variance, Σ(x − x̄)²/n) and `mad` (mean absolute deviation from the mean, Desmos's),
+  both in `STATS` (numbers or lists); `cov(X, Y)` (sample, n − 1) and `covp` (n) via `covariance(a, b, name, ddof)`;
+  `spearman(X, Y)` (Pearson's r of `ranksOf`, ties share their average rank, as scipy's `spearmanr`; a constant list is an
+  error); both use `numberPairs` (same length; a pair with a blank cell is left out). `unique(L)` (first of each value,
+  in order, blanks dropped). `fpart` (x − trunc x, the TI's fPart). `rank(A)` = n − `nullSpace(A.rows, matrixTol(A))`
+  length; `nullspace(A)` = that basis, each column `niceVector`ed (whole numbers when a small multiple is whole, first
+  nonzero entry positive), MathError "only the zero vector…" when the columns are independent; `matrixTol(A)` =
+  1e-10·max(m, n)·max|aᵢⱼ|. `proj(u, v)` = (u·v / v·v) v for two lists of one length; v = 0 is an error.
+- `STAT_REPORTS.stats` (`oneVarStats`): `stats(L)`'s value is `quartiles(v)` ([min, Q₁, median, Q₃, max], the quartile()
+  and boxplot method); a row of its own also gets chips n, x̄, s (n > 1), σ, Σx, Σx².
+- `ALIASES` added: `var` → `variance`, `count` → `length`, `sgn` → `sign`, `fnInt` → `int`, `iPart`/`ipart` → `trunc`,
+  `fPart` → `fpart`, `kernel` → `nullspace`. (An alias's own errors name the target: `count(5)` says "length needs a list".)
+- Unknown function names (`unknownCall`, `unknownCallMessage`, `editDistance`, `NOT_TYPOS` before `evaluateRows`): when a
+  row's compile throws a MathError with `missing` (the "Undefined variable" one), `unknownCall(row text, known)` looks for
+  a word of ≥ 3 letters right before `(` (not after a letter, digit or `_`) that isn't in `known` and that `splitIdent`
+  splits wholly into single letters, or that is a `NOT_TYPOS` key; 3-letter words containing x, y or t are skipped
+  (likely products: `axy(…)`). Then the row's message is "“rnak” isn’t a function Inkwell knows — did you mean rank(…)?"
+  (nearest of `BUILTINS`, `ALIASES`, `SPECIAL` names by case-insensitive Damerau–Levenshtein distance, ≤ 1 for words of
+  ≤ 4 letters, ≤ 2 longer; ties go to the alphabetically first) or, from `NOT_TYPOS`, "… — did you mean factorial(…)?"
+  (`fact`) or "… — write acos(1/x) instead" (`arcsec`; a value with `(` or `/` is shown as written). `missing` loses the
+  word's single letters, so no "add slider" chips for r, n, a, k. Words that contain a known name (`sinx`, `pix`) and
+  two-letter words (`kx(…)`) are left as products, with the old message and slider chips.
+- `calc.js` `OPERATOR_NAMES` adds the new names and aliases (`unique var varp cov covp spearman mad count stats fnInt sgn
+  fpart fPart ipart iPart rank nullspace kernel proj`); none contains an `AUTO_COMMANDS` word.
+- Help examples: `stats`, `unique` and `spearman` under "Lists and statistics", `proj` under "Whole numbers and vectors",
+  `rank` under "Matrices".
+- Checked (scratchpad `ref178.py` + `check178.js`): 300 random list pairs (whole and decimal) against `np.cov`, `np.var`,
+  `scipy.stats.spearmanr`, mean absolute deviation and `dict.fromkeys`, and 400 random m×n matrices of known rank (whole,
+  and ×0.37) against `np.linalg.matrix_rank` and |A·v| for each null-space column: 2,831 checks, worst relative error
+  1.6e-14, worst null-space residual 2.1e-16, 0 wrong.
 
 ### What students type: names and symbols added by the common-inputs audit (1.75.0; `lib/mathlib.js`)
 

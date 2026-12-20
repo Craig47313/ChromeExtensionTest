@@ -1118,6 +1118,31 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'stats(L) shows the five numbers and n, x̄, s, σ; nullspace, spearman and unique type as names; an unknown function says so (1.78.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['L = [5, 1, 4, 1, 3]', 'stats(L)', 'rnak([[1, 2], [2, 4]])', '', '', '']);
+    await typeIn(page, 4, 'nullspace([[1,2],[2,4');
+    await typeIn(page, 5, 'spearman(L,[2,0,9,1,3');
+    await typeIn(page, 6, 'unique(L');
+    await page.click(`${row(1)} .row-mq`, { position: { x: 4, y: 12 } }); // away from the typed rows
+    await page.waitForTimeout(300);
+    assert.equal(await text(page, 4), 'nullspace([[1,2],[2,4]])');
+    assert.equal(await text(page, 5), 'spearman(L,[2,0,9,1,3])');
+    assert.equal(await text(page, 6), 'unique(L)');
+    for (const n of [4, 5, 6]) assert.ok(await page.$(`${row(n)} .mq-operator-name`), `row ${n}: set as a function name`);
+    const out = await extra(page);
+    assert.match(out[1], /^=\s*\[1, 1, 3, 4\.5, 5\]/, 'the five-number summary');
+    assert.match(out[1], /n = 5 x̄ = 2\.8 s = 1\.789 σ = 1\.6 Σx = 14 Σx² = 52/);
+    assert.equal(await page.$eval(`${row(3)} .row-msg`, (e) => e.textContent), '“rnak” isn’t a function Inkwell knows — did you mean rank(…)?');
+    assert.equal(await page.$(`${row(3)} .row-sliders`), null, 'no slider buttons for r, n, a, k');
+    assert.match(out[3], /2.*−1/, 'nullspace: the column (2, −1)');
+    assert.match(out[4], /^=\s*0\.66688/);
+    assert.match(out[5], /^=\s*\[5, 1, 4, 3\]/);
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 1, 'only the misspelt row is an error');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);
