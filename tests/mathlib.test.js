@@ -2559,3 +2559,73 @@ test('found by fuzzing: ||Σ π|| and log(x, 7b) come back from the editor as th
   assert.equal(M.fromLatex(M.toLatex('log(round(x, inv(e)), 7b)')), 'log(round(x,inv(e)), 7b)');
   assert.equal(M.fromLatex('\\log_{2}\\left(\\log_{3}\\left(\\left(x\\right)\\right)\\right)'), 'log(log((x), 3), 2)');
 });
+
+test('slope fields: dy/dx = f(x, y), y′ = …; y(a) = b under one is the solution through (a, b) (1.80.0)', () => {
+  const ev = (...texts) => M.evaluate(texts.map((text, id) => ({ id, text })));
+  for (const t of ['dy/dx = x - y', "y' = x - y", 'y′ = x - y', '(dy)/(dx) = x - y', 'dy / dx = x - y']) {
+    const r = one(t);
+    assert.equal(r.kind, 'field', `${t} → ${r.kind} ${r.message || ''}`);
+    near(r.fn(1, 3), -2);
+  }
+  near(one('dy/dx = 2').fn(5, -7), 2); // a constant slope is a field too
+  // solutions, against the exact ones
+  let [, s] = ev("y' = y", 'y(0) = 1');
+  assert.equal(s.kind, 'graph');
+  assert.deepEqual(s.ivp, [0, 1]);
+  near(s.fn(1), Math.E, 1e-8);
+  near(s.fn(-1), 1 / Math.E, 1e-8);
+  near(s.fn(0.5), Math.exp(0.5), 1e-8); // between steps: the method's interpolant, not a cubic
+  near(s.fn(0), 1, 0);
+  [, s] = ev('dy/dx = x - y', 'y(0) = 1');
+  for (const x of [-3, -0.4, 0.7, 2.5, 9]) near(s.fn(x), x - 1 + 2 * Math.exp(-x), 1e-8);
+  [, s] = ev('dy/dx = -x/y', 'y(0) = 2'); // the top half of a circle, ending where the slope goes vertical
+  near(s.fn(1.2), Math.sqrt(4 - 1.44), 1e-7);
+  assert.ok(Number.isNaN(s.fn(2.5)) && Number.isNaN(s.fn(-2.5)));
+  [, s] = ev('dy/dx = y^2', 'y(0) = 1'); // 1/(1 − x) blows up at x = 1
+  near(s.fn(0.999), 1000, 1e-6);
+  assert.ok(Number.isNaN(s.fn(1.5)));
+  near(s.fn(-3), 0.25, 1e-8);
+  // the nearest field above; sliders in the field and in the starting point
+  const rs = ev('k = 2', 'dy/dx = k y', 'y(0) = 1', 'a = 1', 'dy/dx = 3', 'y(a) = 1', 'y(pi) = 0');
+  near(rs[2].fn(1), Math.exp(2), 1e-8);
+  near(rs[5].fn(3), 7, 1e-12);
+  assert.deepEqual(rs[5].ivp, [1, 1]);
+  near(rs[6].fn(0), -3 * Math.PI, 1e-12);
+  // y(2) under a solution is its value there; lists too; to the 10 digits shown
+  const vs = ev('dy/dx = y', 'y(0) = 1', 'y(1)', 'y([0, -5])', 'k = y(0.5)', 'y = y(x) + 1', 'y(x + 1) = 3');
+  near(vs[2].value, Math.E, 1e-11);
+  near(vs[3].value[1], Math.exp(-5), 1e-9);
+  near(vs[4].value, Math.exp(0.5), 1e-11);
+  near(vs[5].fn(1), Math.E + 1, 1e-11);
+  assert.equal(vs[6].kind, 'implicit'); // y is a variable here: y·(x + 1) = 3
+  assert.equal(vs[6].solutions, undefined);
+  assert.match(one('y(2)').message, /value of a solution/);
+  // found on the way (1.80.0): x(y + 1) = 3 is a curve in x and y, not an equation in y alone
+  assert.equal(one('x(y + 1) = 3').solutions, undefined);
+  assert.deepEqual(one('x(2) = 4').solutions.values, [2]);
+  // what isn't one
+  assert.match(one('y(0) = 1').message, /slope field/);
+  assert.match(ev('dy/dx = 1/x', 'y(0) = 1')[1].message, /isn’t defined at \(0, 1\)/);
+  assert.match(ev('dy/dx = q +', 'y(0) = 1')[1].message, /slope field above has an error/);
+  assert.match(ev('dy/dx = x {x > 0}', 'y(0) = 1')[1].message, /slope field above has an error/);
+  assert.match(ev('dy/dx = [1, 2] y', 'y(0) = 1')[1].message, /slope field above has an error|list/);
+  assert.deepEqual(one('dy/dx = k y').missing, ['k']);
+  assert.match(one('dy/dx =').message, /Nothing after/);
+  assert.equal(ev('y(t) = t^2')[0].kind, 'def'); // still a function y of t: t is defined nowhere
+  assert.equal(one('y(x) = x^2').kind, 'graph');
+  assert.equal(one('y = x^2').kind, 'graph');
+  assert.notEqual(one('y(2x) = 3').kind, 'graph');
+  // fast: a whole screen of a solution, both ways from its start
+  [, s] = ev('dy/dx = sin(x y) + cos(x)', 'y(0) = 1');
+  const t0 = performance.now();
+  for (let x = -20; x <= 20; x += 0.02) s.fn(x);
+  assert.ok(performance.now() - t0 < 400, `took ${performance.now() - t0} ms`);
+  // typeset and round trips through the editor's LaTeX
+  assert.equal(M.toLatex('dy/dx = x - y'), '\\frac{dy}{dx}=x-y');
+  assert.equal(M.toLatex("y' = y"), "y'=y");
+  assert.equal(one(M.fromLatex('\\frac{dy}{dx}=x-y')).kind, 'field');
+  assert.equal(M.fromLatex(M.toLatex('y(0) = 1')).replace(/\s/g, ''), 'y(0)=1');
+  assert.match(M.typeset('dy/dx = x - y'), /<mfrac><mrow><mi>d<\/mi><mi>y<\/mi><\/mrow>/);
+  assert.match(M.typeset("y' = y"), /′/);
+  assert.ok(M.typeset('y(0) = 1'));
+});

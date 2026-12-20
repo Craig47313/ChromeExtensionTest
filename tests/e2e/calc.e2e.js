@@ -1173,6 +1173,69 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'a slope field typed as dy/dx draws segments; y(0) = 1 under it draws the solution through (0, 1); its icon hides it (1.80.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['y(3) = 0', '', '', "y' = y(1 - y/4)", 'y(0) = 0.5', 'y(2)', '']);
+    const keys = async (n, list) => {
+      await page.click(`${row(n)} .row-mq`, { position: { x: 4, y: 12 } });
+      for (const k of list) {
+        if (/^(Up|Down|Left|Right)$/.test(k)) await page.keyboard.press(`Arrow${k}`);
+        else await page.keyboard.type(k);
+      }
+      await page.waitForTimeout(150);
+    };
+    // dy over dx: "/" takes dy as the top of the fraction
+    await keys(2, ['dy/dx', 'Right', '=x-y']);
+    assert.match(await text(page, 2), /^dy\/dx\s*=\s*x-y$/);
+    await keys(3, ['y(0', 'Right', '=1']);
+    assert.match(await text(page, 3), /^y\(0\)\s*=\s*1$/);
+    await page.click(`${row(7)} .row-mq`, { position: { x: 4, y: 12 } }); // away from the typed rows
+    await page.waitForTimeout(500);
+    const want = (4 / (1 + 7 * Math.exp(-2))).toPrecision(10).replace(/0+$/, '');
+    assert.match((await extra(page))[5], new RegExp(want.replace('.', '\\.')), `y(2) is the logistic solution's value there, ${want}`);
+    assert.equal(await page.$eval(`${row(1)} .row-msg`, (e) => e.textContent), 'y(a) = b starts a solution of a slope field: write dy/dx = … in a row above it');
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 1, 'only the y(a) = b with no field above it is an error');
+    assert.equal(await page.$$eval('#calcRows .row-icon.graphable', (r) => r.length), 4, 'two fields and two solutions, each with its colour dot');
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const rowColor = (i) => page.$eval(`#calcRows .calc-row:nth-child(${i}) .row-icon`, (e) => (getComputedStyle(e).color.match(/\d+/g) || []).slice(0, 3).map(Number));
+    const close = (a, b, tol) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) <= tol;
+    const onCurve = async (n, wx, wy) => {
+      const want = await rowColor(n);
+      for (const [dx, dy] of [[0, 0], [0.025, 0], [-0.025, 0], [0, 0.025], [0, -0.025]]) if (close(await pixel(wx + dx, wy + dy), want, 90)) return true;
+      return false;
+    };
+    // y = x − 1 + 2e^(−x) through (0, 1); the logistic curve through (0, 0.5) rises towards 4
+    assert.ok(await onCurve(3, 2.5, 1.5 + 2 * Math.exp(-2.5)), 'the solution of dy/dx = x − y through (0, 1)');
+    assert.ok(await onCurve(3, -1, -2 + 2 * Math.E), 'and to the left of its start');
+    assert.ok(await onCurve(5, 2, 4 / (1 + 7 * Math.exp(-2))), 'the logistic solution through (0, 0.5)');
+    // the segments of the field: count the pixels of row 2's colour in a box, then hide the field with its icon
+    const inBox = (want) =>
+      page.evaluate((want) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        const d = c.getContext('2d').getImageData(Math.round((r.width / 2 - 7 * 40) * k), Math.round((r.height / 2 + 1 * 40) * k), Math.round(120 * k), Math.round(80 * k)).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - want[0]) + Math.abs(d[i + 1] - want[1]) + Math.abs(d[i + 2] - want[2]) < 160) n++;
+        return n;
+      }, want);
+    const fieldColor = await rowColor(2);
+    const before = await inBox(fieldColor);
+    assert.ok(before > 40, `the field's segments are drawn (${before} pixels of its colour)`);
+    await page.click(`${row(2)} .row-icon`);
+    await page.waitForTimeout(300);
+    const after = await inBox(fieldColor);
+    assert.ok(after < before / 4, `hidden, they go (${before} → ${after})`);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

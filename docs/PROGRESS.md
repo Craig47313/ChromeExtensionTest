@@ -5,6 +5,38 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-20: slope fields and their solutions; y(2) of a solution; x(y + 1) = 3 fix (Inkwell 1.80.0)
+
+- What: `dy/dx = f(x, y)` / `y' = …` rows are slope fields (segments on a 19–42 px grid of round numbers, under every
+  curve); `y(a) = b` under one is the solution through (a, b) (adaptive Dormand–Prince with dense output, tolerance
+  1e-12, lazy both ways, ends at blow-ups / undefined slopes / 20,000 steps) drawn as a graph with a dot at its start;
+  `y(2)` (or a list) in a later row is the nearest solution's value. Details in ARCHITECTURE "Slope fields and their
+  solutions". Why: AP Calculus BC/AB slope fields and initial value problems; it was 5b in PLAN.
+- Found on the way: `x(y + 1) = 3` and `y(x + 1) = 3` listed one-variable "solutions" as if x were y (a call named x/y
+  wasn't counted as using it); now curves in x and y with no list.
+- Files: `lib/mathlib.js` (`FIELD_RE`, `ivpParts`, `ivpRow`, `odeCurve`, `field`/`ivp` cases, `solutionY` in `compile`,
+  `usesXY`, typeset/toLatex/fromLatex, help example), `lib/graph.js` (`_drawField`, start dots), `calc.js`
+  (`GRAPHABLE`, field icon), `manifest.json` 1.80.0, `tests/mathlib.test.js`, `tests/e2e/calc.e2e.js`, `README.md`.
+- Verified:
+  - `node --test tests/*.test.js timecheck/tests/planner.test.js`: 216 pass (new test "slope fields: …": parse forms,
+    exact solutions of y′ = y, x − y, −x/y, y² (blow-up at 1), sliders, nearest field, y(2), errors, a 400 ms budget for
+    a full screen, LaTeX/MathML).
+  - Accuracy script (10 fields, 1,460 points each on [−10, 10], vs exact solutions): worst relative error 2e-12 for
+    smooth ones, 5e-11 next to a vertical slope, 3e-11 next to a blow-up; 1–13 ms per screen.
+  - 18 awkward fields × 4 starts (tan y, 1/(x − y), √y from 0, 1e300·y, random(), 1000 sin(1000x), piecewise, d/dx and
+    ∫ inside, i·y, `{x > 0}`): no exceptions, none slower than 52 ms; the `{ }` case gave a solution before the fix in
+    `case 'ivp'` (now "The slope field above has an error").
+  - Fuzz seed 92 (4,000 rows, `fuzzc178.js`): 0 internal, 0 round trip, 0 slow. Editor round trip (`roundtrip.js` with
+    7 field / start rows added): 104 rows, 0 differ.
+  - e2e: `calc.e2e.js` "a slope field typed as dy/dx draws segments; …(1.80.0)" passes alone (3.7 s): types `dy/dx`, →,
+    `=x-y` and `y(0`, →, `=1` in the editor, checks the curve pixels of x − 1 + 2e^(−x) both sides of 0 and of the
+    logistic solution, `y(2)` = 2.054… in the row, the field's pixels vanish when its icon hides it.
+  Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 102 tests, all passed.
+- Not verified: how it looks to a screen reader (fields have no keyboard stops; the solution curves do, as graphs); a
+  slow laptop with several fields and a slider playing (each frame re-solves; measured 1–13 ms per solution here).
+- Known issues: a field with a jump (`{y < 0: -1, 1}`) stops its solution where it chatters; a lazily computed
+  definition above the solution can't use `y(…)`; no Euler's method yet.
+
 ## 2026-12-20: sums and products to ∞; d²/dx²; constant limits worked out once; two round-trip fixes (Inkwell 1.79.0)
 
 - What: `sum(f, n, a, inf)` (and from `-inf`, and −∞…∞; `prod` of positive factors) is worked out instead of "A sum

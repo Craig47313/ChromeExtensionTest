@@ -2,6 +2,18 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Slope fields: rows `dy/dx = …` and `y(a) = b`, solved with Dormand–Prince (1.80.0)
+
+- Chosen: a field row and a separate starting-point row `y(a) = b` that uses the nearest field above (several starting
+  points per field, each its own colour and dot); `y(2)` in a later row reads the nearest solution above. Solver:
+  adaptive Dormand–Prince 5(4) at tolerance 1e-12 with its 4th-order dense output, both ways from the start, lazily.
+- Why: matches how AP Calculus writes it (dy/dx = x − y, y(0) = 1, "find y(2)"); rows stay one idea each; values are
+  right to the 10 digits the calculator shows (checked against exact solutions).
+- Rejected: Desmos-style `y(0) = 1` inside the field row or a draggable point (more UI, one solution per row);
+  classical RK4 with a fixed step (no error control: wrong near blow-ups, wasteful when smooth); cubic Hermite between
+  steps (off by ~1e-7 at e^0.5); tolerance 1e-9 (10th digit of e wrong); Euler's method as the drawing method (it is a
+  topic students compute by hand — left for a separate `euler(…)` if wanted).
+
 ## Sums to ∞: numeric, with acceleration, and say when it can't tell (1.79.0)
 
 - Chosen: add terms (up to 2^20 for one number, 2^11 per point of a curve) and accelerate with Wynn's ε on the sums at

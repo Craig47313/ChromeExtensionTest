@@ -1387,6 +1387,43 @@ holds an API key.
 - Editor: `\sum_{n=1}^{\infty}` ↔ `sum(…, n, 1, inf)` already round-tripped (`infty` is an auto-command, `LATEX_WORDS`
   maps `\infty` to `inf`).
 
+### Slope fields and their solutions (1.80.0; `FIELD_RE`, `ivpParts`, `ivpRow`, `odeCurve` in `lib/mathlib.js`; `_drawField` in `lib/graph.js`)
+
+- Rows: `dy/dx = f(x, y)`, `y' = …`, `y′ = …` and `(dy)/(dx) = …` (`FIELD_RE`, checked in `parseRow` after the `<`/`>`
+  relations and before `LHS_RE`) → `{ kind: 'field', ast }` → evaluated to `{ kind: 'field', fn(x, y) }` (compiled with
+  `XY`, `scalar` check, so a list or complex slope is an error on the field row). A `{ }` on a field is an error.
+- `y(a) = b` (`ivpRow`: `y(` … matching `)` … `=`; neither side uses x or y) → `{ kind: 'ivp', at, value }`. Kept as
+  before: `y(t) = t^2` when some parameter isn't defined in any row (`known`) is still a function definition, and
+  `y(x) = x^2` still a graph; `y(a) = 1` with `a = 0` in another row is a starting point. `y(2x) = 3` falls through
+  (error as before).
+- Evaluation (`case 'ivp'` in `evaluateRows`): the nearest row **above** whose parse is a field (or whose text matches
+  `FIELD_RE` but failed to parse) is its field. None → "y(a) = b starts a solution of a slope field: write dy/dx = … in a
+  row above it"; field broken / restricted / not scalar → "The slope field above has an error"; slope not finite at
+  (a, b) → "The slope isn’t defined at (a, b), where this solution starts". Result: `{ kind: 'graph', fn, ivp: [a, b] }`.
+- `odeCurve(f, x0, y0)`: Dormand–Prince 5(4) (tableau `A`, error weights `E`), step control `ODE_TOL = 1e-12` on
+  `1 + max(|y|, |y_new|)`, factor 0.9·ratio^(−1/5) clamped to [0.2, 5] (rejections ×≥0.1); a step whose stage slope is
+  not a number is retried at h/4. Lazy: each side (`sides[0]` right, `sides[1]` left) keeps `xs, ys, fs, ds` and extends
+  only as far as a call asks. Between steps: Hairer's dense output (`D` weights, `ds` = h·Σ D_j k_j; contd5 formula).
+  A side ends (NaN beyond) when a slope stops being a number and h < 1e-12·max(1, |x|), when |y| > 1e15, or after
+  `ODE_STEPS = 20000` steps. Measured (`odeacc.js`-style check, 1,460 points on [−10, 10]): worst relative error
+  2e-12 (x − y, eˣ), 3e-11 near the blow-up of y′ = y²; a full screen 1–13 ms. 1e-9 left the 10th digit of y(1) = e wrong.
+- `y(…)` in other rows: `compile`'s `call` case, when the name is `y`, there's one argument, `params` doesn't include `y`
+  and no function `y` is defined: the value of `solutionY`, the curve of the nearest successful `y(a) = b` row above
+  (set per row at the top of `parsed.map` from `lastSolution`). Lists map. No solution above → "y(…) is a value of a
+  solution: write dy/dx = … and then y(a) = b in rows above this one" (before 1.80.0: "“y” isn’t defined here").
+  Caveat: a definition (`k = y(0.5)`) compiled lazily from a row above the solution doesn't see it.
+- Drawing (`graph.js`): `_drawField` runs first in `render` (under everything): a segment at every grid point
+  `(i·stepX, j·stepY)`, steps `niceStep(28 / sx).step` (19–42 px), half-length 0.36·min spacing, alpha 0.55 (0.9 and
+  2.2 px when selected), vertical for ±∞, none for NaN; at most 400 × 400. A solution is an ordinary `graph` item (trace,
+  points of interest, hover) plus a dot at `item.ivp` (`_drawPoint` with its "(a, b)" tag), drawn after the points.
+  Fields aren't in `KBD_WORDS` (no keyboard stops) nor in `_curveAt` (can't be clicked; the row icon selects/hides).
+- `calc.js`: `GRAPHABLE` has `field`; its row icon is six short slanted strokes.
+- Typeset/LaTeX: `typesetPlain` writes d y over d x (or y′) for a field and `y(a) = b` for a starting point; `toLatex`
+  writes `\frac{dy}{dx}=…` / `y'=…` (before: `\frac{dy}{d}x`); `fromLatex` reads `\frac{dy}{dx}` as `dy/dx `.
+- Found on the way: an equation with a call of x or y (`x(y + 1) = 3`, `y(x + 1) = 3`) is now in both variables
+  (`usesXY` in the `implicit` case also counts calls named x/y when no such function is defined); before it listed
+  "solutions" in one variable as if x were y.
+
 ### Polar and parametric curves (`kind: 'param'`)
 
 - `r = f(theta)` (`parseRow` -> `kind: 'polar'` when the row is `r = ...` and uses `theta`) and a point `(x(t), y(t))` that uses `t` (an `expr` tuple;

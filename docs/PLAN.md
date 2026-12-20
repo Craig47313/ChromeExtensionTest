@@ -7,7 +7,8 @@ Last updated: 2026-12-20.
 
 ## Now
 
-1. Inkwell 1.79.0: sums and products to ∞ (with π²/6 and ln 2 as exact forms), `d^2/dx^2` notation, constant limits
+1. Inkwell 1.80.0: slope fields `dy/dx = f(x, y)` (also `y' =`) with solution curves `y(a) = b` and `y(2)` readouts;
+   `x(y + 1) = 3` no longer lists one-variable "solutions". Done before it: 1.79.0, sums and products to ∞ (with π²/6 and ln 2 as exact forms), `d^2/dx^2` notation, constant limits
    worked out once, and two editor round-trip fixes found by fuzzing (`||Σ π||`, `log_{7b}(…)` with nested brackets).
    Done before it: 1.78.0, names students try (Desmos/TI list, matrix and vector functions) and unknown-function
    messages. Done before it: 1.77.0, `solve(…)` with complex coefficients, the TI-84's slope test and interval, ANOVA and F test, the
@@ -32,7 +33,8 @@ Last updated: 2026-12-20.
    `[[1, i], [0, 1]]`.
 4. Solve rows in a worker while a slider plays (carried over; item 4 below).
 5. Open and filled dots on parametric and implicit piecewise rows (carried over).
-5b. (1.79.0 follow-ups) Slope fields `dy/dx = f(x, y)` with solution curves through a point (AP Calculus); complex sums
+5b. (1.79.0 follow-ups) ~~Slope fields~~ done in 1.80.0. Next for fields: Euler's method `euler(…)` (AP asks for it by
+   hand), a draggable start point, systems / phase planes (dx/dt, dy/dt), second order y″; complex sums
    to ∞; a Fourier series to ∞ (conditionally convergent, Σ sin(nx)/n) settles too slowly today — would need averaging
    (Cesàro) or Euler's transform on irregular signs; Σ 1/(n ln² n) likewise.
 6. Need a person or a decision: weighted fits (a notation); a real screen reader (the complex results' labels, "3 + 4i, at

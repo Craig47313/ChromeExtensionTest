@@ -3,7 +3,7 @@
   'use strict';
 
   const COLORS = ['#c74440', '#2d70b3', '#388c46', '#6042a6', '#fa7e19', '#1e1e2e'];
-  const GRAPHABLE = new Set(['graph', 'vline', 'point', 'points', 'implicit', 'param', 'histogram', 'boxplot']);
+  const GRAPHABLE = new Set(['graph', 'vline', 'point', 'points', 'implicit', 'param', 'histogram', 'boxplot', 'field']);
   // A complex result (z = 3 + 4i, (1 + 2i)(3 − i)) is also a point of the complex plane, drawn at (re, im) (1.73.0), and a
   // list with complex numbers in it one point per item (a real item on the real axis); the row stays a value row (the
   // result, exact form and copy button are unchanged) and its points aren't dragged.
@@ -1614,7 +1614,9 @@
         icon.innerHTML =
           res.kind === 'point' || res.kind === 'points' || complexPoint(res)
             ? '<svg width="14" height="14" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#fff"/></svg>'
-            : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M3 16c3 0 3.5-8 6-8s3.5 8 6 8 3.5-8 6-8"/></svg>';
+            : res.kind === 'field' // a slope field (1.80.0): little slanted segments
+              ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M3 9l4-3M10 7l4 0M17 8l4 3M3 18l4-1M10 16l4-2M17 14l4-4"/></svg>'
+              : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M3 16c3 0 3.5-8 6-8s3.5 8 6 8 3.5-8 6-8"/></svg>';
       } else {
         icon.innerHTML = '';
         icon.setAttribute('aria-hidden', 'true'); // nothing to hide or show: not a control for this row
