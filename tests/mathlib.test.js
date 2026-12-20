@@ -2242,3 +2242,81 @@ test('what students type: ∛, [1..5], asinh/acosh/atanh, trunc, mode, iqr, seq,
   // limit is lim
   near(value('limit(sin(x)/x, x, 0)'), 1);
 });
+
+test('eigvec(A): eigenvectors as columns in eig(A)’s order; diag; a real eig mixes with matrices (1.76.0)', () => {
+  const rows = (texts) => M.evaluate(texts.map((text, id) => ({ id, text })));
+  const mat = (t) => value(t).rows;
+  // whole numbers where a small multiple makes them whole, first nonzero entry positive
+  assert.deepEqual(mat('eigvec([[2, 1], [1, 2]])'), [[1, 1], [-1, 1]]);
+  assert.deepEqual(mat('eigvec([[4, 1], [2, 3]])'), [[1, 1], [-2, 1]]);
+  assert.deepEqual(mat('eigvec([[2, 0, 0], [0, 3, 4], [0, 4, 9]])'), [[0, 1, 0], [2, 0, 1], [-1, 0, 2]]);
+  // otherwise the largest entry is 1
+  const P = mat('eigvec([[1, 2], [3, 4]])');
+  near(P[0][0], 1);
+  near(P[1][0], ((5 - Math.sqrt(33)) / 2 - 1) / 2); // (λ₁ − 1)/2
+  near(P[0][1], 2 / ((5 + Math.sqrt(33)) / 2 - 1));
+  near(P[1][1], 1);
+  // a repeated eigenvalue with enough vectors: a basis of them
+  assert.deepEqual(mat('eigvec(identity(3))'), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+  assert.deepEqual(mat('eigvec([[3, 0], [0, 3]])'), [[1, 0], [0, 1]]);
+  // A P = P diag(eig(A)), and P diag(eig(A)) inv(P) = A: eig of a matrix that doesn't change along a curve stays real now
+  const r = rows(['A = [[4, 1], [2, 3]]', 'P = eigvec(A)', 'P * diag(eig(A)) * inv(P)', 'A * P - P * diag(eig(A))', 'E = eig(A)', 'E[2]']);
+  r[2].value.rows.flat().forEach((v, k) => near(v, [4, 1, 2, 3][k], 1e-12));
+  assert.deepEqual(r[3].value.rows.flat().map((v) => Math.abs(v) < 1e-12), [true, true, true, true]);
+  assert.deepEqual(r[4].value, [2, 5]);
+  assert.equal(r[5].value, 5);
+  // diag both ways
+  assert.deepEqual(mat('diag([1, 2, 3])'), [[1, 0, 0], [0, 2, 0], [0, 0, 3]]);
+  assert.deepEqual(value('diag([[1, 2], [3, 4]])'), [1, 4]);
+  assert.match(one('diag([[1, 2, 3], [4, 5, 6]])').message, /diag needs a square matrix/);
+  // other names
+  assert.deepEqual(mat('eigenvectors([[5, 4], [1, 2]])'), [[1, 4], [-1, 1]]);
+  assert.deepEqual(mat('eigVc([[5, 4], [1, 2]])'), [[1, 4], [-1, 1]]);
+  assert.deepEqual(value('eigenvalues([[5, 4], [1, 2]])'), [1, 6]);
+  assert.deepEqual(value('eigVl([[5, 4], [1, 2]])'), [1, 6]);
+  // what it can't do
+  assert.match(one('eigvec([[2, 1], [0, 2]])').message, /eigenvalue 2 is repeated 2 times but has only 1 independent eigenvector/);
+  assert.match(one('eigvec([[1, 1, 0], [0, 1, 0], [0, 0, 2]])').message, /can’t be diagonalized/);
+  assert.match(one('eigvec([[0, -1], [1, 0]])').message, /complex eigenvalues/);
+  assert.match(one('eigvec([[1, 2, 3], [4, 5, 6]])').message, /square matrix, not 2×3/);
+  assert.match(one('eigvec([1, 2])').message, /eigvec takes a matrix/);
+  // complex eigenvalues still work in eig, and in a curve whose matrix changes with x
+  assert.deepEqual(value('eig([[0, -1], [1, 0]])').map((z) => [z.re, z.im]), [[0, -1], [0, 1]]);
+  near(at('y = eig([[x, 1], [1, x]])[2]', 2), 3);
+  assert.equal(M.fromLatex(M.toLatex('eigvec(A)')), 'eigvec(A)');
+});
+
+test('solve(…) of one polynomial equation lists every solution, complex ones in pairs (1.76.0)', () => {
+  const sys = (t) => {
+    const r = one(t);
+    assert.ok(r.kind === 'system' || r.kind === 'points', `${t} → ${r.kind} ${r.message || ''}`);
+    return r.system;
+  };
+  let s = sys('solve(z^3 = 1)');
+  assert.deepEqual(s.points, [[1]]);
+  assert.equal(s.poly, true);
+  assert.equal(s.complex.length, 1);
+  near(s.complex[0].re, -0.5);
+  near(s.complex[0].im, Math.sqrt(3) / 2);
+  s = sys('solve(x^2 = -4)');
+  assert.deepEqual(s.points, []);
+  assert.ok(!s.none, 'not "no solution": there are two complex ones');
+  near(s.complex[0].im, 2);
+  s = sys('solve(x^4 = 16)');
+  assert.deepEqual(s.points, [[-2], [2]]);
+  near(s.complex[0].im, 2);
+  s = sys('solve(t^2 + 2t + 5 = 0)');
+  assert.deepEqual([s.complex[0].re, s.complex[0].im], [-1, 2]);
+  // at any size, as under a row in x (1.67.0)
+  s = sys('solve(x^3 = 10^18)');
+  assert.deepEqual(s.points, [[1e6]]);
+  near(s.complex[0].re, -5e5);
+  // a double root once; a linear equation stays the exact elimination; not a polynomial: the search as before
+  assert.deepEqual(sys('solve((x - 1)^2 = 0)').points, [[1]]);
+  assert.equal(sys('solve(2x = 4)').linear, true);
+  assert.equal(sys('solve(e^x = -1)').none, true);
+  assert.equal(sys('solve(sin(x) = 0.5)').poly, undefined);
+  // sliders are numbers
+  const r = M.evaluate([{ id: 0, text: 'a = 4' }, { id: 1, text: 'solve(x^2 + a = 0)' }]);
+  near(r[1].system.complex[0].im, 2);
+});

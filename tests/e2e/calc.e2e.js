@@ -1045,6 +1045,43 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'eigvec(A) gives eigenvectors as columns, and P diag(eig(A)) inv(P) is A again; a defective matrix says so (1.76.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['A = [[4, 1], [2, 3]]', 'P = eigvec(A)', 'P * diag(eig(A)) * inv(P)', 'eigvec([[2, 1], [0, 2]])', '']);
+    const grid = (n) =>
+      page.$eval(`${row(n)} .row-result .val-matrix .mat`, (g) => {
+        const cols = getComputedStyle(g).gridTemplateColumns.split(' ').length;
+        const cells = [...g.children].map((c) => c.textContent);
+        return cells.reduce((rows, c, i) => (i % cols ? rows[rows.length - 1].push(c) : rows.push([c]), rows), []);
+      });
+    assert.deepEqual(await grid(2), [['1', '1'], ['−2', '1']], 'columns: (1, −2) for 2 and (1, 1) for 5, in whole numbers');
+    assert.deepEqual(await grid(3), [['4', '1'], ['2', '3']]);
+    assert.ok(await page.$(`${row(4)}.error`), 'a defective matrix is an error');
+    assert.match(await page.$eval(row(4), (r) => r.textContent), /repeated 2 times but has only 1 independent eigenvector/);
+    // typed: eigenvectors is one upright name and the same function
+    await typeIn(page, 5, 'eigenvectors(A');
+    assert.ok(await page.$(`${row(5)} .mq-operator-name`), 'eigenvectors set as a function name');
+    await until(async () => !!(await page.$(`${row(5)} .val-matrix`)), { what: 'eigenvectors(A) is a matrix' });
+    assert.deepEqual(await grid(5), [['1', '1'], ['−2', '1']]);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
+  async 'solve(…) of one polynomial lists its complex solutions too, in conjugate pairs with exact forms (1.76.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['solve(z^3 = 1)', 'solve(x^2 = -4)', 'solve(x^4 = 16)', '']);
+    const chips = (n) => page.$$eval(`${row(n)} .row-system .fit-item`, (c) => c.map((x) => x.textContent));
+    await until(async () => (await chips(1)).length === 2, { what: 'two chips under solve(z^3 = 1)' });
+    const one = await chips(1);
+    assert.equal(one[0], 'z = 1');
+    assert.match(one[1], /^z = −0\.5 ± 0\.8660254038i = −1\/2 ± \(√3\/2\)i$/);
+    assert.deepEqual(await chips(2), ['x = ±2i', 'no real solution'], 'not "no solution found near 0"');
+    assert.equal(await page.getAttribute(`${row(2)} .row-system`, 'title'), 'A polynomial: all its solutions, from its roots');
+    assert.deepEqual(await chips(3), ['x = −2', 'x = 2', 'x = ±2i']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

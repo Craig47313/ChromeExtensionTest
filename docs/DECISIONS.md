@@ -2,6 +2,31 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## solve(…) of one polynomial uses the polynomial's roots (1.76.0)
+
+- Chose: route a single polynomial equation in `solve(…)` through the same `polyCoefs` → `polyRoots` path as a row in x,
+  so `solve(z^3 = 1)` and `x^3 = 1` agree, complex solutions included. Rejected: complex Newton in `solveSystem` (it finds
+  roots near its starting points only, and the polynomial path is already complete and tested to degree 20).
+- Real coefficients only: `solve(z^2 = i)` still says complex numbers don't work there; complex coefficients need
+  `polyExpand` over complex numbers and a complex Aberth start, left for later.
+- A linear equation keeps `linear: true` (and its "solved exactly by elimination" title) rather than becoming a degree-1
+  polynomial.
+
+## Eigenvectors as columns, scaled to whole numbers where they can be (1.76.0)
+
+- Chose: `eigvec(A)` returns the matrix P whose columns are the eigenvectors in `eig(A)`'s order (as numpy's `eig` and the
+  TI-Nspire's `eigVc`), so `P * diag(eig(A)) * inv(P)` is A again. Rejected: a list of vectors (rows), which reads
+  naturally but makes P the transpose of what a textbook writes.
+- Scaling: eigenvectors are defined up to a factor, so pick the one a student will recognize: whole numbers when a small
+  multiple gives them ((1, −2), not (−0.447, 0.894)), else largest entry 1. Rejected: unit length (numpy, the Nspire),
+  which hides (1, −2) behind √5; `unit(v)` gives it when wanted.
+- Null space by elimination with complete pivoting and a tolerance, per group of equal eigenvalues, rather than inverse
+  iteration: it gives a basis for a repeated eigenvalue (identity(3) → three vectors) and detects a defective matrix,
+  which is then an error naming the eigenvalue instead of returning a singular P.
+- Real-only for now: complex eigenvectors need complex matrices, which `compileC` doesn't have.
+- `eig` of a constant matrix is worked out at compile time in `compile` so real eigenvalues can meet matrices in one row;
+  before, every `eig` row went to `compileC`, which has no matrices, so `P * diag(eig(A))` was an error.
+
 ## What students type: accept the common spellings rather than teach one (1.75.0)
 
 - Chose: accept `∛`, `[1..5]`, `arcsinh`/`arsinh`, `limit`, and the TI-84's `seq(expr, n, a, b, step)` as other spellings

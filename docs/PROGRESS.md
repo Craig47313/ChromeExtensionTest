@@ -5,6 +5,34 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-20: eigenvectors eigvec(A), diag; solve(…) lists complex solutions (Inkwell 1.76.0)
+
+- What (Version 7 plan item 1, real part): `eigvec(A)` is the matrix of eigenvectors as columns in `eig(A)`'s order,
+  scaled to whole numbers where a small multiple makes them whole: `eigvec([[4, 1], [2, 3]])` = [[1, 1], [−2, 1]]
+  (columns (1, −2) for 2 and (1, 1) for 5). A repeated eigenvalue gets a basis (`eigvec(identity(3))`); a defective
+  matrix (`[[2, 1], [0, 2]]`) and complex eigenvalues are errors that say why. `diag(L)` makes a diagonal matrix and
+  `diag(A)` reads one. `eig` of a matrix that doesn't change along a curve is now worked out by the real compiler when
+  its eigenvalues are real, so `P * diag(eig(A)) * inv(P)` gives A back (it was "Matrices don't mix with complex numbers
+  yet"). `eigenvalues`, `eigenvectors`, `eigVl`, `eigVc` are other names. Details in ARCHITECTURE, "Eigenvectors and diag".
+- Also (Version 7 plan item 3, first part): `solve(…)` of one polynomial equation lists every solution, complex ones in
+  conjugate pairs with exact forms, as a row in x does: `solve(z^3 = 1)` gives z = 1 and z = −0.5 ± 0.8660254038i =
+  −1/2 ± (√3/2)i (it gave only z = 1), `solve(x^2 = -4)` gives x = ±2i (it said "no solution found near 0"). ARCHITECTURE,
+  "solve(…) of one polynomial equation".
+- Files: `lib/mathlib.js` (`eigenvectors`, `nullSpace`, `niceVector`; `BUILTINS.eigvec`, `BUILTINS.diag`; `ALIASES`;
+  `compile`'s `call` case for `eig`; the `system` case's polynomial path; `EXAMPLES`), `calc.js` (`OPERATOR_NAMES`,
+  `_systemEl`), `manifest.json` (1.76.0), `tests/mathlib.test.js` (+2), `tests/e2e/calc.e2e.js` (+2), README, docs.
+- Verified: `node --test tests/*.test.js timecheck/tests/planner.test.js`: 206 pass. Scratchpad `eigvcheck.js`: 3,000
+  random matrices 1×1–7×7 (integer and decimal symmetric, triangular, Q·D·Q⁻¹): worst |Av − λv| / (max|A|·max|v|)
+  1.0·10⁻¹², P never singular, no symmetric matrix called defective. Speed: 30×30 30 ms, 100×100 0.36 s. Scratchpad
+  `roundtrip.js` with 9 extra rows (eigvec, eigenvectors, eigVc, diag both ways, eigenvalues, three solve rows): 94 rows, 0
+  differ. Fuzzing with eigvec/diag/one-equation solve added (`fuzzc176.js`, seeds 61 and 62, 8,000 rows): 0 internal
+  errors, 0 LaTeX differences, 0 slow rows. The two new e2e tests pass alone, as do the eig (1.74), matrices (1.57), solve
+  (1.69) and complex (1.65, 1.72, 1.73) ones. Full run: `node tests/e2e/run.js` (AXE_PATH set): 16 files, 97 tests, all passed.
+- Not verified: badly conditioned matrices (close but distinct eigenvalues within 1e-7·max|A| are treated as one
+  repeated eigenvalue).
+- Known issues: 100×100 takes about a third of a second per evaluation. Complex eigenvectors: not supported.
+- Left: complex eigenvectors with complex matrices (plan item 3).
+
 ## 2026-12-20: what students type: ∛, [1..5], asinh/acosh/atanh, trunc, mode, iqr, seq, limit (Inkwell 1.75.0)
 
 - What: a scratchpad audit (`common.js`, 160 inputs a student would type from the TI-84, Desmos and textbooks; `common2.js`,

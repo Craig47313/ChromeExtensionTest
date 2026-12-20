@@ -7,8 +7,8 @@ Last updated: 2026-12-20.
 
 ## Now
 
-1. Inkwell 1.75.0: what students type that the common-inputs audit (scratchpad `common.js`, 160 inputs) found missing:
-   `∛`, `[1..5]`, asinh/acosh/atanh (and arcsinh, arsinh…), trunc, mode, iqr, `seq(expr, n, a, b[, step])`, `limit`.
+1. Inkwell 1.76.0: eigenvectors `eigvec(A)` and `diag` (Version 7 item 1); `solve(…)` of a polynomial lists complex solutions. Done before it: 1.75.0, what students type
+   (`∛`, `[1..5]`, asinh/acosh/atanh, trunc, mode, iqr, seq, limit).
 2. Earlier: see "Next round" below. Found and done
    outside the list: piecewise functions (1.51.0), probability distributions with the TI-84 names (1.52.0), χ² and F, braces
    read aloud (1.53.0), open and filled dots at piecewise boundaries (1.54.0), inverse χ², F, binomial and Poisson (1.55.0), tests and intervals (1.56.0), matrices (1.57.0), exact values beside decimals (1.58.0), primes, factoring and vectors (1.59.0), solutions under one-variable equations (1.60.0) and inequalities (1.61.0), limits (1.62.0; also fixed typed det(A)), exact lists and matrices (1.63.0), Taylor polynomials (1.64.0), complex solutions of polynomial equations (1.65.0), exact forms of quadratic surds like (3 − √5)/2 (1.66.0), polynomial solutions and inequalities at any size (1.67.0),
@@ -19,12 +19,11 @@ Last updated: 2026-12-20.
 
 ## Next round (from the session report, Version 7, 2026-12-20; rough priority)
 
-1. Eigenvectors. `eig(A)` lists eigenvalues since 1.74; the vectors need a null space of A − λI, complex for complex λ, so
-   they come with complex matrices (item 3) or real-only first.
+1. ~~Eigenvectors~~ done real-only in 1.76.0 (`eigvec(A)`, `diag`); complex ones wait for complex matrices (item 3).
 2. Polar form of complex numbers: 3 + 4i could also show 5∠53.13° or 5e^(0.927i), as a setting or a function; and drag a
    complex dot to change a + bi (the dots are fixed today).
-3. Complex `solve(…)` and complex matrices: `solve(z^2 = −4)` and `[[1, i], [0, 1]]` say "not supported yet"; both reuse
-   the complex compiler (1.72) with the existing Newton and matrix code.
+3. Complex `solve(…)` and complex matrices. ~~One polynomial equation's complex solutions~~ done in 1.76.0
+   (`solve(z^3 = 1)`). Left: complex coefficients (`solve(z^2 = i)`), complex matrices `[[1, i], [0, 1]]`.
 4. Solve rows in a worker while a slider plays (carried over; item 4 below).
 5. Open and filled dots on parametric and implicit piecewise rows (carried over).
 6. Need a person or a decision: weighted fits (a notation); a real screen reader (the complex results' labels, "3 + 4i, at
@@ -64,6 +63,10 @@ Earlier round: points of interest round 3 (1.32), copy graph as image (1.33), ta
 (1.35), small parser gaps (1.35, 1.36, 1.38), fit over part of the data (1.37).
 
 ## Done this session (2026-12-12), newest first
+
+- 1.76.0: `eigvec(A)` (eigenvectors as columns, whole numbers where they can be; defective and complex cases are errors),
+  `diag(L)` / `diag(A)`; `eig` of a constant matrix with real eigenvalues now mixes with matrices in one row.
+- 1.75.0: what students type: `∛`, `[1..5]`, asinh/acosh/atanh (arcsinh, arsinh…), trunc, mode, iqr, seq, limit.
 
 - 1.74.0: `eig(A)`: eigenvalues of a real square matrix (Hessenberg QR), complex ones as dots; exact forms of complex list
   items.

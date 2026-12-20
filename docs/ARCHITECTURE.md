@@ -452,14 +452,47 @@ holds an API key.
   its neighbours (`|a[l][l−1]| + s === s`), an exceptional shift every 10 iterations, a MathError after 60 on one
   eigenvalue. A 2×2 block with q = p² + w ≥ 0 gives two real ones (exactly 0 imaginary part), else a conjugate pair.
   Non-finite entries give NaN pairs.
-- Wiring: `BUILTINS.eig` (raw; registers the name, arity 1). `compile`'s `call` case throws `NeedComplex` for `eig` (unless
-  the sheet defines a function `eig`), so every row using it is compiled by `compileC`, whose `call` case compiles the
+- Wiring: `BUILTINS.eig` (raw; registers the name, arity 1). Since 1.76.0 `compile`'s `call` case works out `eig` of a
+  matrix that doesn't read the curve's parameters (`usesName` on each param) at compile time and keeps a real result as a
+  constant list, so a value row mixing it with matrices compiles in `compile` (`P * diag(eig(A)) * inv(P)`; `compileC` has
+  no matrices). Complex eigenvalues, or a matrix reading x, still throw `NeedComplex` (unless the sheet defines a
+  function `eig`), and the row is compiled by `compileC`, whose `call` case compiles the
   argument with `compile` (a matrix reading a complex parameter: "eig takes a matrix of real numbers") and returns the
   list as Complex values; `settle` turns real ones into numbers. So `eig(A)` is a value row, a list (drawn as dots when
   an item is complex), and works in curves through `compileR` (`y = eig(A)[2] x`).
 - Errors: "eig takes a square matrix, not 3×2", "eig takes a matrix, like eig([[1, 2], [3, 4]])".
 - Exact forms: `exactItems` of a flat list with Complex items (1.74.0) passes each as its two parts (re, |im|) to
   `exactParts` and joins them with `complexJoin` (the 1.72.0 joining). A matrix with Complex items still has none.
+
+### solve(…) of one polynomial equation (1.76.0; the `system` case of `evaluateRows`, `_systemEl` in `calc.js`)
+
+- Inside the memoized `system` solve: with one unknown, one equation, and `solveSystem` finding it neither linear nor
+  infinite, `polyCoefs(p.eqs[0], name)` (the equation's L − R as a polynomial in the unknown; any letter, not only x). When
+  it is one (degree 1–20, no restricted function), the result is replaced by `{ vars, points: realRoots(…), poly: true,
+  complex: complexPairs(…) }` (`none: true` if both are empty), the same roots, real roots and conjugate pairs a row in x
+  gets (1.65.0, 1.67.0). Linear equations keep the elimination result (`linear: true`); non-polynomials keep the Newton
+  search.
+- `_systemEl`: title "A polynomial: all its solutions, from its roots" when `sys.poly`; one chip per conjugate pair with
+  `complexText` and `complexExact` (as `_solveEl`), all pairs in one list when more than 3; "no real solution" when there
+  are only complex ones (instead of "no solution found near 0").
+- Before: `solve(x^2 = -4)` said "no solution found near 0" while the row `x^2 = -4` listed ±2i, and `solve(z^3 = 1)` gave
+  only z = 1.
+
+### Eigenvectors and diag (1.76.0; `eigenvectors`, `nullSpace`, `niceVector` before `eigenvalues` in `lib/mathlib.js`)
+
+- `eigvec(A)` (also `eigenvectors`, `eigVc`; `eigenvalues` and `eigVl` are `eig`; all in `ALIASES`): a Matrix whose
+  columns are the eigenvectors in `eig(A)`'s order, so A·P = P·diag(eig(A)). Steps: `eigenvalues(A)`; any complex one →
+  MathError "eigvec: this matrix has complex eigenvalues (see eig); complex eigenvectors aren't supported yet". Sorted
+  eigenvalues within 1e-7·max|aᵢⱼ| of the previous one form a group (a repeated eigenvalue, k of them, λ = their mean);
+  `nullSpace(A − λI, 1e-8·n·max|aᵢⱼ|)` (Gauss–Jordan with complete pivoting; pivots up to tol count as 0; one basis
+  vector per free column) must give ≥ k vectors, else MathError "eigvec: the eigenvalue 2 is repeated 2 times but has
+  only 1 independent eigenvector, so this matrix can't be diagonalized"; the first k are used.
+- `niceVector(v)`: entries ≤ 1e-12·max set to 0; if v/(smallest nonzero |entry|)·k is whole (within 1e-9, all ≤ 1000)
+  for some k in 1…12, that (so (−0.5, 1) → (1, −2)); else v/max|entry|. Then the first nonzero entry is made positive.
+- `diag(L)`: the diagonal matrix of a list (1 to `MAX_MATRIX` items); `diag(A)` of a square matrix: its diagonal as a list.
+- Checked (scratchpad `eigvcheck.js`): 3,000 random matrices 1×1–7×7 (integer and decimal symmetric, triangular, Q·D·Q⁻¹
+  with whole Q and distinct D): worst |A v − λ v| / (max|A|·max|v|) 1.0·10⁻¹², P never singular, no false "defective".
+  Speed: symmetric 30×30 30 ms, 100×100 0.36 s (one O(n³) elimination per eigenvalue).
 
 ### What students type: names and symbols added by the common-inputs audit (1.75.0; `lib/mathlib.js`)
 
