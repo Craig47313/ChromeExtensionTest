@@ -1415,8 +1415,22 @@ holds an API key.
 - Drawing (`graph.js`): `_drawField` runs first in `render` (under everything): a segment at every grid point
   `(i·stepX, j·stepY)`, steps `niceStep(28 / sx).step` (19–42 px), half-length 0.36·min spacing, alpha 0.55 (0.9 and
   2.2 px when selected), vertical for ±∞, none for NaN; at most 400 × 400. A solution is an ordinary `graph` item (trace,
-  points of interest, hover) plus a dot at `item.ivp` (`_drawPoint` with its "(a, b)" tag), drawn after the points.
+  points of interest, hover). Its start: since 1.81.0 `calc.js update()` pushes a second item for the same row,
+  `{ kind: 'point', point: res.ivp, label: '<row>, start' }` (1.80.0 drew it inside `graph.js`), so it has the "(a, b)"
+  tag, a keyboard stop, and drags like a point row when a or b is a slider (below).
   Fields aren't in `KBD_WORDS` (no keyboard stops) nor in `_curveAt` (can't be clicked; the row icon selects/hides).
+- Dragging the start (1.81.0, `calc.js`): `ivpParts(text)` gives `["a", "b"]` of `y(a) = b`; `dragParts(row, res)` picks
+  it or `pointParts`; `dotOf(res)` is a point row's `point` or a solution's `ivp`. `_pointDragTargets`, `_pointDeps`,
+  `_solveCoord`, `_nudgeSliders` use those, so `y(a) = b` with sliders drags like `(a, b)` (1.46.0) and `y(2c) = c + 1`
+  like `(2c, c + 1)` (1.50.0 solving), and Enter + arrows move it from the keyboard (1.48.0).
+- Euler's method (1.81.0): `euler(X, n)` — `BUILTINS.euler` is only there so the name tokenizes (its fn gives NaN);
+  `compile`'s `call` case catches `euler` **before** the `BUILTINS` lookup (unless a function `euler` is defined) and
+  binds it to `solutionY` (the nearest solution above; `odeCurve` puts `{ f, x0, y0 }` on the curve as `.start`).
+  `eulerSteps(curve, X, n)`: n a whole number 1…10⁶ (else an error), h = (X − a)/n, y += h·f(x, y); keeps the start,
+  first 8 and last 2 steps for the report and every step in `path` when n ≤ `EULER_PATH` (2000). A row that is just
+  `euler(…)` gets `report` items `h`, `y(x₁)` … (`…` when n > 10), and "the solution’s y(X)" (minor), plus `path`;
+  `calc.js` `graphable` counts a result with `path`, drawn as `{ kind: 'points', euler: true }` with one series (dots and
+  lines up to 41 points, lines after), left out of `revealPoints`.
 - `calc.js`: `GRAPHABLE` has `field`; its row icon is six short slanted strokes.
 - Typeset/LaTeX: `typesetPlain` writes d y over d x (or y′) for a field and `y(a) = b` for a starting point; `toLatex`
   writes `\frac{dy}{dx}=…` / `y'=…` (before: `\frac{dy}{d}x`); `fromLatex` reads `\frac{dy}{dx}` as `dy/dx `.

@@ -1236,6 +1236,72 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'the start of a solution y(a) = b drags when a and b are sliders, and its curve follows (1.81.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    const id = await openCalc(page, ['a = 0', 'b = 1', 'dy/dx = x - y', 'y(a) = b', 'y(2)', 'y(0) = -2', '']);
+    const cursorAt = async (wx, wy) => {
+      const [x, y] = await screenOf(page, wx, wy);
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(50);
+      return page.$eval('#graphCanvas', (c) => c.style.cursor);
+    };
+    const drag = async ([wx, wy], [tx, ty]) => {
+      const [x, y] = await screenOf(page, wx, wy);
+      const [x2, y2] = await screenOf(page, tx, ty);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move((x + x2) / 2, (y + y2) / 2, { steps: 4 });
+      await page.mouse.move(x2, y2, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(250);
+    };
+    assert.equal(await cursorAt(0, 1), 'grab', 'the start (a, b) can be grabbed');
+    assert.notEqual(await cursorAt(0, -2), 'grab', 'a start with plain numbers can’t');
+    const y2 = (a, b) => 2 - 1 + (b - a + 1) * Math.exp(a - 2); // y = x − 1 + (b − a + 1)e^(a − x)
+    const shown = async () => Number(((await extra(page))[4].match(/−?[\d.]+/) || [''])[0].replace('−', '-'));
+    assert.ok(Math.abs((await shown()) - y2(0, 1)) < 1e-8, 'y(2) from (0, 1)');
+    await drag([0, 1], [-1, 3]);
+    assert.equal(await text(page, 1), 'a = -1');
+    assert.equal(await text(page, 2), 'b = 3');
+    assert.ok(Math.abs((await shown()) - y2(-1, 3)) < 1e-8, 'y(2) follows the new start');
+    assert.equal(await cursorAt(-1, 3), 'grab', 'the start is now at (−1, 3)');
+    await page.waitForTimeout(700);
+    const saved = (await page.evaluate(async (id) => (await Store.get(id)).calc.rows, id)).map((r) => r.text);
+    assert.deepEqual(saved.slice(0, 2), ['a = -1', 'b = 3'], 'saved when the drag ends');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
+  async 'euler(X, n) under a start lists its steps, compares with the solution and draws its steps (1.81.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['dy/dx = x + y', 'y(0) = 1', 'euler(1, 2)', 'euler(-1, 2)', '']);
+    await page.waitForTimeout(300);
+    const out = await extra(page);
+    assert.match(out[2], /=\s*2\.5/);
+    for (const part of ['h = 0.5', 'y(0.5) = 1.5', 'y(1) = 2.5', 'the solution’s y(1) = 3.4365637']) assert.ok(out[2].includes(part), `${part} in “${out[2]}”`);
+    assert.equal(await page.$$eval('#calcRows .row-icon.graphable', (r) => r.length), 4, 'the field, the solution and both runs of Euler’s method can be hidden');
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const rowColor = (i) => page.$eval(`#calcRows .calc-row:nth-child(${i}) .row-icon`, (e) => (getComputedStyle(e).color.match(/\d+/g) || []).slice(0, 3).map(Number));
+    const close = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) <= 90;
+    const want = await rowColor(3);
+    // (the step to (0.5, 1.5) sits under the start's "(0, 1)" tag)
+    assert.ok(close(await pixel(1, 2.5), want), 'the last step, (1, 2.5), is a dot of its row’s colour');
+    assert.ok(close(await pixel(0.75, 2), want), 'and the line to it from (0.5, 1.5) passes (0.75, 2)');
+    // hidden with its icon, the steps go; the number stays
+    await page.click(`${row(3)} .row-icon`);
+    await page.waitForTimeout(250);
+    assert.ok(!close(await pixel(0.75, 2), want), 'hidden');
+    assert.match((await extra(page))[2], /=\s*2\.5/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

@@ -10,7 +10,8 @@
   const complexPoint = (res) =>
     !!res && (res.kind === 'value' || res.kind === 'def') && (InkMath.isComplex(res.value) || (Array.isArray(res.value) && res.value.some(InkMath.isComplex)));
   const planePoint = (v) => (InkMath.isComplex(v) ? [v.re, v.im] : [v, 0]);
-  const graphable = (res) => !!res && (GRAPHABLE.has(res.kind) || complexPoint(res));
+  // (a value with a path: euler(X, n)'s steps, drawn as dots joined by lines, 1.81.0)
+  const graphable = (res) => !!res && (GRAPHABLE.has(res.kind) || complexPoint(res) || Array.isArray(res.path));
   const INK = '#1e1e2e'; // the black curve color, flipped to light ink in dark mode
   const DEFAULT_SETTINGS = { angle: 'rad', ...GraphView.DEFAULT_OPTIONS };
   const newId = () => Math.random().toString(36).slice(2, 10);
@@ -104,7 +105,7 @@
   // How a table's y column is drawn (saved on the column only when it differs from the default).
   // MathQuill: letters that become a symbol as soon as they are typed, and words set upright as one function name
   const AUTO_COMMANDS = ['pi', 'tau', 'phi', 'theta', 'sqrt', 'int', 'infty', 'sum', 'prod'];
-  const OPERATOR_NAMES = 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius erf normalpdf normalcdf invNorm binompdf binomcdf poissonpdf poissoncdf geometpdf geometcdf tpdf tcdf invT invnorm invt chisqpdf chisqcdf Fpdf Fcdf fpdf fcdf invBinom invPoisson invChisq invF invbinom invpoisson invchisq invf ttest ztest proptest chisqgof tinterval zinterval propinterval det inv transpose rref trace dim identity chisqtest isprime isPrime factor divisors primes dot cross crossP dotP norm unit angle lim taylor solve real imag conj arg eig asinh acosh atanh arcsinh arccosh arctanh arsinh arcosh artanh trunc mode iqr seq limit eigvec eigenvectors eigenvalues eigVc eigVl diag linregttest linregtint anova ftest LinRegTTest LinRegTInt ANOVA unique var varp cov covp spearman mad count stats fnInt sgn fpart fPart ipart iPart rank nullspace kernel proj'.split(' ');
+  const OPERATOR_NAMES = 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius erf normalpdf normalcdf invNorm binompdf binomcdf poissonpdf poissoncdf geometpdf geometcdf tpdf tcdf invT invnorm invt chisqpdf chisqcdf Fpdf Fcdf fpdf fcdf invBinom invPoisson invChisq invF invbinom invpoisson invchisq invf ttest ztest proptest chisqgof tinterval zinterval propinterval det inv transpose rref trace dim identity chisqtest isprime isPrime factor divisors primes dot cross crossP dotP norm unit angle lim taylor solve real imag conj arg eig asinh acosh atanh arcsinh arccosh arctanh arsinh arcosh artanh trunc mode iqr seq limit eigvec eigenvectors eigenvalues eigVc eigVl diag linregttest linregtint anova ftest LinRegTTest LinRegTInt ANOVA unique var varp cov covp spearman mad count stats fnInt sgn fpart fPart ipart iPart rank nullspace kernel proj euler'.split(' ');
   // An auto-command inside a longer name: MathQuill makes the symbol as soon as its letters are typed, so intercept became
   // ∫ercept, product Πuct and tinterval t∫erval. While the letters before the caret plus the typed one still start a longer
   // name, the letter is written plainly (write() runs no auto-commands) and remembered in e.held; when the next key doesn't
@@ -231,6 +232,23 @@
     parts.push(t.slice(start, t.length - 1));
     return parts.length === 2 && depth === 0 ? parts.map((p) => p.trim()) : null;
   }
+
+  // A starting point "y(a) = b" of a slope field's solution (1.81.0): ["a", "b"] like a point's coordinates; null otherwise.
+  function ivpParts(text) {
+    const m = /^\s*y\s*\(/.exec(text);
+    if (!m) return null;
+    let depth = 1;
+    let k = m[0].length;
+    for (; k < text.length && depth; k++) {
+      if (text[k] === '(') depth++;
+      else if (text[k] === ')') depth--;
+    }
+    const eq = depth ? null : /^\s*=(?!=)/.exec(text.slice(k));
+    return eq ? [text.slice(m[0].length, k - 1).trim(), text.slice(k + eq[0].length).trim()] : null;
+  }
+  // The point a row puts on the graph that can be dragged: a point row's, or where a solution starts (1.81.0).
+  const dotOf = (res) => (res && res.kind === 'point' ? res.point : res && res.kind === 'graph' && res.ivp ? res.ivp : null);
+  const dragParts = (row, res) => (res && res.ivp ? ivpParts(row.text) : pointParts(row.text));
 
   // The largest 1, 2 or 5 × 10^k not above s (0 for anything that isn't a positive number): a round step for a dragged slider.
   function niceStep(s) {
@@ -1001,8 +1019,8 @@
     // A coordinate that is just a slider's variable moves that slider directly. Any other coordinate moves the one slider it depends
     // on (`deps`, from `_pointDeps`) and is solved for while dragging. (a, a^2): x moves a, y rides along; (a + b, b): y moves b and
     // x moves a; (a + b, a − b): nothing (both coordinates need both sliders).
-    _pointDragTargets(row, sliders, deps) {
-      const parts = pointParts(row.text);
+    _pointDragTargets(row, sliders, deps, res) {
+      const parts = dragParts(row, res);
       if (!parts) return null;
       const direct = parts.map((p) => sliders.get(plainName(p)) || null);
       const found = deps && deps.get(row.id);
@@ -1024,9 +1042,9 @@
       const points = [];
       let need = false;
       this.rows.forEach((row, i) => {
-        if (this.results[i].kind !== 'point') return;
+        if (!dotOf(this.results[i])) return;
         points.push(i);
-        const parts = pointParts(row.text);
+        const parts = dragParts(row, this.results[i]);
         if (parts && parts.some((p) => !sliders.has(plainName(p)) && /[^\d\s.,+\-−]/.test(p))) need = true;
       });
       if (!need) return null;
@@ -1038,8 +1056,8 @@
         const v = this.results[this.rows.indexOf(s)].value;
         const probe = this._probe(new Map([[s.id, v + 1.37e-3 * Math.max(1, Math.abs(v))]]));
         for (const i of points) {
-          const a = this.results[i].point;
-          const b = probe[i] && probe[i].kind === 'point' ? probe[i].point : [NaN, NaN];
+          const a = dotOf(this.results[i]);
+          const b = dotOf(probe[i]) || [NaN, NaN];
           for (const k of [0, 1]) if (!same(a[k], b[k])) deps.get(this.rows[i].id)[k].push(s.id);
         }
       }
@@ -1062,8 +1080,8 @@
       const at = (s) => {
         const values = new Map(fixed);
         values.set(sliderId, s);
-        const r = this._probe(values)[i];
-        return r && r.kind === 'point' ? r.point[k] : NaN;
+        const r = dotOf(this._probe(values)[i]);
+        return r ? r[k] : NaN;
       };
       let s0 = fixed.has(sliderId) ? fixed.get(sliderId) : this.results[si].value;
       let f0 = at(s0);
@@ -1155,8 +1173,8 @@
         let dir = d;
         if (!t.direct[k]) {
           const h = 1e-3 * Math.max(1, Math.abs(res.value));
-          const p = this._probe(new Map([[s.id, res.value + h]]))[i];
-          const slope = p && p.kind === 'point' ? (p.point[k] - this.results[i].point[k]) / h : NaN;
+          const p = dotOf(this._probe(new Map([[s.id, res.value + h]]))[i]);
+          const slope = p ? (p[k] - dotOf(this.results[i])[k]) / h : NaN;
           if (!Number.isFinite(slope) || slope === 0) return false;
           dir = d * Math.sign(slope);
           if (!(own.step > 0)) st = niceStep(step / Math.abs(slope));
@@ -1573,17 +1591,34 @@
           this._markTableError(row);
         }
         if (graphable(res) && !row.hidden) {
-          const shape = !complexPoint(res) ? res : Array.isArray(res.value) ? { kind: 'points', points: res.value.map(planePoint), complex: true } : { kind: 'point', point: planePoint(res.value), complex: true };
+          const shape = Array.isArray(res.path)
+            ? { kind: 'points', points: res.path, euler: true }
+            : !complexPoint(res)
+              ? res
+              : Array.isArray(res.value)
+                ? { kind: 'points', points: res.value.map(planePoint), complex: true }
+                : { kind: 'point', point: planePoint(res.value), complex: true };
           const item = { ...shape, color: this.shown(row.color), rowId: row.id, label: this._speakLabel(row, i) };
+          if (shape.euler) item.series = [{ points: res.path, color: item.color, style: res.path.length <= 41 ? 'both' : 'lines' }];
           if (row.table && res.kind === 'points' && Array.isArray(res.columns)) item.series = this._tableSeries(row, res);
           if (res.kind === 'point') {
-            const drag = this._pointDragTargets(row, sliders, deps);
+            const drag = this._pointDragTargets(row, sliders, deps, res);
             if (drag) {
               item.drag = drag;
               this._pointDrags.set(row.id, drag);
             }
           }
           items.push(item);
+          if (res.kind === 'graph' && res.ivp) {
+            // where a solution starts: its own dot, dragged like a point's when a or b is a slider (1.81.0)
+            const dot = { kind: 'point', point: res.ivp, color: item.color, rowId: row.id, label: `${item.label}, start` };
+            const drag = this._pointDragTargets(row, sliders, deps, res);
+            if (drag) {
+              dot.drag = drag;
+              this._pointDrags.set(row.id, drag);
+            }
+            items.push(dot);
+          }
         }
       });
       this._postRows();
@@ -1591,7 +1626,7 @@
       if (this.fitBtn) this.fitBtn.hidden = !this.graph.hasDataPoints();
       // a scatter plot, histogram or box plot that starts entirely off screen (data like (L, M) with big numbers): bring it into view once
       // (not a solve(…) row's dots: they sit on curves already in view, or far off where following them would lose the curves)
-      const data = items.filter((i) => (i.kind === 'points' && !i.system) || i.kind === 'histogram' || i.kind === 'boxplot');
+      const data = items.filter((i) => (i.kind === 'points' && !i.system && !i.euler) || i.kind === 'histogram' || i.kind === 'boxplot');
       const key = data.map((i) => `${i.rowId}:${i.kind}:${this.graph.dataPoints([i]).join(';')}:${i.points ? i.points.length : ''}`).join('|');
       if (key && key !== this._pointsKey) this.graph.revealPoints(data);
       this._pointsKey = key;

@@ -2629,3 +2629,25 @@ test('slope fields: dy/dx = f(x, y), y′ = …; y(a) = b under one is the solut
   assert.match(M.typeset("y' = y"), /′/);
   assert.ok(M.typeset('y(0) = 1'));
 });
+
+test('Euler’s method: euler(X, n) under a solution’s start, with its steps and the solution to compare (1.81.0)', () => {
+  const ev = (...texts) => M.evaluate(texts.map((text, id) => ({ id, text })));
+  // dy/dx = x + y, y(0) = 1: two steps of 0.5 give 1.5 then 2.5; the solution 2eˣ − x − 1 is 2e − 2 at 1
+  const r = ev('dy/dx = x + y', 'y(0) = 1', 'euler(1, 2)', 'euler(1, 100000)', 'euler(-1, 4)', 'euler(1, 3) + 1', 'k = euler(1, 2)');
+  near(r[2].value, 2.5, 1e-15);
+  assert.deepEqual(r[2].report.map((i) => [i.name, i.value]), [['h', '0.5'], ['y(0.5)', '1.5'], ['y(1)', '2.5'], ['the solution’s y(1)', '3.4365637']]);
+  near(r[3].value, 2 * Math.E - 2, 1e-4); // Euler's error shrinks like h
+  assert.ok(Math.abs(r[3].value - (2 * Math.E - 2)) > 1e-6);
+  let y = 1;
+  for (let k = 0; k < 4; k++) y += -0.25 * (-0.25 * k + y); // to the left, h = −0.25
+  near(r[4].value, y, 1e-14);
+  assert.equal(r[3].report.filter((i) => i.name === '…').length, 1, 'a long run lists its first steps and last two');
+  assert.equal(r[3].report.length, 1 + 8 + 1 + 2 + 1);
+  near(r[5].value, 74 / 27 + 1, 1e-14); // used in an expression: 4/3, 17/9, 74/27
+  near(r[6].value, 2.5, 1e-15);
+  // errors
+  assert.match(one('euler(2, 2)').message, /start/);
+  assert.match(ev('dy/dx = y', 'y(0) = 1', 'euler(1, 0.5)')[2].message, /whole number/);
+  assert.match(ev('dy/dx = y', 'y(0) = 1', 'euler(1)')[2].message, /2 arguments|how many steps/);
+  assert.equal(M.fromLatex(M.toLatex('euler(2, 4)')).replace(/\s/g, ''), 'euler(2,4)');
+});

@@ -5,6 +5,27 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-20: Euler's method; drag the start of a solution (Inkwell 1.81.0)
+
+- What: `euler(X, n)` under a `y(a) = b` row (Euler's method from (a, b) to x = X in n equal steps): the value, a
+  report (h, the steps — first 8 and last 2 when n > 10 — and "the solution’s y(X)" to compare) and, for n ≤ 2000,
+  the steps drawn as dots joined by lines (hideable with the row icon). The start dot of a solution is now its own
+  point item from `calc.js`, so `y(a) = b` with sliders drags (and moves from the keyboard) like the point `(a, b)`.
+  Why: AP Calculus asks for Euler's method by hand; following 1.80.0's slope fields (PLAN 5b).
+- Files: `lib/mathlib.js` (`BUILTINS.euler`, `eulerSteps`, `EULER_PATH`, `odeCurve` `.start`, compile intercept,
+  euler report in the `expr` case), `calc.js` (`ivpParts`, `dotOf`, `dragParts`, start item, `graphable` with `path`,
+  euler series), `lib/graph.js` (start dot no longer drawn there), `manifest.json` 1.81.0, tests, docs, README.
+- Verified:
+  - Unit: 217 pass (new test "Euler’s method: …": 2.5 in two steps for x + y from (0, 1), report items, n = 100,000
+    within 1e-4 of 2e − 2, leftward steps, inside expressions and definitions, errors, LaTeX round trip).
+  - e2e alone: "the start of a solution y(a) = b drags …(1.81.0)" and "euler(X, n) under a start lists its steps …
+    (1.81.0)" pass (3.9 s and 3.0 s). The euler test first failed: its probe at the step (0.5, 1.5) sat under the
+    start's "(0, 1)" tag; it now probes the last step (1, 2.5) and the line at (0.75, 2).
+  - Full e2e run: 16 of 16 files, 104 tests, all passed.
+  - Also: `euler` added to `OPERATOR_NAMES` in `calc.js` (it showed in italics in the editor, seen in a screenshot).
+- Not verified: a screen reader on the start's keyboard stop ("…, start, point"); drag feel on a touch screen.
+- Known issues: none new.
+
 ## 2026-12-20: slope fields and their solutions; y(2) of a solution; x(y + 1) = 3 fix (Inkwell 1.80.0)
 
 - What: `dy/dx = f(x, y)` / `y' = …` rows are slope fields (segments on a 19–42 px grid of round numbers, under every

@@ -2,6 +2,15 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Euler's method as `euler(X, n)` reading the start above (1.81.0)
+
+- Chosen: `euler(X, n)` — the x to reach and the number of equal steps — under a `y(a) = b` row, like `y(2)`; it lists
+  h and the steps, the solution's own value to compare, and draws the steps.
+- Why: AP questions say "starting at x = a with n steps of equal size, approximate f(X)"; the field and start are
+  already rows, so repeating them in the call would be noise.
+- Rejected: `euler(f, a, b, h, X)` (repeats the field and start); a step size argument h (n is what the questions give
+  most; h = (X − a)/n is listed); drawing the steps always (only for n ≤ 2000).
+
 ## Slope fields: rows `dy/dx = …` and `y(a) = b`, solved with Dormand–Prince (1.80.0)
 
 - Chosen: a field row and a separate starting-point row `y(a) = b` that uses the nearest field above (several starting
