@@ -1459,6 +1459,37 @@ holds an API key.
   (`usesXY` in the `implicit` case also counts calls named x/y when no such function is defined); before it listed
   "solutions" in one variable as if x were y.
 
+### Second-order equations (1.85.0; `FIELD2_RE`, `YP`, `primeSide`, `ivp1Row`, `odeSystem` in `lib/mathlib.js`)
+
+- Rows: `y'' = f(x, y, y′)`, `y″ = …`, `d^2y/dx^2 = …` (and `d^2y/(dx^2)`, how `fromLatex` writes the editor's
+  `\frac{d^{2}y}{dx^{2}}`) match `FIELD2_RE`, checked in `parseRow` **before** `FIELD_RE`. `primeSide(rhs)` turns every
+  `y'`, `y′`, `dy/dx`, `(dy)/(dx)` in the right side into the variable `YP` = `'y_prime'` (spaces round it, so `xy'` is
+  x·y′ and `4y'` is 4·y′; `splitIdent` keeps `y_prime` whole because it is in `known`), and rejects a y″ there ("The right
+  side of y″ = … can use x, y and y′, not y″"). → `{ kind: 'field2', ast }` → evaluated (compiled with `XYP` = x, y,
+  `YP`, `scalar` check) to `{ kind: 'ode2' }`: nothing drawn, no icon, nothing under the row (calc.js has no case for it).
+- `y'(a) = c` / `y′(a) = c` (`ivp1Row`: `ivpRow` on the text with the prime taken off) → `{ kind: 'ivp1', at, value }` →
+  `{ kind: 'ivp1' }` (nothing shown) when the nearest equation above is a `field2`; else "y′(a) = c is where a solution
+  of y″ = … starts sloping: write y″ = … in a row above it (dy/dx = … needs only y(a) = b)". Checked before
+  `FIELD_RE`/`LHS_RE`; before 1.85 such a row was an error ("Use x or y in an equation").
+- `y(a) = b` (`case 'ivp'`): `fieldAbove(idx)` finds the nearest `field` or `field2` row above (or an error row whose
+  text matches either regex). Under a `field2`, `secondOrder(j, x0, y0)` looks for `ivp1` rows between that equation and
+  the next one (above or below the `y(a) = b` row, any order) and takes the first whose a equals x0 (within 1e-12):
+  none → "y″ = … needs a starting slope too: write y′(a) = c in a row under it"; only other a's → "y(a) = b starts at
+  x = 0 and y′(a) = c at x = 1: write both at the same x"; y″ not a number at the start → "y″ isn’t defined at x = …, y =
+  …, y′ = …, where this solution starts". Result `{ kind: 'graph', fn, ivp: [a, b] }`, as for a first-order solution, so
+  the start dot, dragging it with sliders (1.81.0), `y(2)` readouts (`lastSolution`) and points of interest all work.
+- `odeSystem(f, x0, Y0)`: the same Dormand–Prince 5(4) tableau, step control (`ODE_TOL`, the largest of the components'
+  ratios |h·err_c| / (ODE_TOL·(1 + max(|Y_c|, |Y1_c|)))), lazy two-sided stepping, `ODE_STEPS`, 1e15 cut-off (any
+  component) and Hairer's interpolant per component as `odeCurve`. f(x, Y) returns an array; a stage that isn't finite
+  retries at h/4. Returns `curve(x)` = Y[0] with `curve.slope(x)` = Y[1] (not used by the UI yet). `odeCurve` is left
+  as it was (no arrays in the common first-order case). Measured: y″ = −y through (0, 1, 0) is within 3e-12 of cos x on
+  [−2, 30]; the damped `y″ = −0.5y′ − 4y` within 4e-13 of the exact y(2).
+- `euler(X, n)` under a second-order solution: `eulerSteps` throws "euler(X, n) steps along a first-order equation
+  dy/dx = …, not y″ = …" (the curve has no `.start`).
+- Typeset/LaTeX: `typesetPlain` writes y″ (or d²y over dx²) and y′(a) = c, and `varML(YP)` is y′; `toLatex` writes
+  `y''=…`, `\frac{d^{2}y}{dx^{2}}=…`, `y'\left(a\right)=c`, and `latexVar(YP)` is `y'`. `fromLatex` needed no change
+  (`y''=-0.5y'-4y` and `d^2y/(dx^2)=-y` come back as typed).
+
 ### Polar form of complex values (1.83.0; `polarItems`, `prettyExact` before `exactParts`)
 
 - A `value` or `def` row whose value is one Complex (not a list, not a real result like `e^(iπ)`) gets `report`

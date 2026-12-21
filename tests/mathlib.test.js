@@ -2753,6 +2753,52 @@ test('polar form: a complex value lists r and θ (exact where it can), and cis(�
   near(one(M.fromLatex(M.toLatex('2 cis(pi/3)'))).value.im, Math.sqrt(3), 1e-15);
 });
 
+test('second-order equations: y″ = f(x, y, y′) with y(a) = b and y′(a) = c draws the solution (1.85.0)', () => {
+  const ev = (...texts) => M.evaluate(texts.map((text, id) => ({ id, text })));
+  // y″ = −y through (0, 1) with slope 0 is cos x, to about 12 digits, both ways from the start
+  let [eq, s, v] = ev("y'' = -y", 'y(0) = 1', "y'(0) = 0");
+  assert.equal(eq.kind, 'ode2');
+  assert.equal(s.kind, 'graph');
+  assert.deepEqual(s.ivp, [0, 1]);
+  assert.equal(v.kind, 'ivp1');
+  for (const x of [0.5, 1, Math.PI, -2, 10]) {
+    near(s.fn(x), Math.cos(x), 1e-10);
+    near(s.fn.slope(x), -Math.sin(x), 1e-10);
+  }
+  // a damped spring, y′ in the right side: y = e^(−x/4)(cos ωx + sin(ωx)/(4ω)), ω = √(4 − 1/16)
+  const w = Math.sqrt(4 - 1 / 16);
+  const exact = (x) => Math.exp(-x / 4) * (Math.cos(w * x) + Math.sin(w * x) / (4 * w));
+  const rows = ev("y'' = -0.5y' - 4y", 'y(0) = 1', "y'(0) = 0", 'y(2)');
+  near(rows[3].value, exact(2), 1e-10);
+  // the other ways to write it: y″, d²y/dx² (as the editor writes it), y′ as dy/dx, the start rows in either order
+  for (const r of [['y″ = -y', 'y(0) = 0', 'y′(0) = 1'], ['d^2y/(dx^2) = -y', "y'(0) = 1", 'y(0) = 0'], ["y'' = -y + 0 dy/dx", 'y(0) = 0', "y'(0) = 1"]]) {
+    const got = ev(...r, 'y(1)');
+    near(got[3].value, Math.sin(1), 1e-10, r[0]);
+  }
+  near(ev("y'' = xy'", 'y(0) = 0', "y'(0) = 1", 'y(1)')[3].value, 1.1949576619, 1e-9); // ∫₀¹ e^(t²/2) dt
+  // a slider start
+  near(ev('a = 2', "y'' = 0", 'y(0) = 1', "y'(0) = a", 'y(3)')[4].value, 7, 1e-12);
+  // what's missing or wrong says so
+  const msg = (...r) => ev(...r).map((q) => q.message).filter(Boolean)[0];
+  assert.match(msg("y'' = -y", 'y(0) = 1'), /needs a starting slope too/);
+  assert.match(msg("y'(0) = 2"), /write y″ = … in a row above it/);
+  assert.match(msg('dy/dx = y', 'y(0) = 1', "y'(0) = 2"), /dy\/dx = … needs only y\(a\) = b/);
+  assert.match(msg("y'' = -y", 'y(0) = 1', "y'(1) = 0"), /starts at x = 0 and y′\(a\) = c at x = 1/);
+  assert.match(msg("y'' = y'' + 1"), /not y″/);
+  assert.match(msg("y'' = -y", 'y(0) = 1', "y'(0) = 0", 'euler(1, 4)'), /first-order equation/);
+  assert.match(msg("y'' = 1/y", 'y(0) = 0', "y'(0) = 1"), /isn’t defined at x = 0, y = 0, y′ = 1/);
+  // a first-order field below starts again: its y(a) = b needs no slope
+  const mixed = ev("y'' = -y", 'y(0) = 1', "y'(0) = 0", 'dy/dx = y', 'y(0) = 1', 'y(1)');
+  near(mixed[5].value, Math.E, 1e-9);
+  // the editor round trip and typesetting
+  for (const t of ["y'' = -0.5y' - 4y", "y'(0) = 0", 'd^2y/(dx^2) = -y', "y'' = sin(y')"]) {
+    assert.equal(M.fromLatex(M.toLatex(t)).replace(/\s/g, ''), t.replace(/\s/g, ''), t);
+  }
+  assert.equal(M.toLatex("y'' = -0.5y' - 4y"), "y''=-0.5y'-4y");
+  assert.match(M.typeset("y'' = -y"), /<msup><mi>y<\/mi><mo>″<\/mo><\/msup>/);
+  assert.match(M.typeset("y'(0) = 1"), /<msup><mi>y<\/mi><mo>′<\/mo><\/msup><mrow><mo>\(<\/mo><mn>0<\/mn>/);
+});
+
 test('a + b i written out is flagged `rect`, so its dot stays when b is 0 (1.84.0)', () => {
   const ev = (...texts) => M.evaluate(texts.map((text, id) => ({ id, text })));
   const last = (...texts) => ev(...texts).at(-1);

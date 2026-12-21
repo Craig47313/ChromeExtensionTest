@@ -7,7 +7,8 @@ Last updated: 2026-12-21.
 
 ## Now
 
-1. Inkwell 1.84.0: the dot of `z = a + b i` drags when a and b are sliders, and stays on the graph at b = 0. Done
+1. Inkwell 1.85.0: second-order equations `y'' = f(x, y, y′)` with `y(a) = b` and `y'(a) = c` rows draw their
+   solution (springs, pendulums). Done before it: Inkwell 1.84.0: the dot of `z = a + b i` drags when a and b are sliders, and stays on the graph at b = 0. Done
    before it: Inkwell 1.83.0: a complex result lists its polar form (r, θ; exact in radians, degrees in degree mode), and
    `cis(θ)`; `exp(a)!` and a Σ inside `[… for k = L]` come back from the editor as typed. Done before it: Inkwell 1.82.0: Riemann sums `leftsum`, `rightsum`, `midsum`, `trapsum(f, a, b, n)` (Δx and the integral listed, the
    rectangles or trapezoids drawn); integrals that don't settle (∫ 1/x from 0 to 1) say so instead of showing a wrong
@@ -40,7 +41,8 @@ Last updated: 2026-12-21.
 5. Open and filled dots on parametric and implicit piecewise rows (carried over).
 5b. (1.79.0 follow-ups) ~~Slope fields~~ done in 1.80.0; ~~Euler's method~~ and ~~a draggable start~~ done in 1.81.0.
    Riemann sums done in 1.82.0 (upper and lower sums left: they need each part's max and min). Next for fields:
-   systems / phase planes (dx/dt, dy/dt), second order y″; complex sums
+   systems / phase planes (dx/dt, dy/dt); ~~second order y″~~ done in 1.85.0 (a y′(X) readout and a phase
+   picture left); complex sums
    to ∞; a Fourier series to ∞ (conditionally convergent, Σ sin(nx)/n) settles too slowly today — would need averaging
    (Cesàro) or Euler's transform on irregular signs; Σ 1/(n ln² n) likewise.
 6. Need a person or a decision: weighted fits (a notation); a real screen reader (the complex results' labels, "3 + 4i, at

@@ -1392,6 +1392,65 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'a second-order equation y″ = −y typed in the editor, with y(0) = 1 and y′(0) = 0 under it, draws cos x (1.85.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['', "y'(0) = 0", 'y(0) = 1', 'y(pi)', '']);
+    await page.click(`${row(1)} .row-mq`, { position: { x: 4, y: 12 } });
+    await page.keyboard.type("y''=-y");
+    await page.click(`${row(5)} .row-mq`, { position: { x: 4, y: 12 } }); // away from the typed row
+    await page.waitForTimeout(500);
+    assert.match(await text(page, 1), /^y''\s*=\s*-y$/);
+    assert.equal(await page.$$eval('#calcRows .calc-row.error', (r) => r.length), 0, 'no errors');
+    assert.match((await extra(page))[3], /^=\s*−(1|0\.9999999999)\b/, 'y(π) = cos π = −1');
+    assert.equal(await page.$$eval('#calcRows .row-icon.graphable', (r) => r.length), 1, 'the solution, on the y(0) = 1 row');
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const want = await page.$eval(`${row(3)} .row-icon`, (e) => (getComputedStyle(e).color.match(/\d+/g) || []).slice(0, 3).map(Number));
+    const close = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) <= 90;
+    const onCurve = async (wx, wy) => {
+      for (const [dx, dy] of [[0, 0], [0.025, 0], [-0.025, 0], [0, 0.025], [0, -0.025]]) if (close(await pixel(wx + dx, wy + dy), want)) return true;
+      return false;
+    };
+    // (away from the points of interest at multiples of π/2, whose grey dots sit on the curve)
+    for (const x of [1, 2.5, -2]) assert.ok(await onCurve(x, Math.cos(x)), `cos x at x = ${x}`);
+    // without the slope it says what's missing
+    await page.click(`${row(2)} .row-mq`, { position: { x: 4, y: 12 } });
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type('1'); // the row is now just a number
+    await page.click(`${row(5)} .row-mq`, { position: { x: 4, y: 12 } });
+    await page.waitForTimeout(500);
+    assert.equal(await page.$eval(`${row(3)} .row-msg`, (e) => e.textContent), 'y″ = … needs a starting slope too: write y′(a) = c in a row under it');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
+  async 'the start of a second-order solution drags like a first-order one when y(a) = b uses sliders (1.85.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['a = 0', 'b = 1', "y'' = -y", 'y(a) = b', "y'(a) = 0", 'y(a + 1)', '']);
+    const [x0, y0] = await screenOf(page, 0, 1);
+    const [x1, y1] = await screenOf(page, 1, 2);
+    await page.mouse.move(x0, y0);
+    await page.waitForTimeout(50);
+    assert.equal(await page.$eval('#graphCanvas', (c) => c.style.cursor), 'grab');
+    await page.mouse.down();
+    await page.mouse.move((x0 + x1) / 2, (y0 + y1) / 2, { steps: 4 });
+    await page.mouse.move(x1, y1, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    assert.equal(await text(page, 1), 'a = 1');
+    assert.equal(await text(page, 2), 'b = 2');
+    // y = 2cos(x − a): one unit on from the start it is 2cos 1
+    const shown = Number(((await extra(page))[5].match(/−?[\d.]+/) || [''])[0].replace('−', '-'));
+    assert.ok(Math.abs(shown - 2 * Math.cos(1)) < 1e-8, `y(a + 1) = 2cos 1, not ${shown}`);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'a complex result lists its polar form, and cis(θ) types as a function name (1.83.0)'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['1 + i', 'z = 3 + 4i', '2 cis(pi/3)', '']);

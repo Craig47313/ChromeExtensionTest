@@ -5,6 +5,44 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-21: second-order equations y″ = f(x, y, y′) (Inkwell 1.85.0)
+
+- What: `y'' = f(x, y, y')` (also `y″`, `d^2y/dx^2`, and y′ written `dy/dx` on the right) with `y(a) = b` and
+  `y'(a) = c` in rows under it draws the solution through (a, b) with slope c: `y'' = -y`, `y(0) = 1`, `y'(0) = 0` is
+  cos x; `y'' = -0.5y' - 4y` a damped spring. The curve hangs on the `y(a) = b` row, so its start dot, dragging it with
+  sliders (1.81.0), `y(2)` readouts and points of interest work as for a first-order solution.
+- Why: PLAN item 5b ("second order y″"); springs and pendulums are the standard second-order examples in physics and
+  differential-equations classes, and the 1.80 solver only did first order.
+- Files: `lib/mathlib.js` (`FIELD2_RE`, `YP`, `primeSide`, `ivp1Row` after `FIELD_RE`; `parseRow` → `field2` / `ivp1`;
+  `odeSystem` after `odeCurve`; `XYP`, `fieldAbove`, `startAt`, `secondOrder` before `parsed.map`; cases `field2`,
+  `ivp1` and the `ivp` case reworked; `eulerSteps` refuses a second-order curve; `typesetPlain`, `toLatex`, `varML`,
+  `latexVar` for y″ and y′; help example `y'' = -y`), `manifest.json` 1.85.0, `tests/mathlib.test.js` (new test
+  "second-order equations: …"), `tests/e2e/calc.e2e.js` (two new tests), docs (ARCHITECTURE "Second-order equations",
+  DECISIONS, PLAN, README).
+- Verified:
+  - `node --test tests/*.test.js timecheck/tests/planner.test.js`: 223 pass, 0 fail. The new unit test checks cos x and
+    −sin x (`curve.slope`) to 1e-10 at x = 0.5, 1, π, −2, 10; the damped spring against its exact y(2) (within 4e-13
+    when run by hand); `y″`, `d^2y/(dx^2)`, `dy/dx` on the right and the start rows in either order; `y'' = xy'`
+    against ∫₀¹ e^(t²/2) dt; a slider in `y'(0) = a`; six error messages; a first-order field below a second-order one;
+    the LaTeX round trip and typesetting.
+  - By hand (node): y″ = −y through (0, 1, 0) is within 3e-12 of cos x at x = 0.5, 1, π, −2, 10, 30.
+  - The two new e2e tests alone: ok. "a second-order equation y″ = −y typed in the editor …" types `y''=-y` in the
+    editor (it reads back `y''=-y`), checks there are no errors, y(π) shows −1, one graphable row, the curve's colour at
+    x = 1, 2.5, −2 (probes at multiples of π/2 hit the grey points-of-interest dots: the first version of the test
+    probed x = 1.5 and failed there), then replaces `y'(0) = 0` and checks the message. "the start of a second-order
+    solution drags …" drags (0, 1) to (1, 2): a = 1, b = 2 and `y(a + 1)` = 2cos 1 to 1e-8.
+  - Fuzz of the 1.84 + 1.85 code (`fuzzc183.js`, seeds 111 to 116, 4000 rows each): 0 internal errors, 0 round-trip
+    failures, 0 slow rows. (The fuzzer doesn't write y″ rows; the unit test covers their round trip.)
+  - Real-editor round trip (`roundtrip.js`: stored text → toLatex → MathQuill → latex() → fromLatex, evaluated both
+    ways): every help example plus `y'' = -y`, `y'' = -0.5y' - 4y`, `y'(0) = 0`, `d^2y/(dx^2) = -y`, `y'' = sin(y')`,
+    `y″ = -y`: 106 rows, 0 differ.
+  - Full e2e run: 16 of 16 files, 109 tests, all passed.
+- Not verified: a solution that blows up (y″ = y², say) was not looked at on screen; the 1e15 cut-off is the same code
+  path as first order.
+- Known issues: `y'(X)` doesn't read a solution's slope yet (the curve has `.slope`); no picture of the phase plane
+  (y against y′); `euler` works with first order only and says so.
+- Left: y′(X) readouts; systems dx/dt, dy/dt (phase planes).
+
 ## 2026-12-21: drag the dot of z = a + b i (Inkwell 1.84.0)
 
 - What: when a and b are sliders, the dot that `z = a + b i` puts on the graph (1.73.0) can be dragged: the sliders

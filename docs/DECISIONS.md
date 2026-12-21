@@ -2,6 +2,19 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Second-order equations as y″ = … with y(a) = b and y′(a) = c rows (1.85.0)
+
+- Chosen: the textbook notation, one row each: `y'' = -0.5y' - 4y`, `y(0) = 1`, `y'(0) = 0`; the solution hangs on
+  the `y(a) = b` row (the dot to drag, as for first order). Solved as the system Y = [y, y′] by a second, vector
+  version of the Dormand–Prince stepper (`odeSystem`); `odeCurve` stays scalar.
+- Why: physics and differential-equations classes write springs and pendulums this way; the y(a) = b row already has
+  the start dot, dragging and `y(2)` readouts. A separate stepper keeps the first-order path (fields draw thousands of
+  solutions' worth of evaluations) free of array allocation, and leaves the 1.80 accuracy checks untouched.
+- Rejected: `y(0) = [1, 0]` or `y(0) = 1, y'(0) = 0` on one row (not how books write it; a list start would clash with
+  lists elsewhere); a phase-plane picture for y″ (a field in (y, y′) needs a second graph or axes; queued with systems
+  dx/dt, dy/dt); generalising `odeCurve` to arrays (slower for the common case, and a rewrite of tested code); Euler's
+  method for y″ (rarely taught that way; it says so instead).
+
 ## Dragging a complex dot: nudge the sliders, and `rect` for a + b i that is real (1.84.0)
 
 - Chosen: one complex value's dot is draggable through the existing point machinery, with its two "parts" never a
