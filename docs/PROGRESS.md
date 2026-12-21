@@ -5,6 +5,43 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-21: y′(X) and y″(X) under a solution; upper and lower sums; integrals that cancel are 0 (Inkwell 1.86.0)
+
+- What: under a solution (`dy/dx = …` or `y'' = …` with its start rows), `y'(2)` is the solution's slope at 2 and
+  `y''(2)` its second derivative; `y'(x)` draws the slope as a curve, `y'([0, 1])` lists it, `d/dx y'(x)` works.
+  `uppersum(f, a, b, n)` and `lowersum(…)` (GeoGebra's `UpperSum`, `LowerSum`) take each part's largest or smallest
+  height, drawn as rectangles with a dot where the height was found; keyboard reading says "the largest there". An
+  integral or a Riemann sum whose parts cancel is 0 instead of ±2.2 × 10⁻¹⁶ (`int(sin(x), x, 0, 2pi)`).
+- Why: PLAN "Upper and lower sums, and y′(X)" (queued with 1.85); the 10⁻¹⁶ was found while writing the e2e test
+  (`trapsum(x^2 - 2x, 0, 3, 3)` listed "the integral = 2.220446 × 10⁻¹⁶").
+- Files: `lib/mathlib.js` (`compile` `case 'prime'`: the `y` branch; `odeCurve` `.slope`/`.accel`; `secondOrder`
+  `.accel`; `RSUM_WORDS` + aliases; `EXT_SAMPLES`, `GOLDEN`, `extreme` in `riemann`, parts' 5th element; `gk15` `abs`,
+  `CANCELLED`, `noRounding` in `integrate`; `mag` in `riemann`; `symbolicOf` returns undefined when a prime
+  is left unresolved, so `y''(1)` doesn't show "= y″(1)" before its number; help text), `lib/graph.js` (`_kbdEntries`, `_drawRiemann`
+  dots), `calc.js` (`OPERATOR_NAMES`), `manifest.json` 1.86.0, tests, docs (ARCHITECTURE "Reading a solution's slope",
+  Riemann and integral notes; DECISIONS two entries; PLAN; README).
+- Verified:
+  - `node --test tests/*.test.js timecheck/tests/planner.test.js`: 224 pass, 0 fail. The new unit test checks y′ and
+    y″ of y′ = x − y, y(0) = 1 against 1 − 2e^(−x) and 2e^(−x) (1e-11, 1e-9), of cos x (1e-11), `y'(a) + y(a)`,
+    `int(y'(t), t, 0, 1)`, a function named y winning, the three messages; upper/lower sums of x², sin, x² − x (peak
+    between samples), sin on [0, 3] (peak inside the part), 1/x, t³, b < a, the parts' 5th element, a graph row, a
+    slider, two errors, the LaTeX round trip; and five integrals/sums that cancel to exactly 0, `int(x, x, 0, 1e-10)`
+    kept as 5e-21, `int(sin(x) + 1e-9, x, 0, 2pi)` = 2π·1e-9.
+  - The new e2e test alone: ok (3.6 s). First run failed twice, both fixed: "= y″(1) = −0.5403…" echoed the input
+    (→ the `symbolicOf` change), and probes at x = 1.5, y = −0.5 sat on grid lines (→ probes at 1.3, 2.6, −0.6).
+  - Real-editor round trip (`roundtrip.js`): every help example plus `uppersum(x^2 - 2x, 0, 3, 3)`,
+    `lowersum(t^3, t, -1, 1, 2)`, `UpperSum(1/x, 1, 2, 3)`, `y'(1)`, `y''(2)`, `y'([0, 1])`, `d/dx y'(x)`,
+    `int(sin(x), x, 0, 2pi)`: 108 rows, 0 differ.
+  - Fuzz (`fuzzc186.js`: the 1.83 fuzzer plus uppersum/lowersum, `y'(…)`, `y''(…)`, `d/dx y'(x)`, integrals that
+    cancel; env ODE=1 adds `dy/dx = x - y`, `y(0) = b` above every row, ODE=2 `y'' = -y`, `y(0) = 1`, `y'(0) = a`):
+    seeds 117 (none), 118 and 121 (ODE=1), 119 and 120 (ODE=2), 4000 rows each: 0 internal errors, 0 round-trip
+    failures, 0 slow rows.
+  - By hand (node): uppersum(sin(x), 0, 10, 40000) in 421 ms; 100,000 parts say "too many steps".
+  - Full e2e run: 16 of 16 files, 110 tests, all passed.
+- Not verified: a spike narrower than Δx/8 between samples can be missed by upper/lower sums (by design, documented);
+  `int(sin(x)/x, x, 0, inf)` is still NaN (pre-existing: the transform reaches t = 1 exactly; queued below).
+- Left: the Dirichlet-type improper integral NaN should say "doesn't settle"; phase planes; complex matrices.
+
 ## 2026-12-21: second-order equations y″ = f(x, y, y′) (Inkwell 1.85.0)
 
 - What: `y'' = f(x, y, y')` (also `y″`, `d^2y/dx^2`, and y′ written `dy/dx` on the right) with `y(a) = b` and

@@ -7,8 +7,10 @@ Last updated: 2026-12-21.
 
 ## Now
 
-1. Inkwell 1.85.0: second-order equations `y'' = f(x, y, y′)` with `y(a) = b` and `y'(a) = c` rows draw their
-   solution (springs, pendulums). Done before it: Inkwell 1.84.0: the dot of `z = a + b i` drags when a and b are sliders, and stays on the graph at b = 0. Done
+1. Inkwell 1.86.0: `y'(2)` and `y''(2)` read a solution's slope and curvature (`y'(x)` draws it), `uppersum` and
+   `lowersum` take each part's largest and smallest height (dot drawn where), and an integral or sum that cancels shows 0
+   instead of 2 × 10⁻¹⁶. Done before it: Inkwell 1.85.0: second-order equations `y'' = f(x, y, y′)` with `y(a) = b` and
+   `y'(a) = c` rows draw their solution (springs, pendulums). Done before it: Inkwell 1.84.0: the dot of `z = a + b i` drags when a and b are sliders, and stays on the graph at b = 0. Done
    before it: Inkwell 1.83.0: a complex result lists its polar form (r, θ; exact in radians, degrees in degree mode), and
    `cis(θ)`; `exp(a)!` and a Σ inside `[… for k = L]` come back from the editor as typed. Done before it: Inkwell 1.82.0: Riemann sums `leftsum`, `rightsum`, `midsum`, `trapsum(f, a, b, n)` (Δx and the integral listed, the
    rectangles or trapezoids drawn); integrals that don't settle (∫ 1/x from 0 to 1) say so instead of showing a wrong

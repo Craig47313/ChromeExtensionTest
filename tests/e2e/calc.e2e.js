@@ -2123,5 +2123,52 @@ module.exports = {
     assert.deepEqual(errors, []);
     await ctx.close();
   },
+  async 'uppersum and lowersum draw each part’s largest and smallest height with a dot where it is; y′(1) and y″(1) read a solution (1.86.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['uppersum(x^2 - 2x, 0, 3, 3)', "y'' = -y", 'y(0) = 1', "y'(0) = 0", "y'(1)", "y''(1)", 'lowersum(x^2 - 2x, 0, 3, 3)', '']);
+    await page.waitForTimeout(300);
+    await page.click(`${row(7)} .row-icon`); // the lower sum hidden to start with
+    await page.waitForTimeout(250);
+    const out = await extra(page);
+    // the smallest heights are −1 (at x = 1, inside the first two parts' ends) and 0: −1 − 1 + 0
+    assert.match(out[6], /=\s*−2\b/);
+    // the parts [0, 1], [1, 2], [2, 3] of x² − 2x have largest heights 0, 0, 3
+    assert.match(out[0], /=\s*3\b/);
+    for (const part of ['Δx = 1', 'the integral = 0']) assert.ok(out[0].includes(part), `${part} in “${out[0]}”`);
+    // the number only: no "= y′(1)" echoed before it
+    assert.match(out[4], /^=\s*−0\.84147098\d*$/);
+    assert.match(out[5], /^=\s*−0\.54030230\d*$/);
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const bg = await pixel(-6.2, 3.3);
+    const differs = (a, b = bg) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > 30;
+    assert.ok(differs(await pixel(2.6, 2.2)), 'the third rectangle, [2, 3] × [0, 3], is tinted'); // probes off the grid lines
+    assert.ok(!differs(await pixel(1.3, -0.6)), 'the second is flat on the axis: nothing below it');
+    // from the keyboard: the parts in turn, each read with where its height was found
+    const press = async (key) => {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(60);
+      return page.$eval('.graph-speech', (e) => e.textContent.trim());
+    };
+    await page.focus('#graphCanvas');
+    await page.waitForTimeout(80);
+    let said = '';
+    for (let k = 0; k < 4 && !/rectangle/.test(said); k++) said = await press('ArrowDown');
+    assert.match(said, /rectangle 1 of 3, 0 to 1, height 0, the largest there/);
+    assert.match(await press('End'), /rectangle 3 of 3, 2 to 3, height 3, the largest there/);
+    // the lower sum instead
+    await page.click(`${row(7)} .row-icon`);
+    await page.click(`${row(1)} .row-icon`);
+    await page.waitForTimeout(300);
+    assert.ok(differs(await pixel(0.6, -0.6)), 'the first rectangle hangs below the axis to −1');
+    assert.ok(!differs(await pixel(2.6, 1.2)), 'the third is flat on the axis now');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
 };
 

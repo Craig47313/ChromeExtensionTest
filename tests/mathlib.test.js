@@ -2816,3 +2816,53 @@ test('a + b i written out is flagged `rect`, so its dot stays when b is 0 (1.84.
   // a complex value doesn't need it (it is drawn anyway)
   assert.equal(last('a = 3', 'b = 1', 'z = a + b i').rect, undefined);
 });
+
+test('y′(X) and y″(X) read a solution’s slope; uppersum and lowersum take the largest and smallest height on each part (1.86.0)', () => {
+  const ev = (...texts) => M.evaluate(texts.map((text, id) => ({ id, text })));
+  // first order: y′ = x − y, y(0) = 1 is y = x − 1 + 2e^(−x)
+  let r = ev('dy/dx = x - y', 'y(0) = 1', "y'(1)", "y''(1)", "y'(x)", "d/dx y'(x)", "y'([0, 1])");
+  near(r[2].value, 1 - 2 * Math.exp(-1), 1e-11);
+  near(r[3].value, 2 * Math.exp(-1), 1e-9);
+  assert.equal(r[4].kind, 'graph');
+  near(r[4].fn(2), 1 - 2 * Math.exp(-2), 1e-11);
+  near(r[5].fn(2), 2 * Math.exp(-2), 1e-9);
+  near(r[6].value[0], -1, 1e-12);
+  // second order: y″ = −y, y(0) = 1, y′(0) = 0 is cos x
+  r = ev("y'' = -y", 'y(0) = 1', "y'(0) = 0", "y'(1)", "y''(1)", 'a = 2', "y'(a) + y(a)", 'int(y\'(t), t, 0, 1)');
+  near(r[3].value, -Math.sin(1), 1e-11);
+  near(r[4].value, -Math.cos(1), 1e-11);
+  near(r[6].value, -Math.sin(2) + Math.cos(2), 1e-11);
+  near(r[7].value, Math.cos(1) - 1, 1e-10);
+  // a function named y wins; no solution above says what is missing; y‴ can't be read
+  assert.equal(ev('dy/dx = y', 'y(0) = 1', 'y(x) = x^2', "y'(3)")[3].value, 6);
+  assert.match(ev("y'(1)")[0].message, /slope of a solution: write dy\/dx = …/);
+  assert.match(ev("y'' = -y", 'y(0) = 1', "y'(0) = 0", "y'''(1)")[3].message, /y′ and y″ can be read/);
+  // upper and lower sums
+  const one = (t) => ev(t)[0];
+  assert.equal(one('uppersum(x^2, 0, 2, 4)').value, 3.75);
+  assert.equal(one('lowersum(x^2, 0, 2, 4)').value, 1.75);
+  near(one('uppersum(sin(x), 0, pi, 2)').value, Math.PI, 1e-14); // the peak at π/2 is a part's end
+  near(one('lowersum(x^2 - x, 0, 1, 1)').value, -0.25, 1e-14); // the lowest point is between two samples
+  near(one('uppersum(sin(x), 0, 3, 1)').value, 3, 1e-13); // sin's peak inside the part, found by the search
+  near(one('UpperSum(1/x, 1, 2, 3)').value, (1 + 0.75 + 0.6) / 3, 1e-15);
+  near(one('uppersum(t^3, t, -1, 1, 2)').value, 1, 1e-15);
+  assert.equal(one('uppersum(x^2, 2, 0, 4)').value, -3.75); // b < a: Δx < 0
+  // the parts carry where each height was found, and the integral lies between the two sums
+  const up = one('uppersum(x^2 - x, 0, 1, 2)');
+  assert.deepEqual(up.bars.parts, [[0, 0.5, 0, 0, 0], [0.5, 1, 0, 0, 1]]);
+  const lo = one('lowersum(x^2 - x, 0, 1, 2)');
+  assert.deepEqual(lo.bars.parts.map((q) => q.slice(0, 4)), [[0, 0.5, -0.25, -0.25], [0.5, 1, -0.25, -0.25]]);
+  near(lo.bars.parts[0][4], 0.5, 1e-7);
+  assert.equal(lo.report.find((q) => q.name === 'the integral').value, '−0.16666667');
+  // in a graph row, with a slider, and the errors
+  near(ev('y = uppersum(t^2, t, 0, x, 4)')[0].fn(2), 3.75, 1e-14);
+  assert.equal(ev('a = 3', 'uppersum(x^2, 0, a, 3)')[1].value, 14);
+  assert.match(one('uppersum(1/x, 0, 1, 4)').message, /height isn’t defined at x = 0/);
+  assert.match(one('lowersum(x, 0, 1)').message, /lowersum needs \(expression, from, to, how many parts\)/);
+  for (const t of ['uppersum(x^2, 0, 2, 4)', 'lowersum(t^3, t, -1, 1, 2)']) assert.equal(M.fromLatex(M.toLatex(t)).replace(/\s/g, ''), t.replace(/\s/g, ''), t);
+  // an integral or sum whose parts cancel is 0, not the rounding left over (−2.2 × 10⁻¹⁶ before)
+  for (const t of ['int(sin(x), x, 0, 2pi)', 'int(x^3 - x, x, -2, 2)', 'int(cos(x), x, 0, pi)', 'leftsum(sin(x), 0, 2pi, 4)', 'midsum(cos(x), 0, pi, 6)']) assert.equal(one(t).value, 0, t);
+  assert.equal(one('trapsum(x^2 - 2x, 0, 3, 3)').report.find((q) => q.name === 'the integral').value, '0');
+  near(one('int(x, x, 0, 1e-10)').value, 5e-21, 1e-30); // small but not cancelled: kept
+  near(one('int(sin(x) + 1e-9, x, 0, 2pi)').value, 2e-9 * Math.PI, 1e-14);
+});

@@ -2,6 +2,28 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## uppersum/lowersum by sampling and a golden-section search; cancelled integrals are 0 (1.86.0)
+
+- Chosen: each part's largest (smallest) height = best of 9 samples, then golden-section search between the samples
+  either side of it. And a settled integral or Riemann sum below 1e-13 of ∫|f| (Σ|heights|) is shown as 0.
+- Why: upper and lower (Darboux) sums are the textbook definition of the integral, and GeoGebra has `UpperSum`/`LowerSum`;
+  the search finds a peak inside a part (sin on [0, 3]) to ~1e-14, the samples make a non-unimodal part safe enough at
+  ~41 heights per part. The 0: −2.2 × 10⁻¹⁶ for ∫ sin x from 0 to 2π is rounding, and a student reads it as wrong.
+- Rejected: endpoints only (wrong whenever the peak is inside a part, the case the sums exist to show); solving f′ = 0 per
+  part symbolically (many functions have no symbolic derivative path here, and it is slower); a global "round tiny
+  values to 0" in `format` (would hide real small answers like ∫ x from 0 to 1e-10 = 5e-21: the test must be relative to
+  the size of what was added up).
+
+## y′(X) reads the solution through the equation, not by differentiating the curve (1.86.0)
+
+- Chosen: y′(X) of a first-order solution is f(X, y(X)); of a second-order one, the solved Y[1]; y″(X) of a second-order
+  one is the right side f(X, y, y′). Only y″ of a first-order solution uses a five-point difference.
+- Why: the equation gives the slope exactly at the solution's point, as accurate as y itself (1e-12); a difference of
+  the interpolated curve would lose about half the digits.
+- Rejected: requiring the user to type f(X, y(X)) themselves (the point of the feature is that a student asks the
+  slope at x = 2 the way they write it); symbolic f_x + f_y·f for y″ (needs the field's AST through `derive`, and the
+  difference is already ~1e-10).
+
 ## Second-order equations as y″ = … with y(a) = b and y′(a) = c rows (1.85.0)
 
 - Chosen: the textbook notation, one row each: `y'' = -0.5y' - 4y`, `y(0) = 1`, `y'(0) = 0`; the solution hangs on

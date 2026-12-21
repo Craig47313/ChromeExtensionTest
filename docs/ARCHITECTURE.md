@@ -55,7 +55,10 @@ holds an API key.
   function grows without bound in it, so it may not converge" (∫ 1/x, 1/x², x^−0.99 from 0 to 1; tan or sec² across π/2).
   Before, it returned the unsettled total (285.68 for ∫ 1/x from 0 to 1). Hard integrals that settle never get that narrow
   (sin(1/x) from 0 to 1 stops at ~5e-7 wide and still returns its total, ~1e-5 off; sin² from 0 to 1000 is right to 8
-  digits). On a curve (`int(1/t, t, 0, x)`) the throw is a gap: graph.js `safe()` turns it into NaN.
+  digits). On a curve (`int(1/t, t, 0, x)`) the throw is a gap: graph.js `safe()` turns it into NaN. Since 1.86.0
+  `gk15` also returns `abs` (the same rule on |f|, so Σ abs ≈ ∫|f|), and a settled total with |total| ≤ `CANCELLED`
+  (1e-13)·Σ abs is returned as exactly 0 (`noRounding`): ∫ sin x from 0 to 2π was −2.2 × 10⁻¹⁶, ∫ x² − 2x from 0 to 3
+  was 2.2 × 10⁻¹⁶. A small integral of a small function is kept (∫ x from 0 to 1e-10 = 5e-21: the test is relative).
 - Parser quirk to remember: **implicit multiplication binds looser than `/`**, so `1/2x` is `(1/2)x`. Anything that turns
   a fraction into text must bracket a denominator like `2x` (`isAtom` / `bracketed` in `fromLatex`). The same for
   exponents: the parser's `e^2x` is e²·x, so `fromLatex` leaves an exponent bare only when it is one number or one letter
@@ -1481,7 +1484,7 @@ holds an API key.
 - `odeSystem(f, x0, Y0)`: the same Dormand–Prince 5(4) tableau, step control (`ODE_TOL`, the largest of the components'
   ratios |h·err_c| / (ODE_TOL·(1 + max(|Y_c|, |Y1_c|)))), lazy two-sided stepping, `ODE_STEPS`, 1e15 cut-off (any
   component) and Hairer's interpolant per component as `odeCurve`. f(x, Y) returns an array; a stage that isn't finite
-  retries at h/4. Returns `curve(x)` = Y[0] with `curve.slope(x)` = Y[1] (not used by the UI yet). `odeCurve` is left
+  retries at h/4. Returns `curve(x)` = Y[0] with `curve.slope(x)` = Y[1] (read by `y′(X)` since 1.86.0). `odeCurve` is left
   as it was (no arrays in the common first-order case). Measured: y″ = −y through (0, 1, 0) is within 3e-12 of cos x on
   [−2, 30]; the damped `y″ = −0.5y′ − 4y` within 4e-13 of the exact y(2).
 - `euler(X, n)` under a second-order solution: `eulerSteps` throws "euler(X, n) steps along a first-order equation
@@ -1489,6 +1492,19 @@ holds an API key.
 - Typeset/LaTeX: `typesetPlain` writes y″ (or d²y over dx²) and y′(a) = c, and `varML(YP)` is y′; `toLatex` writes
   `y''=…`, `\frac{d^{2}y}{dx^{2}}=…`, `y'\left(a\right)=c`, and `latexVar(YP)` is `y'`. `fromLatex` needed no change
   (`y''=-0.5y'-4y` and `d^2y/(dx^2)=-y` come back as typed).
+
+### Reading a solution's slope: y′(X) and y″(X) (1.86.0; `compile` `case 'prime'`, `.slope`/`.accel` on the curves)
+
+- `y'(2)`, `y''(2)`, `y'(x)` (a curve), `y'([0, 1])`, `y'(a)` with a slider, `int(y'(t), t, 0, 1)`: in `compile`'s
+  `prime` case, after the user-function and `BUILTINS` branches, a prime of `y` where `y` isn't a parameter reads
+  `solutionY` (the latest solution above, as `y(2)` does). Order 1 → `sol.slope`, order 2 → `sol.accel`, order ≥ 3 →
+  "A solution’s y′ and y″ can be read, not higher derivatives"; no solution above → "y′(…) is the slope of a solution:
+  write dy/dx = … and then y(a) = b in rows above this one". A function `y(x) = …` defined on the sheet wins (its own
+  derivative). `derive` already turned `d/dx y(x)` into `y′(x)` and `d/dx y′(x)` into `y″(x)`, so those work too.
+- First order (`odeCurve`): `curve.slope(x)` = f(x, y(x)) (the equation itself, as accurate as y: 1e-12);
+  `curve.accel(x)` = five-point central difference of `slope` with h = 1e-3·max(1, |x|) (truncation ~h⁴, about 1e-10
+  on y′ = x − y). Second order (`odeSystem` + `secondOrder`): `slope` = the interpolated Y[1]; `accel(x)` = f(x, [y,
+  y′])[1], the equation's right side (1e-12 on cos x). Outside where the solution exists (it blew up) these are NaN.
 
 ### Polar form of complex values (1.83.0; `polarItems`, `prettyExact` before `exactParts`)
 
@@ -1506,16 +1522,17 @@ holds an API key.
 
 ### Riemann sums (1.82.0; `RSUM_WORDS`, `riemann`, `RSUM_DRAW` after `eulerSteps`; `rsumRow` in `evaluate`)
 
-- `leftsum(f, a, b, n)`, `rightsum`, `midsum`, `trapsum` (f in x), or `leftsum(f, v, a, b, n)` with a named variable.
-  Aliases (GeoGebra's): `LeftSum`, `RightSum`, `MidSum`, `MidpointSum`, `midpointsum`, `TrapezoidalSum`, `trapezoidsum`.
-  The four words are in `SPECIAL` (so `RESERVED`: a function can't be named `leftsum`). Deliberately not `midpoint` or
+- `leftsum(f, a, b, n)`, `rightsum`, `midsum`, `trapsum`, `uppersum`, `lowersum` (the last two 1.86.0; f in x), or
+  `leftsum(f, v, a, b, n)` with a named variable. Aliases (GeoGebra's): `LeftSum`, `RightSum`, `MidSum`, `MidpointSum`,
+  `midpointsum`, `TrapezoidalSum`, `trapezoidsum`, `UpperSum`, `LowerSum`.
+  The six words are in `SPECIAL` (so `RESERVED`: a function can't be named `leftsum`). Deliberately not `midpoint` or
   `trapezoid` alone: those are names a geometry sheet may define.
-- AST node `{ t: 'rsum', kind: 'left'|'right'|'mid'|'trap', body, v, lo, hi, c, named }`: n is in **`c`**, so the generic
+- AST node `{ t: 'rsum', kind: 'left'|'right'|'mid'|'trap'|'upper'|'lower', body, v, lo, hi, c, named }`: n is in **`c`**, so the generic
   walkers (`walk`, `subst`, `expand` (which now also visits `c`), `symbolicOf`, `writeTaylor`) visit it with the outer
   names; only `body` binds `v`. Explicit cases: `walk`/`subst` body binding, `derive` (0 if it doesn't use v, else "Can’t
   take the derivative of a Riemann sum"), `simp`, `compile`, `compileC` (falls back to `compile`; "A Riemann sum doesn’t
   work with complex numbers yet" when a complex parameter is read), `toML`, `toLatex` (`\operatorname{leftsum}\left(…\right)`,
-  the variable only when `named`, so the editor shows what was typed). `calc.js` `OPERATOR_NAMES` has the four words.
+  the variable only when `named`, so the editor shows what was typed). `calc.js` `OPERATOR_NAMES` has the six words.
 - `riemann(f, a, b, n, kind, draw, v)`: a, b finite; n a whole number 1…`MAX_TERMS` (100,000), else "leftsum(f, a, b, n):
   n is how many parts, a whole number from 1 to 100,000 (not 0)". Δx = (b − a)/n (negative when b < a, like an integral);
   the part ends are a + kΔx with the last exactly b. Heights are Kahan-summed, then multiplied by Δx once (one rounding
@@ -1523,6 +1540,16 @@ holds an API key.
   number → "the height must be a number (not a list, a matrix or a complex number)"; not finite → "leftsum: the height
   isn’t defined at x = 0". With `draw` and n ≤ `RSUM_DRAW` (2000) it returns `parts` `[x0, x1, h0, h1]` (h0 = h1 for
   rectangles). In `compile` each height counts against `MAX_WORK` through `s.__work`, shared with sums inside it.
+- upper/lower (1.86.0): `extreme(x0, x1, sign)` inside `riemann` samples the part at its ends and `EXT_SAMPLES` − 1 (7)
+  points between, takes the best, then golden-section searches between the samples either side of it until that
+  bracket is 1e-7 of its start (about 32 more heights; stops early if the two probes coincide). A smooth peak between
+  samples comes out to ~1e-14 of its height (sin on [0, 3] gives 1 within 1e-13); a spike narrower than Δx/8 that
+  falls between samples can be missed (documented, not guarded). About 41 heights per part, so in `compile` a single
+  upper sum reaches `MAX_WORK` (2,000,000) at n ≈ 48,000 ("That calculation has too many steps"); 40,000 parts take
+  ~0.4 s in Node. Its parts carry a 5th element, the t where the height was found: graph.js `_drawRiemann` puts the
+  dot there, `_kbdEntries` reads "rectangle 1 of 3, 0 to 1, height 0, the largest there" (or "the smallest there").
+- A sum whose heights cancel (|Σ heights| ≤ `CANCELLED`·Σ|heights|, 1.86.0) is 0, as for integrals:
+  `leftsum(sin(x), 0, 2pi, 4)` was 3.5 × 10⁻¹⁶.
 - Rows: a value row that is just the sum, or `name = ` one (`var` case), gets `report` from `rsumRow`: `Δx` (`Δt` for a
   named t; 8 digits) and "the integral" (minor; `integrate` of the same body, left out when that throws or isn't finite),
   plus `bars: { kind, parts }` when there are parts. Inside an expression (`leftsum(…) + 1`) it is just a number. With x in
