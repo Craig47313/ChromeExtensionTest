@@ -2563,6 +2563,18 @@ test('found by fuzzing: ||Σ π|| and log(x, 7b) come back from the editor as th
   assert.equal(M.fromLatex('\\log_{2}\\left(\\log_{3}\\left(\\left(x\\right)\\right)\\right)'), 'log(log((x), 3), 2)');
 });
 
+test('found by fuzzing: exp(a)! and a Σ inside [… for k = L] come back from the editor as they were (1.83.0)', () => {
+  // exp(a) is written e^{a}; e^{a}! reads as e^(a!), so the factorial's operand gets brackets (seed 102)
+  assert.equal(M.toLatex('exp(a)!'), '\\left(e^{a}\\right)!');
+  assert.equal(M.fromLatex(M.toLatex('exp(2)!')), '(e^2)!');
+  near(value(M.fromLatex(M.toLatex('exp(2)!'))), value('exp(2)!'), 1e-12);
+  assert.equal(M.fromLatex(M.toLatex('e^2!')), 'e^(2!)'); // a factorial in the exponent stays there
+  // the `for` of a comprehension ends a Σ's summand: it was [sum(i for k, n, 1, 3)=[0...-1]] (seed 102)
+  assert.equal(M.fromLatex(M.toLatex('seq(sum(n, n, 1, k), k, 1, 3)')), '[sum(n, n, 1, k) for k=[1...3]]');
+  assert.deepEqual(one('[sum(n, n, 1, k) for k=[1...3]]').value, [1, 3, 6]);
+  assert.equal(M.fromLatex(M.toLatex('[prod(n, n, 1, k) + 1 for k = [1...4]]')), '[prod(n, n, 1, k)+1 for k=[1...4]]');
+});
+
 test('slope fields: dy/dx = f(x, y), y′ = …; y(a) = b under one is the solution through (a, b) (1.80.0)', () => {
   const ev = (...texts) => M.evaluate(texts.map((text, id) => ({ id, text })));
   for (const t of ['dy/dx = x - y', "y' = x - y", 'y′ = x - y', '(dy)/(dx) = x - y', 'dy / dx = x - y']) {
@@ -2710,4 +2722,33 @@ test('an integral that doesn’t settle says so instead of showing a number (1.8
   // on a curve the point throws, and the graph's safe() makes it a gap
   assert.throws(() => at('int(1/t, t, 0, x)', 1), /doesn’t settle/);
   near(at('int(1/t, t, 1, x)', Math.E), 1, 1e-9);
+});
+
+test('polar form: a complex value lists r and θ (exact where it can), and cis(θ) is cos θ + i sin θ (1.83.0)', () => {
+  const rep = (text, opts) => one(text, opts).report.map((i) => `${i.name} = ${i.value}`);
+  assert.deepEqual(rep('1 + i'), ['r = √2 ≈ 1.4142136', 'θ = π/4 ≈ 0.78539816']);
+  assert.deepEqual(rep('3 + 4i'), ['r = 5', 'θ = 0.92729522']);
+  assert.deepEqual(rep('-1 - i'), ['r = √2 ≈ 1.4142136', 'θ = −3π/4 ≈ −2.3561945']);
+  assert.deepEqual(rep('1/(1 + i)'), ['r = √2/2 ≈ 0.70710678', 'θ = −π/4 ≈ −0.78539816']);
+  assert.deepEqual(rep('-2i'), ['r = 2', 'θ = −π/2 ≈ −1.5707963']);
+  assert.deepEqual(rep('3 + 4i', { angle: 'deg' }), ['r = 5', 'θ = 53.130102°']);
+  assert.deepEqual(rep('1 + i', { angle: 'deg' }), ['r = √2 ≈ 1.4142136', 'θ = 45°']);
+  const z = M.evaluate([{ text: 'z = -1 + sqrt(3) i' }])[0];
+  assert.equal(z.kind, 'def');
+  assert.deepEqual(z.report.map((i) => i.value), ['2', '2π/3 ≈ 2.0943951']);
+  // a real result, a list or a matrix gets none
+  assert.equal(one('e^(i pi)').report, undefined);
+  assert.equal(one('[1, i]').report, undefined);
+  // cis
+  const c = one('2 cis(pi/3)').value;
+  near(c.re, 1, 1e-15);
+  near(c.im, Math.sqrt(3), 1e-15);
+  const d = one('cis(90)', { angle: 'deg' }).value;
+  near(d.im, 1, 1e-15);
+  assert.ok(Math.abs(d.re) < 1e-15);
+  near(at('y = real(cis(x))', 1), Math.cos(1), 1e-15);
+  assert.match(one('cis(x)').message, /isn’t a real number/);
+  near(value('abs(3 cis(2))'), 3, 1e-15);
+  assert.equal(M.fromLatex(M.toLatex('2 cis(pi/3)')).replace(/\s/g, ''), '2cis((pi)/3)'); // the editor brackets a fraction's top
+  near(one(M.fromLatex(M.toLatex('2 cis(pi/3)'))).value.im, Math.sqrt(3), 1e-15);
 });

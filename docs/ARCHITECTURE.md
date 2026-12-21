@@ -74,14 +74,17 @@ holds an API key.
     for plain `|`: the editor's `\left|` / `\right|` become `BAR_OPEN` / `BAR_CLOSE` (U+E000 / U+E001) in `fromLatex`'s
     parts, so `exprEnd` knows which way each faces (a `BAR_CLOSE` with no bar open in the expression ends it); `fromLatex`
     turns both into `|` on its last line (`BAR_MARKS`). Fuzz seed 90 found `||Σ π||` → `||sum(pi||, n, 1, 3)`: two
-    closing bars ahead is even, so the parity guess opened one. Inside an integral
+    closing bars ahead is even, so the parity guess opened one. (1.83.0) Also at ` for ` (the comprehension word, which
+    `fromLatex` writes with spaces round it): `[Σ n for k = L]` came back as `[sum(n for k, n, 1, k)=L]` (fuzz seed 102).
+    Inside an integral
     (`intDepth` > 0) also at the integral's `dx`. An integrand ends at its differential (`differential`: d + letter, then
     a non-letter, the end or another differential as in `dxdy`; never the d of `d/dx`, nor (1.72.0, `inName`) a d inside
     a run of letters that contains a `RESERVED` name over it: the d of `normalpdf`, `tpdf`, `binompdf`).
   - `toLatex`: Σ, Π, ∫ and d/dx (`bigOperator`) are bracketed on the left of a product and as an integrand (they take
     everything multiplied after them); `\int … \pi dx` has a space after a command; `sin^2(x)` style only for a plain
     number power (`powerOfFunction`), else `\sin\left(x\right)^{b}`. 1.72.0: a power of `exp(…)` brackets it
-    (`\left(e^{10}\right)^{e}`; `e^{10}^{e}` reads as e^(10^e)); a relation's left side wholly in brackets
+    (`\left(e^{10}\right)^{e}`; `e^{10}^{e}` reads as e^(10^e)), and (1.83.0) so does a factorial of one (`expCall`:
+    `\left(e^{a}\right)!`; `e^{a}!` reads as e^(a!), fuzz seed 102); a relation's left side wholly in brackets
     (`wholeBracket`: the first `(` closed by the last `)`) keeps them, so `(y) = 3x` stays an equation and `(a) = x` isn't
     a definition of a.
   - `fromLatex`'s `log_b(…)` → `log(…, b)` (1.79.0, `logSubscripts`): a bracket-counting scan, recursive for nested logs.
@@ -1443,6 +1446,20 @@ holds an API key.
 - Found on the way: an equation with a call of x or y (`x(y + 1) = 3`, `y(x + 1) = 3`) is now in both variables
   (`usesXY` in the `implicit` case also counts calls named x/y when no such function is defined); before it listed
   "solutions" in one variable as if x were y.
+
+### Polar form of complex values (1.83.0; `polarItems`, `prettyExact` before `exactParts`)
+
+- A `value` or `def` row whose value is one Complex (not a list, not a real result like `e^(iπ)`) gets `report`
+  `[{ name: 'r', … }, { name: 'θ', … }]` from `polarItems(z, deg)`: r = hypot(re, im), θ = atan2(im, re) in (−π, π].
+  Radians: each with its exact form when `exactForm` has one, written by `prettyExact` (`sqrt(2)` → √2, `pi` → π, `-` → −):
+  "√2 ≈ 1.4142136", "−3π/4 ≈ −2.3561945"; else 8 significant digits. Degrees (the sheet's angle setting): θ as "45°"
+  (whole within 1e-9) or "53.130102°". A def row with a Riemann sum keeps its own report (checked first). `calc.js`
+  shows a value's exact form only when it has no `report`, except a complex value (its exact form stays beside the
+  chips: `1/2 + sqrt(3)/2i`).
+- `cis(θ)` = cos θ + i sin θ = e^(iθ), θ in the angle unit: `BUILTINS.cis` is a placeholder so the name tokenizes (its fn
+  gives NaN); `compile`'s call case throws `NeedComplex` for `cis` (before the `euler` intercept), so the row goes to
+  `compileC`, where `CX_FUNCS.cis` is `cexp(i·cIn(d, z))`. `y = real(cis(x))` draws; `cis(x)` alone says it isn't real.
+  `calc.js` `OPERATOR_NAMES` has `cis` (upright in the editor). `cis` is now a reserved name (was c·i·s).
 
 ### Riemann sums (1.82.0; `RSUM_WORDS`, `riemann`, `RSUM_DRAW` after `eulerSteps`; `rsumRow` in `evaluate`)
 

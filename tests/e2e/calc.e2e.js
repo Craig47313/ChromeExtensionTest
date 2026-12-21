@@ -1335,6 +1335,24 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'a complex result lists its polar form, and cis(θ) types as a function name (1.83.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['1 + i', 'z = 3 + 4i', '2 cis(pi/3)', '']);
+    await page.waitForTimeout(300);
+    const out = await extra(page);
+    for (const part of ['r = √2 ≈ 1.4142136', 'θ = π/4 ≈ 0.78539816']) assert.ok(out[0].includes(part), `${part} in “${out[0]}”`);
+    for (const part of ['r = 5', 'θ = 0.92729522']) assert.ok(out[1].includes(part), `${part} in “${out[1]}”`);
+    for (const part of ['r = 2', 'θ = π/3 ≈ 1.0471976']) assert.ok(out[2].includes(part), `${part} in “${out[2]}”`);
+    // the exact form stays beside the chips: 2 cis(π/3) = 1 + √3 i
+    const exact = await page.$$eval(`${row(3)} .row-exact`, (b) => b.map((x) => x.title.replace('Exact value: click to copy ', '')));
+    assert.deepEqual(exact, ['1 + sqrt(3)i']);
+    // cis is upright in the editor, like sin (an operator name), not c·i·s in italics
+    const cisUpright = await page.$eval(`${row(3)} .row-mq`, (e) => [...e.querySelectorAll('.mq-operator-name')].map((n) => n.textContent).join(''));
+    assert.match(cisUpright, /cis/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

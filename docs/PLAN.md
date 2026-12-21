@@ -7,7 +7,8 @@ Last updated: 2026-12-21.
 
 ## Now
 
-1. Inkwell 1.82.0: Riemann sums `leftsum`, `rightsum`, `midsum`, `trapsum(f, a, b, n)` (Δx and the integral listed, the
+1. Inkwell 1.83.0: a complex result lists its polar form (r, θ; exact in radians, degrees in degree mode), and
+   `cis(θ)`; `exp(a)!` and a Σ inside `[… for k = L]` come back from the editor as typed. Done before it: Inkwell 1.82.0: Riemann sums `leftsum`, `rightsum`, `midsum`, `trapsum(f, a, b, n)` (Δx and the integral listed, the
    rectangles or trapezoids drawn); integrals that don't settle (∫ 1/x from 0 to 1) say so instead of showing a wrong
    number. Done before it: 1.81.0, Euler's method `euler(X, n)` (steps listed and drawn, the solution beside it) and dragging the start
    of a solution when `y(a) = b` uses sliders. Done before it: 1.80.0, slope fields `dy/dx = f(x, y)` (also `y' =`) with solution curves `y(a) = b` and `y(2)` readouts;
@@ -29,8 +30,8 @@ Last updated: 2026-12-21.
 ## Next round (from the session report, Version 7, 2026-12-20; rough priority)
 
 1. ~~Eigenvectors~~ done real-only in 1.76.0 (`eigvec(A)`, `diag`); complex ones wait for complex matrices (item 3).
-2. Polar form of complex numbers: 3 + 4i could also show 5∠53.13° or 5e^(0.927i), as a setting or a function; and drag a
-   complex dot to change a + bi (the dots are fixed today).
+2. ~~Polar form of complex numbers~~ done in 1.83.0 (r and θ under a complex result; `cis(θ)`). Left: drag a complex
+   dot to change a + bi (the dots are fixed today).
 3. Complex `solve(…)` and complex matrices. ~~One polynomial equation's complex solutions~~ done in 1.76.0
    (`solve(z^3 = 1)`); ~~complex coefficients~~ done in 1.77.0 (`solve(z^3 = -8i)`). Left: complex matrices
    `[[1, i], [0, 1]]`.

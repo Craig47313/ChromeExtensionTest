@@ -2,6 +2,17 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Polar form as report chips, and `cis` as a function (1.83.0)
+
+- Chosen: every complex result lists r and θ under it (θ in the sheet's angle unit, exact forms in radians), and
+  `cis(θ)` writes a number in polar form.
+- Why: precalculus writes complex numbers as r cis θ and asks to convert both ways; the chips cost nothing to read and
+  need no setting. `cis` is the textbook name.
+- Rejected: a setting that shows results as r∠θ instead of a + bi (a second display mode to test everywhere, and the
+  exact forms of a + bi would be lost); `polar(z)` returning a list [r, θ] (a list isn't how students write it); an `∠`
+  operator (not on keyboards; `cis` covers it). Cost: `cis` is reserved, so a sheet that meant c·i·s by typing `cis` now
+  gets cos + i sin; unlikely (three one-letter names in a row, one of them i).
+
 ## Riemann sums as `leftsum(f, a, b, n)` …, with an AST node of their own (1.82.0)
 
 - Chosen: four words, `leftsum`, `rightsum`, `midsum`, `trapsum`, each `(f, a, b, n)` with f in x (or `(f, v, a, b, n)`),

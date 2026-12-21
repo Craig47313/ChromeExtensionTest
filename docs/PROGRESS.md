@@ -5,6 +5,48 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-21: polar form under a complex result, and `cis(θ)`; two editor round-trip fixes (Inkwell 1.83.0)
+
+- What: a row whose value is one complex number lists r and θ under it, like the stats chips: `1 + i` shows
+  "r = √2 ≈ 1.4142136" and "θ = π/4 ≈ 0.78539816"; `3 + 4i` shows "r = 5", "θ = 0.92729522"; with the sheet in degrees
+  θ reads "45°" or "53.130102°". `cis(θ)` = cos θ + i sin θ (θ in the angle unit), so `2 cis(pi/3)` is 1 + √3 i.
+- Why: precalculus converts between a + bi and r cis θ both ways; the dots on the graph showed where z is but not its
+  modulus and argument. Queued as PLAN "Next round" item 2.
+- Files: `lib/mathlib.js` (`prettyExact`, `polarItems` before `exactParts`; value and def rows use them when
+  `isComplex(value)`; `BUILTINS.cis` placeholder; `CX_FUNCS.cis`; compile's call case throws `NeedComplex` for `cis`;
+  help example `2 cis(pi/3)`; `toLatex` `expCall`, `fromLatex` `exprEnd` stops at ` for `), `calc.js` (`cis` in
+  `OPERATOR_NAMES`; a complex value's exact form shows beside its chips), `manifest.json` 1.83.0, `tests/mathlib.test.js`
+  (new test "polar form: …"), `tests/e2e/calc.e2e.js` (new test "a complex result lists its polar form … (1.83.0)"),
+  docs (ARCHITECTURE "Polar form of complex values", DECISIONS, PLAN, README).
+- Verified:
+  - `node --test tests/*.test.js timecheck/tests/planner.test.js`: 220 pass, 0 fail (221 with the fuzz fixes below).
+  - The new e2e test alone (`one.js calc.e2e.js "(1.83.0)"`): ok, 2.7 s. It checks the chips of three rows and that
+    `cis` renders as an operator name (`.mq-operator-name`) in the editor.
+  - Editor round trip of all 99 help examples plus `2 cis(pi/3)`, `z = 3 cis(45)`, `abs(cis(x))`, `cis(pi)^2`, `1+i`:
+    104 rows, 0 differ.
+  - Fuzz (`fuzzc182.js` with `cis` added to the one-argument function names, 4000 rows a seed, seeds 97 to 110): 0
+    internal errors, 0 slow rows. The first pass found 3 LaTeX round-trip failures, all older than 1.83 (seeds 102 and
+    103): `exp(a)!` → `e^{a}!` → e^(a!) (now `\left(e^{a}\right)!`), and `seq(sum(i, n, 1, 3), k, 0, -1)` →
+    `[sum(i for k, n, 1, 3)=[0...-1]]` (`exprEnd` now ends a summand at ` for `). After the fixes: 0 round-trip failures on
+    all 14 seeds. A new unit test "found by fuzzing: exp(a)! and a Σ inside [… for k = L] … (1.83.0)" keeps them (221
+    tests in total).
+  - Editor round trip again with `exp(2)!`, `[sum(n, n, 1, k) for k = [1...3]]`, `[prod(n, n, 1, k) + 1 for k = [1...4]]`
+    added: 107 rows, 0 differ.
+  - The first full e2e run failed "complex numbers: … (1.72.0)": `calc.js` `_renderExtra` showed a value's exact form
+    only when it had no `report`, so the new polar chips hid `1/2 + sqrt(3)/2i`. Fixed (`!res.report ||
+    InkMath.isComplex(res.value)`), and the 1.83.0 e2e test now also checks that `2 cis(π/3)` shows `1 + sqrt(3)i`. The
+    1.72, 1.73, 1.74 and 1.83 complex tests pass alone after the fix.
+  - Full e2e rerun after the fix: 16 of 16 files, 106 tests, all passed.
+- Gotchas found on the way:
+  - `abs(3 cis(2))` is 2.9999999999999996 (cos² + sin² rounding), so the unit test uses `near`.
+  - The LaTeX round trip of `2 cis(pi/3)` reads back as `2cis((pi)/3)` (the editor brackets a fraction's top); same
+    value, asserted as such.
+  - `e^(i pi)` comes out real (−1, the imaginary part below the snap), so it gets no polar chips; a list `[1, i]` gets
+    none either (chips are for one number).
+- Not verified: how the chips read with a screen reader beyond what the existing report-chip tests cover.
+- Known issues: `cis` is now a reserved name; a sheet that typed `cis` meaning c·i·s (three variables) changes meaning.
+- Left: drag a complex dot to change a + bi when a and b are sliders (1.84.0, next).
+
 ## 2026-12-21: Riemann sums; integrals that don't settle say so; decimal log bases (Inkwell 1.82.0)
 
 - What: `leftsum(f, a, b, n)`, `rightsum`, `midsum`, `trapsum` (and `(f, v, a, b, n)`; GeoGebra's `LeftSum`,
