@@ -49,7 +49,13 @@ holds an API key.
   only on a row whose 🎲 was pressed) picks that row's random numbers; see "Random numbers".
 - Evaluation pipeline in `mathlib.js`: `rewrite()` (= `rewriteLogBase`, `rewriteElements`, then `rewriteIntegral`) → `tokenize` → `parseTokens`
   → `compile` (closures) → `evaluate(rows)` returns one result per row (`kind`: `value | graph | func | def | slider |
-  point | points | vline | implicit | param | table | regression | error | empty`; a fitted curve is `graph` with a `regression` field). Derivatives are symbolic (`derive/simp/expand`); integrals use adaptive Gauss-Kronrod 7/15.
+  point | points | vline | implicit | param | table | regression | error | empty`; a fitted curve is `graph` with a `regression` field). Derivatives are symbolic (`derive/simp/expand`); integrals use adaptive Gauss-Kronrod 7/15 (`integrate`: 4 parts, then up to
+  400 splits of the part with the largest error estimate, until the estimate is ≤ 1e-10·max(1, |total|)). Since 1.82.0, when
+  the 400 splits run out **and** the narrowest part is ≤ 1e-12·(b − a), it throws "This integral doesn’t settle: the
+  function grows without bound in it, so it may not converge" (∫ 1/x, 1/x², x^−0.99 from 0 to 1; tan or sec² across π/2).
+  Before, it returned the unsettled total (285.68 for ∫ 1/x from 0 to 1). Hard integrals that settle never get that narrow
+  (sin(1/x) from 0 to 1 stops at ~5e-7 wide and still returns its total, ~1e-5 off; sin² from 0 to 1000 is right to 8
+  digits). On a curve (`int(1/t, t, 0, x)`) the throw is a gap: graph.js `safe()` turns it into NaN.
 - Parser quirk to remember: **implicit multiplication binds looser than `/`**, so `1/2x` is `(1/2)x`. Anything that turns
   a fraction into text must bracket a denominator like `2x` (`isAtom` / `bracketed` in `fromLatex`). The same for
   exponents: the parser's `e^2x` is e²·x, so `fromLatex` leaves an exponent bare only when it is one number or one letter
@@ -1437,6 +1443,37 @@ holds an API key.
 - Found on the way: an equation with a call of x or y (`x(y + 1) = 3`, `y(x + 1) = 3`) is now in both variables
   (`usesXY` in the `implicit` case also counts calls named x/y when no such function is defined); before it listed
   "solutions" in one variable as if x were y.
+
+### Riemann sums (1.82.0; `RSUM_WORDS`, `riemann`, `RSUM_DRAW` after `eulerSteps`; `rsumRow` in `evaluate`)
+
+- `leftsum(f, a, b, n)`, `rightsum`, `midsum`, `trapsum` (f in x), or `leftsum(f, v, a, b, n)` with a named variable.
+  Aliases (GeoGebra's): `LeftSum`, `RightSum`, `MidSum`, `MidpointSum`, `midpointsum`, `TrapezoidalSum`, `trapezoidsum`.
+  The four words are in `SPECIAL` (so `RESERVED`: a function can't be named `leftsum`). Deliberately not `midpoint` or
+  `trapezoid` alone: those are names a geometry sheet may define.
+- AST node `{ t: 'rsum', kind: 'left'|'right'|'mid'|'trap', body, v, lo, hi, c, named }`: n is in **`c`**, so the generic
+  walkers (`walk`, `subst`, `expand` (which now also visits `c`), `symbolicOf`, `writeTaylor`) visit it with the outer
+  names; only `body` binds `v`. Explicit cases: `walk`/`subst` body binding, `derive` (0 if it doesn't use v, else "Can’t
+  take the derivative of a Riemann sum"), `simp`, `compile`, `compileC` (falls back to `compile`; "A Riemann sum doesn’t
+  work with complex numbers yet" when a complex parameter is read), `toML`, `toLatex` (`\operatorname{leftsum}\left(…\right)`,
+  the variable only when `named`, so the editor shows what was typed). `calc.js` `OPERATOR_NAMES` has the four words.
+- `riemann(f, a, b, n, kind, draw, v)`: a, b finite; n a whole number 1…`MAX_TERMS` (100,000), else "leftsum(f, a, b, n):
+  n is how many parts, a whole number from 1 to 100,000 (not 0)". Δx = (b − a)/n (negative when b < a, like an integral);
+  the part ends are a + kΔx with the last exactly b. Heights are Kahan-summed, then multiplied by Δx once (one rounding
+  for the product instead of n). trap evaluates each point once (carries the right height on). A height that isn't a
+  number → "the height must be a number (not a list, a matrix or a complex number)"; not finite → "leftsum: the height
+  isn’t defined at x = 0". With `draw` and n ≤ `RSUM_DRAW` (2000) it returns `parts` `[x0, x1, h0, h1]` (h0 = h1 for
+  rectangles). In `compile` each height counts against `MAX_WORK` through `s.__work`, shared with sums inside it.
+- Rows: a value row that is just the sum, or `name = ` one (`var` case), gets `report` from `rsumRow`: `Δx` (`Δt` for a
+  named t; 8 digits) and "the integral" (minor; `integrate` of the same body, left out when that throws or isn't finite),
+  plus `bars: { kind, parts }` when there are parts. Inside an expression (`leftsum(…) + 1`) it is just a number. With x in
+  a bound (`leftsum(t, t, 0, x, 4)`) the row is a curve.
+- Drawing: `calc.js` `graphable` counts `res.bars`; the item is `{ kind: 'riemann', sum, parts }`, in the reveal-on-first-show
+  data. Row icon: three bars. `graph.js` `_drawRiemann` runs after fields and regions, before curves: each part a closed
+  path (x0, 0) → (x0, h0) → (x1, h1) → (x1, 0), fill alpha 0.2 (0.32 selected), outlined only when ≥ 3 px wide; dots of
+  radius 3 where heights are taken (left: top-left, right: top-right, mid: top middle, trap: both) when ≥ 14 px wide.
+  Hit test: inside a part is distance 9, so a curve within 9 px still wins the click. `_dataPoints` gives the parts'
+  bounding corners (with 0). Keyboard (`_kbdEntries`): one stop per part at its height point, read as "rectangle 2 of 4,
+  0.5 to 1, height 0.25" or "trapezoid 2 of 4, 0.5 to 1, heights 0.25 and 1"; `KBD_WORDS.riemann` = "Riemann sum".
 
 ### Polar and parametric curves (`kind: 'param'`)
 

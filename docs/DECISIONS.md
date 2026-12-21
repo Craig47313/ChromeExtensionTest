@@ -2,6 +2,27 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Riemann sums as `leftsum(f, a, b, n)` …, with an AST node of their own (1.82.0)
+
+- Chosen: four words, `leftsum`, `rightsum`, `midsum`, `trapsum`, each `(f, a, b, n)` with f in x (or `(f, v, a, b, n)`),
+  GeoGebra's `LeftSum`/`TrapezoidalSum`/… as aliases. A new node `rsum` (like `int`, the body binds its variable), with n in
+  the generic child field `c` so the walkers that copy `a, b, c, lo, hi` carry it without a case each.
+- Why: AP Calculus asks for left, right, midpoint and trapezoid sums with n equal parts; one word each reads like the
+  question. A plain function call would leave x free in the body, so the row would be graphed as a function of x.
+- Rejected: `riemann(f, a, b, n, 'left')` (a text argument, which the row language doesn't have); GeoGebra's
+  `RectangleSum(f, a, b, n, d)` with d = 0, ½, 1 as the only form (obscure); upper and lower sums (need the max/min on
+  each part: later); bare `midpoint`/`trapezoid` as names (reserved names would break sheets that define them).
+
+## An integral that doesn't settle throws instead of returning its last total (1.82.0)
+
+- Chosen: when `integrate` runs out of its 400 splits and its narrowest part is ≤ 1e-12 of the interval, throw "This
+  integral doesn’t settle …".
+- Why: found while adding the integral beside a Riemann sum: ∫ 1/x from 0 to 1 showed 285.68, ∫ 1/x² 7.2 × 10¹²³, ∫ tan
+  from 0 to 2 7.67. Every divergent case bisects down to rounding size at the blow-up; the hard convergent cases tried
+  (sin(1/x), sin² over 1000, x^−0.9) stop far wider. An audit of 30 integrals is in PROGRESS (1.82.0).
+- Rejected: a threshold on the error estimate alone (tan across π/2 ends with a relative estimate of 3e-6, smaller than
+  sin(1/x)'s honest 1.5e-5); returning ∞ (tan across π/2 has no sign; x^−0.99 converges to 100, just too slowly to compute).
+
 ## Euler's method as `euler(X, n)` reading the start above (1.81.0)
 
 - Chosen: `euler(X, n)` — the x to reach and the number of equal steps — under a `y(a) = b` row, like `y(2)`; it lists

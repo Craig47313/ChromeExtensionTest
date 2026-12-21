@@ -11,7 +11,7 @@
     !!res && (res.kind === 'value' || res.kind === 'def') && (InkMath.isComplex(res.value) || (Array.isArray(res.value) && res.value.some(InkMath.isComplex)));
   const planePoint = (v) => (InkMath.isComplex(v) ? [v.re, v.im] : [v, 0]);
   // (a value with a path: euler(X, n)'s steps, drawn as dots joined by lines, 1.81.0)
-  const graphable = (res) => !!res && (GRAPHABLE.has(res.kind) || complexPoint(res) || Array.isArray(res.path));
+  const graphable = (res) => !!res && (GRAPHABLE.has(res.kind) || complexPoint(res) || Array.isArray(res.path) || !!res.bars);
   const INK = '#1e1e2e'; // the black curve color, flipped to light ink in dark mode
   const DEFAULT_SETTINGS = { angle: 'rad', ...GraphView.DEFAULT_OPTIONS };
   const newId = () => Math.random().toString(36).slice(2, 10);
@@ -105,7 +105,7 @@
   // How a table's y column is drawn (saved on the column only when it differs from the default).
   // MathQuill: letters that become a symbol as soon as they are typed, and words set upright as one function name
   const AUTO_COMMANDS = ['pi', 'tau', 'phi', 'theta', 'sqrt', 'int', 'infty', 'sum', 'prod'];
-  const OPERATOR_NAMES = 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius erf normalpdf normalcdf invNorm binompdf binomcdf poissonpdf poissoncdf geometpdf geometcdf tpdf tcdf invT invnorm invt chisqpdf chisqcdf Fpdf Fcdf fpdf fcdf invBinom invPoisson invChisq invF invbinom invpoisson invchisq invf ttest ztest proptest chisqgof tinterval zinterval propinterval det inv transpose rref trace dim identity chisqtest isprime isPrime factor divisors primes dot cross crossP dotP norm unit angle lim taylor solve real imag conj arg eig asinh acosh atanh arcsinh arccosh arctanh arsinh arcosh artanh trunc mode iqr seq limit eigvec eigenvectors eigenvalues eigVc eigVl diag linregttest linregtint anova ftest LinRegTTest LinRegTInt ANOVA unique var varp cov covp spearman mad count stats fnInt sgn fpart fPart ipart iPart rank nullspace kernel proj euler'.split(' ');
+  const OPERATOR_NAMES = 'sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh ln log exp abs floor ceil round sign min max mod random randint gcd lcm nCr nPr gamma mean median stdev stdevp variance total product length sort reverse join quartile quantile histogram boxplot for slope intercept corr mass protons neutrons abundance halflife molar density radius erf normalpdf normalcdf invNorm binompdf binomcdf poissonpdf poissoncdf geometpdf geometcdf tpdf tcdf invT invnorm invt chisqpdf chisqcdf Fpdf Fcdf fpdf fcdf invBinom invPoisson invChisq invF invbinom invpoisson invchisq invf ttest ztest proptest chisqgof tinterval zinterval propinterval det inv transpose rref trace dim identity chisqtest isprime isPrime factor divisors primes dot cross crossP dotP norm unit angle lim taylor solve real imag conj arg eig asinh acosh atanh arcsinh arccosh arctanh arsinh arcosh artanh trunc mode iqr seq limit eigvec eigenvectors eigenvalues eigVc eigVl diag linregttest linregtint anova ftest LinRegTTest LinRegTInt ANOVA unique var varp cov covp spearman mad count stats fnInt sgn fpart fPart ipart iPart rank nullspace kernel proj euler leftsum rightsum midsum trapsum'.split(' ');
   // An auto-command inside a longer name: MathQuill makes the symbol as soon as its letters are typed, so intercept became
   // ∫ercept, product Πuct and tinterval t∫erval. While the letters before the caret plus the typed one still start a longer
   // name, the letter is written plainly (write() runs no auto-commands) and remembered in e.held; when the next key doesn't
@@ -1591,13 +1591,15 @@
           this._markTableError(row);
         }
         if (graphable(res) && !row.hidden) {
-          const shape = Array.isArray(res.path)
-            ? { kind: 'points', points: res.path, euler: true }
-            : !complexPoint(res)
-              ? res
-              : Array.isArray(res.value)
-                ? { kind: 'points', points: res.value.map(planePoint), complex: true }
-                : { kind: 'point', point: planePoint(res.value), complex: true };
+          const shape = res.bars
+            ? { kind: 'riemann', sum: res.bars.kind, parts: res.bars.parts } // a Riemann sum's parts (1.82.0)
+            : Array.isArray(res.path)
+              ? { kind: 'points', points: res.path, euler: true }
+              : !complexPoint(res)
+                ? res
+                : Array.isArray(res.value)
+                  ? { kind: 'points', points: res.value.map(planePoint), complex: true }
+                  : { kind: 'point', point: planePoint(res.value), complex: true };
           const item = { ...shape, color: this.shown(row.color), rowId: row.id, label: this._speakLabel(row, i) };
           if (shape.euler) item.series = [{ points: res.path, color: item.color, style: res.path.length <= 41 ? 'both' : 'lines' }];
           if (row.table && res.kind === 'points' && Array.isArray(res.columns)) item.series = this._tableSeries(row, res);
@@ -1626,7 +1628,7 @@
       if (this.fitBtn) this.fitBtn.hidden = !this.graph.hasDataPoints();
       // a scatter plot, histogram or box plot that starts entirely off screen (data like (L, M) with big numbers): bring it into view once
       // (not a solve(…) row's dots: they sit on curves already in view, or far off where following them would lose the curves)
-      const data = items.filter((i) => (i.kind === 'points' && !i.system && !i.euler) || i.kind === 'histogram' || i.kind === 'boxplot');
+      const data = items.filter((i) => (i.kind === 'points' && !i.system && !i.euler) || i.kind === 'histogram' || i.kind === 'boxplot' || i.kind === 'riemann');
       const key = data.map((i) => `${i.rowId}:${i.kind}:${this.graph.dataPoints([i]).join(';')}:${i.points ? i.points.length : ''}`).join('|');
       if (key && key !== this._pointsKey) this.graph.revealPoints(data);
       this._pointsKey = key;
@@ -1649,9 +1651,11 @@
         icon.innerHTML =
           res.kind === 'point' || res.kind === 'points' || complexPoint(res)
             ? '<svg width="14" height="14" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#fff"/></svg>'
-            : res.kind === 'field' // a slope field (1.80.0): little slanted segments
-              ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M3 9l4-3M10 7l4 0M17 8l4 3M3 18l4-1M10 16l4-2M17 14l4-4"/></svg>'
-              : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M3 16c3 0 3.5-8 6-8s3.5 8 6 8 3.5-8 6-8"/></svg>';
+            : res.bars // a Riemann sum (1.82.0): bars
+              ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M3 20h4v-7H3zM9 20h4V9H9zM15 20h4V5h-4z"/></svg>'
+              : res.kind === 'field' // a slope field (1.80.0): little slanted segments
+                ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M3 9l4-3M10 7l4 0M17 8l4 3M3 18l4-1M10 16l4-2M17 14l4-4"/></svg>'
+                : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M3 16c3 0 3.5-8 6-8s3.5 8 6 8 3.5-8 6-8"/></svg>';
       } else {
         icon.innerHTML = '';
         icon.setAttribute('aria-hidden', 'true'); // nothing to hide or show: not a control for this row

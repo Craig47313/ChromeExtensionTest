@@ -1302,6 +1302,39 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'a Riemann sum lists Δx and the integral and draws its rectangles, under the curve and below the axis (1.82.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['n = 4', 'leftsum(x^2, 0, 2, n)', 'trapsum(x, -2, 0, 2)', '']);
+    await page.waitForTimeout(300);
+    const out = await extra(page);
+    assert.match(out[1], /=\s*1\.75/);
+    for (const part of ['Δx = 0.5', 'the integral = 2.6666667']) assert.ok(out[1].includes(part), `${part} in “${out[1]}”`);
+    assert.match(out[2], /=\s*−2/);
+    assert.equal(await page.$$eval('#calcRows .row-icon.graphable', (r) => r.length), 2, 'both sums can be hidden');
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const bg = await pixel(-6.2, 3.3);
+    const differs = (a, b = bg) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > 30;
+    // the 4th rectangle is [1.5, 2] × [0, 2.25]; the 3rd is [1, 1.5] × [0, 1]
+    assert.ok(differs(await pixel(1.8, 1.2)), 'inside the last rectangle is tinted');
+    assert.ok(!differs(await pixel(1.3, 1.6)), 'above the third is not');
+    // trapezoids of y = x on [−2, 0] lie below the axis
+    assert.ok(differs(await pixel(-1.2, -0.6)), 'between y = x and the axis, below it, is tinted');
+    assert.ok(!differs(await pixel(-1.2, -1.6)), 'below the line y = x is not');
+    // hidden with its icon, the rectangles go; the number stays
+    await page.click(`${row(2)} .row-icon`);
+    await page.waitForTimeout(250);
+    assert.ok(!differs(await pixel(1.8, 1.2)), 'hidden');
+    assert.match((await extra(page))[1], /=\s*1\.75/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'polar and parametric curves are drawn, can be picked, and theta types as a symbol'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['r=1+cos(theta)', '(cos(t), sin(t))', '(t, t^2){-1<=t<=1}', '']);

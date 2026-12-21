@@ -5,6 +5,43 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-21: Riemann sums; integrals that don't settle say so; decimal log bases (Inkwell 1.82.0)
+
+- What: `leftsum(f, a, b, n)`, `rightsum`, `midsum`, `trapsum` (and `(f, v, a, b, n)`; GeoGebra's `LeftSum`,
+  `TrapezoidalSum`, `MidpointSum` … as aliases). The row shows the sum, `Δx` and "the integral" (minor) to compare, and
+  draws the rectangles or trapezoids (n ≤ 2000) under the curves, with a dot where each height is taken; keyboard stops
+  per part. Why: AP Calculus AB asks for these by hand with a table or a graph; next to 1.80/1.81's slope fields and Euler.
+- Found and fixed while adding "the integral": `integrate` returned its unsettled total for divergent integrals.
+  Audit of 30 integrals (`$S/intaudit.js`, `$S/intaudit2.js` in the session scratchpad; totals every 50 splits):
+  ∫ 1/x, 1/x², x^−0.99 from 0 to 1 and tan, sec² from 0 to 2 all ended with parts ≤ 2.2e-16 wide (1/x at 0 went to
+  1e-106) and showed 285.68, 7.2e123, 94.26, 7.67, 1.26e17; now "This integral doesn’t settle: the function grows without
+  bound in it, so it may not converge". Unchanged: 1/√x (2), ln x (−1), x^−0.9 (10), e^(−x²) over ℝ, 1/(1 + x²) over ℝ,
+  sin(1/x) (0.50405, ~1e-5 off as before, narrowest part 4.8e-7), sin² over [0, 1000] (right to 8 digits), sign/floor
+  jumps, ∫ 1/(x − 1) from 0 to 2 (still ∞: a Kronrod node lands on the pole).
+- Found by fuzzing (seed 94): `log(|2.5|, 0.5x)` came back from the editor as `log(x, 0.5)(|2.5|)`: `logSubscripts`
+  matched `log_(\w+)(`, and `.` isn't `\w`; now `[\w.]+`.
+- Files: `lib/mathlib.js` (`RSUM_WORDS`, aliases, `rsum` parse/walk/subst/derive/expand `c`/simp/compile/compileC
+  name/toML/toLatex, `riemann`, `RSUM_DRAW`, `rsumRow`, `integrate`'s not-settled throw, `logSubscripts`, help example),
+  `lib/graph.js` (`_drawRiemann`, hit test, `_dataPoints`, `_kbdEntries`, `KBD_WORDS.riemann`), `calc.js` (`graphable`
+  with `bars`, the `riemann` item, bars icon, `OPERATOR_NAMES`), `manifest.json` 1.82.0, tests, README, docs.
+- Verified:
+  - Unit: 219 pass (new: "Riemann sums: …" — the four AP values for x² on [0, 2] with n = 4 (1.75, 3.75, 2.625, 2.75),
+    aliases, a named variable, n = 100,000, b < a, report items, parts, a definition, no parts past 2000 or inside an
+    expression, a curve when a bound is x, d/dx error, errors, LaTeX round trip; "an integral that doesn’t settle …";
+    two log-base round-trip asserts in the 1.79.0 fuzz test).
+  - e2e alone: "a Riemann sum lists Δx and the integral and draws its rectangles, under the curve and below the axis
+    (1.82.0)" passes (3.1 s): tint inside the 4th rectangle, none above the 3rd, trapezoids below the axis, hidden by its icon.
+  - Editor round trip (`$S/roundtrip.js`, real MathQuill): 98 help examples + 6 new forms, 0 differ.
+  - Fuzz (`fuzzc182.js`, adds the four sums with odd n and bounds, named variables, and divergent integrals): seeds 94,
+    95 on the first build: 0 internal, 0 slow, 1 round trip (the log base above, fixed); seed 96 on the fixed build:
+    0 internal, 0 round trip, 0 slow.
+  - Screenshot checked (`$S/rshots/riemann-light.png`): left rectangles under x², trapezoids under sin x + 2, midpoint
+    rectangles of −x/2 left of the axis, dots at the sample points.
+  - Full e2e run: 16 of 16 files, 105 tests, all passed.
+- Not verified: a screen reader on the per-part stops; 2,000 thin parts on a slow laptop.
+- Known issues: n from a plain slider is continuous, so dragging it passes through non-whole n (an error until it lands
+  on a whole number); the README says to give it step 1. Upper and lower sums are not done.
+
 ## 2026-12-20: Euler's method; drag the start of a solution (Inkwell 1.81.0)
 
 - What: `euler(X, n)` under a `y(a) = b` row (Euler's method from (a, b) to x = X in n equal steps): the value, a

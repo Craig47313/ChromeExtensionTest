@@ -2557,6 +2557,9 @@ test('found by fuzzing: ||Σ π|| and log(x, 7b) come back from the editor as th
   // a subscript base whatever the brackets inside: log_{7b}(round(x, inv(e))) stayed log_7b(…) (one level of brackets only)
   assert.equal(M.fromLatex('\\log_{2b}\\left(\\operatorname{round}\\left(x,\\operatorname{inv}\\left(e\\right)\\right)\\right)'), 'log(round(x,inv(e)), 2b)');
   assert.equal(M.fromLatex(M.toLatex('log(round(x, inv(e)), 7b)')), 'log(round(x,inv(e)), 7b)');
+  // a decimal in the base: log_{0.5x}(2.5) came back as log(x, 0.5)(2.5) (1.82.0, fuzz seed 94)
+  assert.equal(M.fromLatex(M.toLatex('log(|2.5|, 0.5x)')), 'log(|2.5|, 0.5x)');
+  assert.equal(M.fromLatex(M.toLatex('log(3, 2.5)')), 'log(3, 2.5)');
   assert.equal(M.fromLatex('\\log_{2}\\left(\\log_{3}\\left(\\left(x\\right)\\right)\\right)'), 'log(log((x), 3), 2)');
 });
 
@@ -2650,4 +2653,61 @@ test('Euler’s method: euler(X, n) under a solution’s start, with its steps a
   assert.match(ev('dy/dx = y', 'y(0) = 1', 'euler(1, 0.5)')[2].message, /whole number/);
   assert.match(ev('dy/dx = y', 'y(0) = 1', 'euler(1)')[2].message, /2 arguments|how many steps/);
   assert.equal(M.fromLatex(M.toLatex('euler(2, 4)')).replace(/\s/g, ''), 'euler(2,4)');
+});
+
+test('Riemann sums: leftsum, rightsum, midsum, trapsum (and GeoGebra’s names), with Δx, the integral and the parts to draw (1.82.0)', () => {
+  const ev = (...texts) => M.evaluate(texts.map((text, id) => ({ id, text })));
+  // x² on [0, 2] in 4 parts: heights 0, ¼, 1, 9/4 (left), ¼, 1, 9/4, 4 (right); Δx = ½
+  assert.equal(value('leftsum(x^2, 0, 2, 4)'), 1.75);
+  assert.equal(value('rightsum(x^2, 0, 2, 4)'), 3.75);
+  assert.equal(value('midsum(x^2, 0, 2, 4)'), 2.625);
+  assert.equal(value('trapsum(x^2, 0, 2, 4)'), 2.75);
+  assert.equal(value('LeftSum(x^2, 0, 2, 4)'), 1.75);
+  assert.equal(value('TrapezoidalSum(x^2, 0, 2, 4)'), 2.75);
+  assert.equal(value('MidpointSum(x^2, 0, 2, 4)'), 2.625);
+  near(value('leftsum(t^3, t, 0, 1, 10)'), 0.2025, 1e-14); // a named variable
+  near(value('midsum(x^2, 0, 1, 100000)'), 1 / 3, 1e-10);
+  assert.equal(value('leftsum(x^2, 2, 0, 4)'), -3.75); // backwards: Δx < 0, like an integral
+  near(value('trapsum(sin(x), 0, pi, 100)'), 2 - 0.000164496, 1e-6);
+  const r = ev('leftsum(x^2, 0, 2, 4)', 'trapsum(x^2, 0, 2, 4)', 'L = rightsum(x, 0, 1, 2)', 'n = 3', 'midsum(x^2, 0, 3, n)', 'leftsum(x^2, 0, 1, 5000)', 'leftsum(x^2, 0, 2, 4) + 1');
+  assert.deepEqual(r[0].report.map((i) => [i.name, i.value, !!i.minor]), [['Δx', '0.5', false], ['the integral', '2.6666667', true]]);
+  assert.deepEqual(r[0].bars, { kind: 'left', parts: [[0, 0.5, 0, 0], [0.5, 1, 0.25, 0.25], [1, 1.5, 1, 1], [1.5, 2, 2.25, 2.25]] });
+  assert.deepEqual(r[1].bars.parts[3], [1.5, 2, 2.25, 4]);
+  assert.equal(r[2].kind, 'def');
+  assert.equal(r[2].value, 0.75);
+  assert.deepEqual(r[2].bars.parts, [[0, 0.5, 0.5, 0.5], [0.5, 1, 1, 1]]);
+  assert.equal(r[4].value, 8.75); // midpoints ½, 3⁄2, 5⁄2 with Δx = 1: ¼ + 9⁄4 + 25⁄4
+  assert.equal(r[5].bars, undefined, 'more than 2,000 parts: worked out, not drawn');
+  assert.equal(r[6].value, 2.75);
+  assert.equal(r[6].bars, undefined, 'inside an expression it is just a number');
+  // where a bound is x, a curve; d/dx of one says it can't
+  assert.equal(at('leftsum(t, t, 0, x, 4)', 2), 1.5);
+  assert.match(one('d/dx leftsum(x^2, 0, x, 4)').message, /Riemann/);
+  // errors
+  assert.match(one('leftsum(x^2, 0, 2, 0)').message, /whole number from 1 to 100,000 \(not 0\)/);
+  assert.match(one('leftsum(x^2, 0, 2, 2.5)').message, /whole number/);
+  assert.match(one('leftsum(x^2, 0, 2)').message, /leftsum needs \(expression, from, to, how many parts\)/);
+  assert.match(one('leftsum(1/x, 0, 1, 4)').message, /isn’t defined at x = 0/);
+  assert.match(one('leftsum([1, 2] x, 0, 1, 2)').message, /must be a number/);
+  const rs = ev('rightsum(1/x, 0, 1, 4)')[0];
+  near(rs.value, 25 / 12, 1e-15);
+  assert.deepEqual(rs.report.map((i) => i.name), ['Δx'], 'no integral to compare when it doesn’t settle');
+  // the editor shows it as typed
+  assert.equal(M.fromLatex(M.toLatex('leftsum(x^2, 0, 2, 4)')).replace(/\s/g, ''), 'leftsum(x^2,0,2,4)');
+  assert.equal(M.fromLatex(M.toLatex('trapsum(t^2, t, 0, 2, n)')).replace(/\s/g, ''), 'trapsum(t^2,t,0,2,n)');
+});
+
+test('an integral that doesn’t settle says so instead of showing a number (1.82.0)', () => {
+  // these used to show 285.68, 7.2 × 10¹²³, 7.67 and 1.26 × 10¹⁷
+  for (const text of ['int(1/x, 0, 1)', 'int(1/x^2, 0, 1)', 'int(tan(x), 0, 2)', 'int(sec(x)^2, 0, 2)']) assert.match(one(text).message, /doesn’t settle/, text);
+  // hard ones that do settle are unchanged
+  near(value('int(1/sqrt(x), 0, 1)'), 2, 1e-9);
+  near(value('int(ln(x), 0, 1)'), -1, 1e-9);
+  near(value('int(x^(-0.9), 0, 1)'), 10, 1e-8);
+  near(value('int(sin(x)^2, 0, 1000)'), 500 - Math.sin(2000) / 4, 1e-8);
+  near(value('int(sin(1/x), 0, 1)'), 0.504067, 1e-4);
+  near(value('int(e^(-x^2), -inf, inf)'), Math.sqrt(Math.PI), 1e-9);
+  // on a curve the point throws, and the graph's safe() makes it a gap
+  assert.throws(() => at('int(1/t, t, 0, x)', 1), /doesn’t settle/);
+  near(at('int(1/t, t, 1, x)', Math.E), 1, 1e-9);
 });

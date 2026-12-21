@@ -3,11 +3,13 @@
 What is being worked on now, what is queued, and why. Update it when a task starts or finishes. History lives in
 `PROGRESS.md`; how things work lives in `ARCHITECTURE.md`. This file is the "what next".
 
-Last updated: 2026-12-20.
+Last updated: 2026-12-21.
 
 ## Now
 
-1. Inkwell 1.81.0: Euler's method `euler(X, n)` (steps listed and drawn, the solution beside it) and dragging the start
+1. Inkwell 1.82.0: Riemann sums `leftsum`, `rightsum`, `midsum`, `trapsum(f, a, b, n)` (Δx and the integral listed, the
+   rectangles or trapezoids drawn); integrals that don't settle (∫ 1/x from 0 to 1) say so instead of showing a wrong
+   number. Done before it: 1.81.0, Euler's method `euler(X, n)` (steps listed and drawn, the solution beside it) and dragging the start
    of a solution when `y(a) = b` uses sliders. Done before it: 1.80.0, slope fields `dy/dx = f(x, y)` (also `y' =`) with solution curves `y(a) = b` and `y(2)` readouts;
    `x(y + 1) = 3` no longer lists one-variable "solutions". Done before it: 1.79.0, sums and products to ∞ (with π²/6 and ln 2 as exact forms), `d^2/dx^2` notation, constant limits
    worked out once, and two editor round-trip fixes found by fuzzing (`||Σ π||`, `log_{7b}(…)` with nested brackets).
@@ -35,7 +37,8 @@ Last updated: 2026-12-20.
 4. Solve rows in a worker while a slider plays (carried over; item 4 below).
 5. Open and filled dots on parametric and implicit piecewise rows (carried over).
 5b. (1.79.0 follow-ups) ~~Slope fields~~ done in 1.80.0; ~~Euler's method~~ and ~~a draggable start~~ done in 1.81.0.
-   Next for fields: systems / phase planes (dx/dt, dy/dt), second order y″; complex sums
+   Riemann sums done in 1.82.0 (upper and lower sums left: they need each part's max and min). Next for fields:
+   systems / phase planes (dx/dt, dy/dt), second order y″; complex sums
    to ∞; a Fourier series to ∞ (conditionally convergent, Σ sin(nx)/n) settles too slowly today — would need averaging
    (Cesàro) or Euler's transform on irregular signs; Σ 1/(n ln² n) likewise.
 6. Need a person or a decision: weighted fits (a notation); a real screen reader (the complex results' labels, "3 + 4i, at
