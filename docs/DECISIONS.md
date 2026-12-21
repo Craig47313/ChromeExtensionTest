@@ -2,6 +2,19 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Dragging a complex dot: nudge the sliders, and `rect` for a + b i that is real (1.84.0)
+
+- Chosen: one complex value's dot is draggable through the existing point machinery, with its two "parts" never a
+  slider name, so which slider moves re and which moves im is always found by nudging (`_pointDeps`). A row written
+  a + b i keeps its dot when b = 0 (`rect`).
+- Why: `z = a + b i` with sliders is how a teacher shows the complex plane; the point machinery (1.46.0, 1.50.0) already
+  solves a slider from a coordinate, so no new drag code was needed. Without `rect`, dragging the dot onto the real axis
+  made the row a plain real number, the dot vanished mid-drag and couldn't be picked up again.
+- Rejected: reading a and b from the text like `(a, b)` (`a + b i` can be written many ways: `a + i b`, `b i + a`,
+  `a − b i`; nudging handles all of them, and `a(1 + i)` too); drawing every real result as a dot on the real axis (a
+  sheet of plain numbers would fill the x axis with dots); keeping the dot only while a drag is in progress (it would
+  still vanish when the drag ends at b = 0).
+
 ## Polar form as report chips, and `cis` as a function (1.83.0)
 
 - Chosen: every complex result lists r and θ under it (θ in the sheet's angle unit, exact forms in radians), and

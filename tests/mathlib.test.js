@@ -2752,3 +2752,21 @@ test('polar form: a complex value lists r and Î¸ (exact where it can), and cis(Î
   assert.equal(M.fromLatex(M.toLatex('2 cis(pi/3)')).replace(/\s/g, ''), '2cis((pi)/3)'); // the editor brackets a fraction's top
   near(one(M.fromLatex(M.toLatex('2 cis(pi/3)'))).value.im, Math.sqrt(3), 1e-15);
 });
+
+test('a + b i written out is flagged `rect`, so its dot stays when b is 0 (1.84.0)', () => {
+  const ev = (...texts) => M.evaluate(texts.map((text, id) => ({ id, text })));
+  const last = (...texts) => ev(...texts).at(-1);
+  // real values of a + b i rows: rect
+  for (const t of ['z = a + b i', 'z = a - b i', 'z = a + i b', 'z = (a + b i)', 'z = b i + a', 'a + b i', 'a - b*i']) {
+    const r = last('a = 3', 'b = 0', t);
+    assert.equal(r.value, 3, t);
+    assert.equal(r.rect, true, t);
+  }
+  assert.equal(one('3 + 0i').rect, true);
+  // not written as a + b i: none
+  for (const t of ['e^(i pi)', 'abs(3 + 4i)', '(a + b i)^2', 'i^2', 'real(a + b i)', 'a + b']) assert.equal(last('a = 3', 'b = 0', t).rect, undefined, t);
+  // a sheet where i is a variable: none
+  assert.equal(last('i = 2', 'a = 3', 'b = 0', 'z = a + b i').rect, undefined);
+  // a complex value doesn't need it (it is drawn anyway)
+  assert.equal(last('a = 3', 'b = 1', 'z = a + b i').rect, undefined);
+});

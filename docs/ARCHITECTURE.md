@@ -468,12 +468,24 @@ holds an API key.
   (`complexPoint(res)`), is drawn: a Complex as a `{ kind: 'point', point: [re, im], complex: true }` item, a list as
   `{ kind: 'points', points, complex: true }` (a real item at (x, 0); `planePoint`). `graphable(res)` (= `GRAPHABLE` or
   `complexPoint`) replaces the `GRAPHABLE.has(kind)` checks for the row icon (the dot icon), the icon's hide toggle and
-  row selection. The row keeps its result, exact form and copy button; the dots have no `drag`. A list of them is a
+  row selection. The row keeps its result, exact form and copy button. A list's dots have no `drag`; one complex value's
+  dot drags when sliders move it (1.84.0, below). A list of them is a
   `points` item, so `revealPoints` brings it into view when none of it is on screen; a single dot is not (like a point
   row). `lib/graph.js` `complexWord([re, im])` reads them as numbers in the keyboard trace: "z = 3 + 4i, point, 1 of 2.
   3 + 4i, at (3, 4)" and "i, point 1 of 4: (0, 1)".
+- **Dragging one** (1.84.0, `calc.js`): `oneComplex(res)` (= `complexPoint` and not a list). `dotOf(res)` gives
+  `planePoint(res.value)` for it and `dragParts(row, res)` gives `['(re)', '(im)']`, parts that are no slider's name, so
+  `_pointDeps` always nudges each slider to find which one moves re and which moves im, and `_pointDragTargets` /
+  `_solveCoord` drag it like `(2a + 1, b)` (1.50.0). `z = a + b i`: x moves a, y moves b; `z = a(1 + i)`: both need a,
+  so x moves a and y rides along; `2 + i` (no sliders): no `drag`.
+  - So the dot isn't lost on the real axis: `evaluateRows` puts `rect: true` on a value or def row whose value is a real
+    number, `i` isn't defined on the sheet, and `rectangular(ast)` holds: the row is a sum (± terms, brackets round the
+    whole allowed) with exactly one term that uses `i`, and that term is `i`, `c·i` or `i·c` with c free of `i`
+    (`a + b i`, `a − b i`, `a + i b`, `b i + a`, `3 + 0i`). `complexPoint` counts `res.rect && Number.isFinite(value)`,
+    so `z = a + b i` at b = 0 is a dot at (a, 0) that can be dragged off the axis again. Not flagged: `e^(iπ)`,
+    `(a + b i)^2`, `abs(…)`, `real(…)`: those are real results, not points of the plane.
 - Not supported yet: lists of lists and matrices of complex numbers, `sort`/filters/stats of complex lists, complex
-  `solve(…)`, integrals or limits of complex expressions.
+  `solve(…)`, integrals or limits of complex expressions; dragging the dots of a complex list.
 
 ### Eigenvalues (1.74.0; `eigenvalues(A)` after `rref` in `lib/mathlib.js`)
 

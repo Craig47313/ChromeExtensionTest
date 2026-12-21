@@ -1335,6 +1335,63 @@ module.exports = {
     await ctx.close();
   },
 
+  async 'a complex dot drags when z = a + b i uses sliders, and stays on the graph on the real axis (1.84.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['a = 3', 'b = 1', 'z = a + b i', 'w = 2 + i', '']);
+    const cursorAt = async (wx, wy) => {
+      const [x, y] = await screenOf(page, wx, wy);
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(50);
+      return page.$eval('#graphCanvas', (c) => c.style.cursor);
+    };
+    const drag = async ([wx, wy], [tx, ty]) => {
+      const [x, y] = await screenOf(page, wx, wy);
+      const [x2, y2] = await screenOf(page, tx, ty);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move((x + x2) / 2, (y + y2) / 2, { steps: 4 });
+      await page.mouse.move(x2, y2, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(250);
+    };
+    assert.equal(await cursorAt(3, 1), 'grab', 'z = a + b i can be grabbed');
+    assert.notEqual(await cursorAt(2, 1), 'grab', '2 + i, with no sliders, can’t');
+    await drag([3, 1], [2, -1]);
+    assert.equal(await text(page, 1), 'a = 2');
+    assert.equal(await text(page, 2), 'b = -1');
+    assert.match((await extra(page))[2], /^=\s*2 − i/);
+    // onto the real axis: z = 1 is real, and its dot stays to be dragged off again
+    await drag([2, -1], [1, 0]);
+    assert.equal(await text(page, 1), 'a = 1');
+    assert.equal(await text(page, 2), 'b = 0');
+    assert.match((await extra(page))[2], /^=\s*1\b/);
+    assert.equal(await cursorAt(1, 0), 'grab', 'the dot is still there at (1, 0)');
+    await drag([1, 0], [-2, 2]);
+    assert.equal(await text(page, 1), 'a = -2');
+    assert.equal(await text(page, 2), 'b = 2');
+    assert.match((await extra(page))[2], /^=\s*−2 \+ 2i/);
+    assert.equal(await text(page, 4), 'w = 2 + i', 'the other row is as it was');
+    // from the keyboard (1.48.0): Enter picks the dot up, → moves a, Enter puts it down
+    const press = async (key) => {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(60);
+      return page.$eval('.graph-speech', (e) => e.textContent.trim());
+    };
+    await page.focus('#graphCanvas');
+    await page.waitForTimeout(80);
+    let said = '';
+    for (let k = 0; k < 4 && !/Enter picks it up/.test(said); k++) said = await press('ArrowDown');
+    assert.match(said, /−2 \+ 2i.*Enter picks it up/);
+    assert.match(await press('Enter'), /^Holding/);
+    await press('ArrowRight');
+    const put = (await press('Enter')).match(/^Put down at \((−1\.\d+), 2\)$/);
+    assert.ok(put, 'one step of a to the right');
+    assert.equal(await text(page, 1), `a = ${put[1].replace('−', '-')}`);
+    assert.equal(await text(page, 2), 'b = 2');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
+
   async 'a complex result lists its polar form, and cis(θ) types as a function name (1.83.0)'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, ['1 + i', 'z = 3 + 4i', '2 cis(pi/3)', '']);

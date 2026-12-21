@@ -5,6 +5,34 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-21: drag the dot of z = a + b i (Inkwell 1.84.0)
+
+- What: when a and b are sliders, the dot that `z = a + b i` puts on the graph (1.73.0) can be dragged: the sliders
+  follow (a with x, b with y), snapped like a point's (1.46.0). The dot stays on the graph when it lands on the real
+  axis (z = a is real there), so it can be dragged off again. Rows written another way work too (`a + i b`, `b i + a`,
+  `a - b i`), and Enter + arrows move it from the keyboard (1.48.0), a step of the slider at a time.
+- Why: PLAN "Next round" item 2, left over from 1.83.0; the dots were fixed. Dragging z around the complex plane with
+  its r and θ chips updating is how the polar form is taught.
+- Files: `lib/mathlib.js` (`rectangular(ast)` before `prettyExact`; value and def rows get `rect: true` when their value
+  is real, `i` isn't defined and the row is written a + b i), `calc.js` (`complexPoint` counts `rect`; `oneComplex`;
+  `dotOf`, `dragParts` and `update()`'s drag targets take one complex value), `manifest.json` 1.84.0,
+  `tests/mathlib.test.js` (new test "a + b i written out is flagged `rect` …"), `tests/e2e/calc.e2e.js` (new test "a
+  complex dot drags when z = a + b i uses sliders …"), docs (ARCHITECTURE "Dragging one", DECISIONS, PLAN, README).
+- Verified:
+  - `node --test tests/*.test.js timecheck/tests/planner.test.js`: 222 pass, 0 fail. The new unit test checks `rect` on
+    `a + b i`, `a - b i`, `a + i b`, `(a + b i)`, `b i + a`, `a - b*i`, `3 + 0i`, and its absence on `e^(i pi)`,
+    `abs(3 + 4i)`, `(a + b i)^2`, `i^2`, `real(a + b i)`, `a + b`, on a sheet that defines `i`, and on a complex value.
+  - The new e2e test alone: ok, 4.2 s. It drags the dot of `z = a + b i` from (3, 1) to (2, −1) (a = 2, b = −1, "= 2 −
+    i"), onto the real axis at (1, 0) (b = 0, "= 1", the cursor still "grab" there), off again to (−2, 2), checks that
+    `w = 2 + i` (no sliders) can't be grabbed and is unchanged, then picks the dot up from the keyboard (↓ until "…
+    Enter picks it up", Enter, →, Enter: "Put down at (−1.8, 2)", a = −1.8, the slider's step 0.2).
+  - Full e2e run: 16 of 16 files, 107 tests, all passed.
+- Not verified: dragging a complex dot by touch (the pointer code is shared with point rows, which have touch tests).
+- Known issues: a complex list's dots still can't be dragged. Not tried in a browser: rows like `2a + b i` (solved for
+  a, as `(2a + 1, b)` is since 1.50.0) and `z = a(1 + i)` (both coordinates need a, so by `_pointDragTargets` x moves a
+  and y rides along).
+- Left: complex matrices; phase planes.
+
 ## 2026-12-21: polar form under a complex result, and `cis(θ)`; two editor round-trip fixes (Inkwell 1.83.0)
 
 - What: a row whose value is one complex number lists r and θ under it, like the stats chips: `1 + i` shows

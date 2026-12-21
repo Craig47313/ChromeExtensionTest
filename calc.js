@@ -6,9 +6,12 @@
   const GRAPHABLE = new Set(['graph', 'vline', 'point', 'points', 'implicit', 'param', 'histogram', 'boxplot', 'field']);
   // A complex result (z = 3 + 4i, (1 + 2i)(3 − i)) is also a point of the complex plane, drawn at (re, im) (1.73.0), and a
   // list with complex numbers in it one point per item (a real item on the real axis); the row stays a value row (the
-  // result, exact form and copy button are unchanged) and its points aren't dragged.
+  // result, exact form and copy button are unchanged). One complex value's dot drags when sliders move it (1.84.0, `dotOf`);
+  // a list's dots don't. A row written a + b i that came out real (`rect`, b = 0) keeps its dot on the real axis.
   const complexPoint = (res) =>
-    !!res && (res.kind === 'value' || res.kind === 'def') && (InkMath.isComplex(res.value) || (Array.isArray(res.value) && res.value.some(InkMath.isComplex)));
+    !!res &&
+    (res.kind === 'value' || res.kind === 'def') &&
+    (InkMath.isComplex(res.value) || (Array.isArray(res.value) && res.value.some(InkMath.isComplex)) || (res.rect && Number.isFinite(res.value)));
   const planePoint = (v) => (InkMath.isComplex(v) ? [v.re, v.im] : [v, 0]);
   // (a value with a path: euler(X, n)'s steps, drawn as dots joined by lines, 1.81.0)
   const graphable = (res) => !!res && (GRAPHABLE.has(res.kind) || complexPoint(res) || Array.isArray(res.path) || !!res.bars);
@@ -247,8 +250,12 @@
     return eq ? [text.slice(m[0].length, k - 1).trim(), text.slice(k + eq[0].length).trim()] : null;
   }
   // The point a row puts on the graph that can be dragged: a point row's, or where a solution starts (1.81.0).
-  const dotOf = (res) => (res && res.kind === 'point' ? res.point : res && res.kind === 'graph' && res.ivp ? res.ivp : null);
-  const dragParts = (row, res) => (res && res.ivp ? ivpParts(row.text) : pointParts(row.text));
+  // One complex value's dot drags too (1.84.0); which slider moves which axis is found by nudging each (`_pointDeps`).
+  const oneComplex = (res) => complexPoint(res) && !Array.isArray(res.value);
+  const dotOf = (res) =>
+    res && res.kind === 'point' ? res.point : res && res.kind === 'graph' && res.ivp ? res.ivp : oneComplex(res) ? planePoint(res.value) : null;
+  // a complex row's parts are left to the nudging: no text is a plain slider name
+  const dragParts = (row, res) => (res && res.ivp ? ivpParts(row.text) : oneComplex(res) ? ['(re)', '(im)'] : pointParts(row.text));
 
   // The largest 1, 2 or 5 × 10^k not above s (0 for anything that isn't a positive number): a round step for a dragged slider.
   function niceStep(s) {
@@ -1603,7 +1610,7 @@
           const item = { ...shape, color: this.shown(row.color), rowId: row.id, label: this._speakLabel(row, i) };
           if (shape.euler) item.series = [{ points: res.path, color: item.color, style: res.path.length <= 41 ? 'both' : 'lines' }];
           if (row.table && res.kind === 'points' && Array.isArray(res.columns)) item.series = this._tableSeries(row, res);
-          if (res.kind === 'point') {
+          if (res.kind === 'point' || oneComplex(res)) {
             const drag = this._pointDragTargets(row, sliders, deps, res);
             if (drag) {
               item.drag = drag;
