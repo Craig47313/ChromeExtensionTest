@@ -2,6 +2,22 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Integrals to ∞ by exp-sinh, centred where the weight is, with zeros + Wynn's ε for oscillating tails (1.87.0)
+
+- Chosen: the double-exponential exp-sinh rule, scaled to the largest |f(a + d)|·d on a 16-per-doubling grid; if it
+  fails and the tail changes sign, integrate between zeros and accelerate the partial sums with Wynn's ε; else refuse
+  with a message that says why (doesn't shrink toward ∞ / grows or oscillates).
+- Why: the old map x = a + t/(1 − t) put a singularity at t = 1 for any tail slower than 1/x² (∫ x^−1.5 from 1 was NaN,
+  a textbook p-integral), aliased oscillating tails (∫ cos x/(1 + x²) wrong in the 6th digit with no warning), and
+  missed a normal curve centred at 200 (∫ normalpdf(x, 200, 10) over ℝ ≈ 0). exp-sinh handles algebraic and
+  exponential tails and endpoint singularities with a few hundred points; integrating between zeros turns an
+  oscillating tail into an alternating series, which ε sums to 1e-12 in 30–60 pieces. Measured on 57 convergent
+  integrals with known values: 53 right against 34 before; 8 divergent ones refused (NaN or ∞ before).
+- Rejected: keeping t/(1 − t) and only cross-checking (detects but doesn't fix); Gauss–Laguerre/Hermite (assume a
+  weight e^−x the integrand may not have); QUADPACK's QAWF (needs the frequency ω, which a typed integrand doesn't give);
+  chunks of fixed length + ε (when the length is a multiple of the period the sums converge like 1/k, where ε is weak);
+  claiming ∞ for positive divergent integrands (would need proof of divergence; "doesn't settle" is true either way).
+
 ## uppersum/lowersum by sampling and a golden-section search; cancelled integrals are 0 (1.86.0)
 
 - Chosen: each part's largest (smallest) height = best of 9 samples, then golden-section search between the samples
@@ -13,6 +29,11 @@ Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: 
   part symbolically (many functions have no symbolic derivative path here, and it is slower); a global "round tiny
   values to 0" in `format` (would hide real small answers like ∫ x from 0 to 1e-10 = 5e-21: the test must be relative to
   the size of what was added up).
+- 1.87.0 addition: when the best sample is an end and one probe 1e-7 of a sample gap inside is no better, return the end
+  without the search. Why: a monotone part (the usual exercise) spent ~36 heights to find the end it started at; an
+  equation with `lowersum(…, 3000)` in it took 3.9 s to solve. Same answer under the search's own assumption (one peak
+  between samples); identical on 204 test sums. Rejected: a looser search tolerance (1e-5 of the gap would cost the 10th
+  digit at a smooth peak) and fewer samples (the samples are what make a part with two bumps safe).
 
 ## y′(X) reads the solution through the equation, not by differentiating the curve (1.86.0)
 

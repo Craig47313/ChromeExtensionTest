@@ -2170,5 +2170,35 @@ module.exports = {
     assert.deepEqual(errors, []);
     await ctx.close();
   },
+  async 'integrals to ∞ that used to be undefined or wrong: sin x/x, a slow tail, an oscillating one, a running Gaussian; a divergent one says so (1.87.0)'() {
+    const { ctx, page, errors } = await openInkwell();
+    await openCalc(page, ['int(sin(x)/x, x, 0, inf)', 'int(1/x^1.5, x, 1, inf)', 'int(cos(x)/(1 + x^2), x, 0, inf)', 'int(1/x, x, 1, inf)', 'y = int(e^(-t^2), t, -inf, x)', '']);
+    await page.waitForTimeout(400);
+    const out = await extra(page);
+    assert.match(out[0], /1\.570796327/);
+    assert.match(out[1], /^=\s*2\b/);
+    assert.match(out[2], /0\.5778636749/);
+    assert.equal(await page.$eval(`${row(4)} .row-msg`, (e) => e.textContent), 'This integral doesn’t settle: the function doesn’t shrink fast enough toward ∞, so it may not converge');
+    assert.equal(await page.$$eval(`${row(5)} .row-msg`, (els) => els.map((e) => e.textContent.trim()).join('')), '', 'the running Gaussian is a curve, no message');
+    // the curve: √π/2 at x = 0, √π at the right
+    const pixel = (wx, wy) =>
+      page.evaluate(([wx, wy]) => {
+        const c = document.querySelector('#graphCanvas');
+        const r = c.getBoundingClientRect();
+        const k = c.width / r.width;
+        return Array.from(c.getContext('2d').getImageData(Math.round((r.width / 2 + wx * 40) * k), Math.round((r.height / 2 - wy * 40) * k), 1, 1).data.slice(0, 3));
+      }, [wx, wy]);
+    const bg = await pixel(-6.2, 3.3);
+    const differs = (a, b = bg) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > 30;
+    const onCurve = async (wx, wy) => {
+      for (const dy of [0, 1 / 40, -1 / 40]) if (differs(await pixel(wx, wy + dy))) return true;
+      return false;
+    };
+    assert.ok(await onCurve(0.3, (Math.sqrt(Math.PI) / 2) * (1 + 0.3286267594591274)), 'at x = 0.3 (erf 0.3 = 0.3286…)');
+    assert.ok(await onCurve(2.6, Math.sqrt(Math.PI) * (1 - 0.000236 / 2)), 'near √π at x = 2.6 (erfc 2.6 = 0.000236)');
+    assert.ok(!(await onCurve(0.3, 0.3)), 'not below it');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  },
 };
 

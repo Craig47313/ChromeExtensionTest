@@ -5,6 +5,46 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-21: integrals to ∞ redone: slow and oscillating tails, curves far from 0, divergence said (Inkwell 1.87.0)
+
+- What: `int(f, x, a, inf)`, `int(f, x, -inf, b)` and `int(f, x, -inf, inf)` use a new path (`toInfinity`): the
+  exp-sinh rule centred where |f(x)|·(x − a) is largest; if that fails and the tail changes sign, the pieces between
+  its zeros summed with Wynn's ε; else a message saying why it doesn't settle. Finite integrals are unchanged.
+- Why: found while testing 1.86's cancellation fix. Before: `int(1/x^1.5, x, 1, inf)` (= 2, a textbook p-integral)
+  showed "undefined"; `int(sin(x)/x, x, 0, inf)`, `int(cos(x)/sqrt(x), x, 0, inf)`, `int(sin(x^2), x, 0, inf)` too;
+  `int(cos(x)/(1 + x^2), x, 0, inf)` was 0.5778587 (true 0.5778637) with no warning; `int(normalpdf(x, 200, 10), x,
+  -inf, inf)` was 3 × 10⁻¹⁶; divergent ones (`int(1/x, x, 1, inf)`) "undefined" or ∞.
+- Files: `lib/mathlib.js` (`integrate`'s infinite branches; new `NO_TAIL`, `NO_LEVELS`, `GROWS`, `fail`, `toInfinity`,
+  `ES_TMAX`, `ES_LEVELS`, `expSinh`, `OSC_ZEROS`, `oscillating` after `integrate`; the end shortcut in `riemann`'s `extreme`), `manifest.json` 1.87.0,
+  `tests/mathlib.test.js` (new test "integrals to ∞ …"), `tests/e2e/calc.e2e.js` (new test), docs (ARCHITECTURE
+  "Infinite ends", DECISIONS, PLAN, README).
+- Verified:
+  - Unit tests: 225 pass (`node --test tests/*.test.js timecheck/tests/planner.test.js`).
+  - Against known values (`$S/inf/run.js` with `battery.js`, `battery2.js`, `battery3.js`, the integration code cut
+    out of `lib/mathlib.js`; scratch only): 53 of 57 convergent integrals right to ≤ 1e-8 (sin x/x to 1e-15, cos x/(1 +
+    x²) to 1e-16, x^−1.5 and x^−1.1 to 1e-15, 16 of 16 offset normal curves), all 8 divergent ones refused. The old code
+    on the same set: 34 of 57, divergent ones NaN or ∞. The 4 misses: (sin x/x)² over ℝ and 1/(x ln²x) from e say they
+    don't settle; normalpdf(x, 500, 1) and e^(−(x − 500)²) from 0 come out ~0 (the old code gave 0 too).
+  - Speed (Node, 800 samples of a curve): `y = int(e^(-t^2), t, -inf, x)` 82 ms (18 ms before),
+    `y = int(normalpdf(t), t, x, inf)` 113 ms, `y = int(sin(x t)/t, t, 0, inf)` 875 ms (NaN before),
+    `y = int(cos(t)/(1+(x t)^2), t, 0, inf)` 2.0 s.
+  - The new e2e test alone ("integrals to ∞ that used to be undefined or wrong …"): passes in 2.9 s. Its first run
+    failed on the test itself: row 5 (a curve) has no `.row-msg` element at all, so `$eval` threw; now `$$eval`.
+  - Fuzz (`$S/fuzz/fuzzc186.js 4000`, seeds 122–124, 125 with ODE=1, 126 with ODE=2, against a copy of
+    `lib/mathlib.js` that exposes internal errors): 0 internal errors, 0 LaTeX round-trip failures, 1 slow row
+    (`lowersum(-1, pi, x, 3000)` in an equation, 9.8 s with five fuzzers sharing the CPU; fixed, see "Also" below).
+  - Editor round trip: not run (1.87 adds no syntax).
+  - Full e2e run: 16 of 16 files, 111 tests, all passed.
+- Not verified: how the slower curves (0.9–2 s a redraw for oscillating ones) feel while panning in the browser.
+- Also (found by the fuzz run above): upper and lower sums skip the golden-section search when the best sample of a part is
+  an end and a probe 1e-7 of a sample gap inside is no better (`extreme` in `riemann`). A monotone part now costs 10
+  heights, not 45. Same values to the last bit on 204 sums (17 functions × 6 ranges × upper/lower, old against new,
+  `$S/extcmp.js`), 3.7× faster over the set; the fuzz's slowest row (`lowersum(-1, pi, x, 3000)` inside an equation)
+  went from 3.9 s to 1.0 s; the 1.86 e2e sums test still passes (3.7 s).
+- Known issues: a bump narrower than about 2% of its distance from a is missed (documented in ARCHITECTURE).
+- Left: a Levin-type transform for tails that oscillate without changing sign ((sin x/x)²); a finer centring probe for
+  narrow far bumps; drawing an oscillating integral as a curve (0.9–2 s) in a worker.
+
 ## 2026-12-21: y′(X) and y″(X) under a solution; upper and lower sums; integrals that cancel are 0 (Inkwell 1.86.0)
 
 - What: under a solution (`dy/dx = …` or `y'' = …` with its start rows), `y'(2)` is the solution's slope at 2 and

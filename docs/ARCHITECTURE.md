@@ -59,6 +59,32 @@ holds an API key.
   `gk15` also returns `abs` (the same rule on |f|, so Σ abs ≈ ∫|f|), and a settled total with |total| ≤ `CANCELLED`
   (1e-13)·Σ abs is returned as exactly 0 (`noRounding`): ∫ sin x from 0 to 2π was −2.2 × 10⁻¹⁶, ∫ x² − 2x from 0 to 3
   was 2.2 × 10⁻¹⁶. A small integral of a small function is kept (∫ x from 0 to 1e-10 = 5e-21: the test is relative).
+- Infinite ends (1.87.0; `toInfinity`, `expSinh`, `oscillating` after `integrate`). (−∞, ∞) is ∫ from 0 to ∞ of f(x)
+  plus of f(−u) (a sum below `CANCELLED` of the halves is 0); (−∞, b] is ∫ from −b to ∞ of f(−u). `toInfinity(f, a)`:
+  1. Centre: the largest |f(a + d)|·d over d = 2^(k/16), k = −160 … 640 (801 samples, 1e-3 to 1e12); c = that d.
+  2. `expSinh(f, a, c)`: x = a + c·e^(π/2·sinh t), trapezoids in t, h = 1/2 then halved (`ES_LEVELS` = 8, so down to
+     1/256). The t range is fixed at h = 1/2: outward from 0 until two terms in a row are ≤ 1e-17 of the largest;
+     |t| ≤ `ES_TMAX` 6.8. Accepts from level 2 when two levels agree within 1e-12·max(1, |I|) + 1e-14·Σ|terms|·h.
+     Throws `MathError` with `kind`: 'tail' (terms still large at 6.8, or f·dx/dt overflows: 1/x, x, 1), 'levels' (never
+     agree: an oscillating tail aliases), 'nan' (f not a number: sin(x²) far out, √(x − 1) below 1); f = ±∞ at a point
+     throws the old "grows without bound in it" message directly.
+  3. On a kind, `oscillates(s)` for s = 1, 16, 256, 4096: ≥ 4 sign changes among 2049 samples of [a + 32s, a + 64s].
+     The first that does → `oscillating(f, a, s/64)`: zeros by a scan (step s/64, then 1/8 of the latest gap) and 40
+     bisections; pieces between zeros with `integrate`; partial sums S_k. Every 8th piece from 24 on: if the mean |piece|
+     of the last 8 is < 0.999 of the 8 before, Wynn's ε (`wynnEstimates`, the limits code) on S_k, and the estimate whose
+     neighbour agrees best is returned when that agreement is ≤ 1e-10·max(1, |est|) (1e-9 at `OSC_ZEROS` = 120). A piece
+     ≤ 1e-16 of S after 10 means the rest is rounding (e^−x sin x). Pieces that don't shrink (sin x: ±2) → NO_TAIL; that
+     shrink but never settle → NO_LEVELS.
+  4. None oscillates: 'nan' → NaN (undefined, as on a finite range); 'levels' → NO_LEVELS "This integral doesn’t settle:
+     the function grows without bound in it or keeps oscillating, so it may not converge"; 'tail' → NO_TAIL "This
+     integral doesn’t settle: the function doesn’t shrink fast enough toward ∞, so it may not converge".
+  Measured (`$S/inf/run.js`, 65 integrals with known values: `battery.js`, `battery2.js`, `battery3.js` in the session
+  scratchpad, not in the repo): 53 of the 57 convergent ones right to ≤ 1e-8 (most to 1e-12) and all 8 divergent ones
+  refused; before 1.87, 34 of the 57 right and the divergent ones NaN or ∞. Known misses: (sin x/x)² over ℝ (≥ 0, so no sign changes; says it doesn't settle),
+  1/(x ln²x) from e (a tail too slow for exp-sinh; says so), a bump narrower than about 2% of its distance from a
+  (normalpdf(x, 500, 1) from 0: the centring samples miss it, the result is ~0, as before). Cost: ~200–2,000 f calls for
+  a smooth integrand (the centring is 801 of them), 5,000–15,000 for an oscillating one; `y = int(e^(-t^2), t, -inf, x)`
+  samples 800 x in ~80 ms in Node (18 ms before), `y = int(sin(x t)/t, t, 0, inf)` ~0.9 s (NaN before).
 - Parser quirk to remember: **implicit multiplication binds looser than `/`**, so `1/2x` is `(1/2)x`. Anything that turns
   a fraction into text must bracket a denominator like `2x` (`isAtom` / `bracketed` in `fromLatex`). The same for
   exponents: the parser's `e^2x` is e²·x, so `fromLatex` leaves an exponent bare only when it is one number or one letter
@@ -1544,9 +1570,13 @@ holds an API key.
   points between, takes the best, then golden-section searches between the samples either side of it until that
   bracket is 1e-7 of its start (about 32 more heights; stops early if the two probes coincide). A smooth peak between
   samples comes out to ~1e-14 of its height (sin on [0, 3] gives 1 within 1e-13); a spike narrower than Δx/8 that
-  falls between samples can be missed (documented, not guarded). About 41 heights per part, so in `compile` a single
-  upper sum reaches `MAX_WORK` (2,000,000) at n ≈ 48,000 ("That calculation has too many steps"); 40,000 parts take
-  ~0.4 s in Node. Its parts carry a 5th element, the t where the height was found: graph.js `_drawRiemann` puts the
+  falls between samples can be missed (documented, not guarded). End shortcut (1.87.0): when the best sample is an end
+  and one probe 1e-7 of a sample gap inside it is no better, the end is returned without the search (the search assumes
+  one peak between samples, so it would come back to the end too; same values to the last bit on 204 cases,
+  `$S/extcmp.js`). So a part where the height is monotone costs 10 heights and one with a peak inside ~45; n is at most
+  100,000, so `MAX_WORK` (2,000,000) is reached only when most of ≥ 45,000 parts hold a peak ("That calculation has too
+  many steps"). `uppersum(sin(x), 0, 10, 10000)` 33 ms in Node (100 ms in 1.86); `lowersum(…, 3000)` inside an equation
+  that is solved (each solve step re-sums) 3.9 s → 1.0 s. Its parts carry a 5th element, the t where the height was found: graph.js `_drawRiemann` puts the
   dot there, `_kbdEntries` reads "rectangle 1 of 3, 0 to 1, height 0, the largest there" (or "the smallest there").
 - A sum whose heights cancel (|Σ heights| ≤ `CANCELLED`·Σ|heights|, 1.86.0) is 0, as for integrals:
   `leftsum(sin(x), 0, 2pi, 4)` was 3.5 × 10⁻¹⁶.

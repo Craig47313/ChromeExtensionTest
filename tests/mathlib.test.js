@@ -2866,3 +2866,39 @@ test('y′(X) and y″(X) read a solution’s slope; uppersum and lowersum take 
   near(one('int(x, x, 0, 1e-10)').value, 5e-21, 1e-30); // small but not cancelled: kept
   near(one('int(sin(x) + 1e-9, x, 0, 2pi)').value, 2e-9 * Math.PI, 1e-14);
 });
+
+test('integrals to ∞: slow tails, oscillating tails, bumps far out, and the ones that diverge say so (1.87.0)', () => {
+  const ev = (...texts) => M.evaluate(texts.map((text, id) => ({ id, text })));
+  const v = (t) => ev(t)[0].value;
+  const msg = (t) => ev(t)[0].message;
+  // tails slower than 1/x² (NaN before 1.87), and the usual ones
+  near(v('int(1/x^1.5, x, 1, inf)'), 2, 1e-12);
+  near(v('int(x^(-1.1), x, 1, inf)'), 10, 1e-10);
+  near(v('int(ln(x)/x^2, x, 1, inf)'), 1, 1e-12);
+  near(v('int(e^(-x^2), x, -inf, inf)'), Math.sqrt(Math.PI), 1e-13);
+  near(v('int(e^(-x)/sqrt(x), x, 0, inf)'), Math.sqrt(Math.PI), 1e-12);
+  near(v('int(ln(x) e^(-x), x, 0, inf)'), -0.5772156649015329, 1e-12);
+  near(v('int(x^9 e^(-x), x, 0, inf)'), 362880, 1e-8);
+  assert.equal(v('int(x e^(-x^2), x, -inf, inf)'), 0); // the halves cancel
+  // oscillating tails: NaN or wrong in the 5th digit before
+  near(v('int(sin(x)/x, x, 0, inf)'), Math.PI / 2, 1e-12);
+  near(v('int(cos(x)/(1 + x^2), x, 0, inf)'), Math.PI / (2 * Math.E), 1e-12);
+  near(v('int(sin(x^2), x, 0, inf)'), Math.sqrt(Math.PI / 8), 1e-11);
+  near(v('int(cos(x)/sqrt(x), x, 0, inf)'), Math.sqrt(Math.PI / 2), 1e-9);
+  near(v('int(cos(3x)/(1 + x^2), x, -inf, inf)'), Math.PI * Math.exp(-3), 1e-12);
+  near(v('int(sin(x/100)/x, x, 0, inf)'), Math.PI / 2, 1e-9);
+  // a bump far from where it starts (≈ 0 before)
+  for (const [m, s] of [[100, 15], [200, 10], [100, 2], [10, 0.1], [1000, 100]]) near(v(`int(normalpdf(x, ${m}, ${s}), x, -inf, inf)`), 1, 1e-10, `${m}, ${s}`);
+  near(v('int(normalpdf(x, 100, 15), x, -inf, 115)'), 0.8413447460685429, 1e-12);
+  // divergent: say so (NaN or ∞ before)
+  for (const t of ['int(1/x, x, 1, inf)', 'int(sin(x), x, 0, inf)', 'int(1/sqrt(x), x, 1, inf)', 'int(x, x, 0, inf)', 'int(cos(x), x, -inf, inf)', 'int(x sin(x), x, 0, inf)']) {
+    assert.match(msg(t), /doesn’t settle: the function doesn’t shrink fast enough toward ∞/, t);
+  }
+  assert.match(msg('int((sin(x)/x)^2, x, -inf, inf)'), /grows without bound in it or keeps oscillating/); // a known miss: says so
+  assert.ok(Number.isNaN(v('int(sqrt(x - 1) e^(-x), x, 0, inf)'))); // not defined below 1: undefined, as on a finite range
+  near(v('int(sqrt(x - 1) e^(-x), x, 1, inf)'), Math.sqrt(Math.PI) / (2 * Math.E), 1e-12);
+  // on a curve: the Gaussian's running integral
+  const g = ev('y = int(e^(-t^2), t, -inf, x)')[0];
+  near(g.fn(0), Math.sqrt(Math.PI) / 2, 1e-12);
+  near(g.fn(1.5), (Math.sqrt(Math.PI) / 2) * (1 + 0.9661051464753108), 1e-12); // √π/2·(1 + erf 1.5)
+});

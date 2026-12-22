@@ -7,7 +7,9 @@ Last updated: 2026-12-21.
 
 ## Now
 
-1. Inkwell 1.86.0: `y'(2)` and `y''(2)` read a solution's slope and curvature (`y'(x)` draws it), `uppersum` and
+1. Inkwell 1.87.0: integrals to ∞ redone (exp-sinh, centred; oscillating tails between zeros with Wynn's ε): ∫ x^−1.5
+   from 1, ∫ sin x/x, ∫ cos x/(1 + x²), normal curves far from 0 now right; divergent ones say so. Done before it:
+   Inkwell 1.86.0: `y'(2)` and `y''(2)` read a solution's slope and curvature (`y'(x)` draws it), `uppersum` and
    `lowersum` take each part's largest and smallest height (dot drawn where), and an integral or sum that cancels shows 0
    instead of 2 × 10⁻¹⁶. Done before it: Inkwell 1.85.0: second-order equations `y'' = f(x, y, y′)` with `y(a) = b` and
    `y'(a) = c` rows draw their solution (springs, pendulums). Done before it: Inkwell 1.84.0: the dot of `z = a + b i` drags when a and b are sliders, and stays on the graph at b = 0. Done
