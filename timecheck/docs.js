@@ -55,6 +55,9 @@
     }
   });
 
+  // the architecture diagram's description, for a build without Onitry (its right-hand side is hidden there)
+  if (globalThis.TC_ONITRY === false) $('#archDesc').textContent = 'The planner page and gate page read and write chrome.storage. The service worker reacts to storage changes and alarms, writes gate redirect rules and sends notifications.';
+
   // ---------- tutorial: each step checks your real data ----------
 
   const STEP_CHECKS = {
@@ -66,13 +69,14 @@
     gate: (d) => Object.values(d[K.journal] || {}).some((day) => day.some((e) => e.kind === 'pass')),
     onitry: (d, s) => s.onitry.enabled && !!s.onitry.code && !!(d[K.onitry] && d[K.onitry].paired),
     eod: (d) => Object.keys(d[K.eod] || {}).length > 0,
-    review: (d) => Object.values(d[K.reviews] || {}).some((r) => r.text),
+    // without Onitry (lib/edition.js) there is no written review: a finished week with a focus block counts
+    review: (d) => (globalThis.TC_ONITRY === false ? (d[K.sessions] || []).some((x) => x.end < P.fromKey(P.weekStart(P.dateKey())).getTime()) : Object.values(d[K.reviews] || {}).some((r) => r.text)),
   };
 
   async function renderTutorial() {
     const d = await chrome.storage.local.get(Object.values(K));
     settings = await P.getSettings();
-    const steps = $$('#tutorialSteps > li');
+    const steps = $$('#tutorialSteps > li').filter((li) => !(globalThis.TC_ONITRY === false && li.hasAttribute('data-onitry')));
     let done = 0;
     for (const li of steps) {
       const ok = !!(STEP_CHECKS[li.dataset.step] || (() => false))(d, settings);

@@ -18,7 +18,7 @@
         <div class="t-time" id="timeLine"></div>
       </div>
       <div class="t-head-actions">
-        <button class="onitry-chip" id="onitryChip" title="Onitry connection"></button>
+        <button class="onitry-chip" id="onitryChip" title="Onitry connection" data-onitry></button>
         <button class="icon-btn" id="tabBtn" data-icon="external" title="Open in its own tab"></button>
         <button class="icon-btn" id="helpBtn" data-icon="help" title="Guide &amp; docs"></button>
         <button class="icon-btn" id="settingsBtn" data-icon="wrench" title="Planner settings"></button>
@@ -207,7 +207,7 @@
       <label>Default pass length (minutes)<input type="number" name="passMinutes" min="1" max="60"></label>
 
       <div class="set-sec">Breaks &amp; off switch</div>
-      <p class="set-help">A <b>Break</b> opens every gated site and pauses Onitry for a few minutes. Past the daily budget a break needs your off-switch code.</p>
+      <p class="set-help">A <b>Break</b> opens every gated site<span data-onitry> and pauses Onitry</span> for a few minutes. Past the daily budget a break needs your off-switch code.</p>
       <label>Daily break budget (minutes)<input type="number" name="breakBudget" min="0" max="240" step="5"></label>
       <div class="set-help" id="breakUsage"></div>
       <div class="set-label">Off-switch code (4 to 6 digits)</div>
@@ -220,7 +220,7 @@
         </span>
       </div>
       <p class="set-help">Only a salted hash of the code is stored, never the code itself. Changing or removing it needs the current one.</p>
-      <div class="set-label">Turn the gate and Onitry off</div>
+      <div class="set-label">Turn the gate<span data-onitry> and Onitry</span> off</div>
       <div class="off-grid">
         <label>Code<input id="offUse" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label>
         <span class="off-btns" id="offChoices"></span>
@@ -258,6 +258,7 @@
         <label>End-of-day check-in<input type="time" name="eodTime"></label>
       </div>
 
+      <div data-onitry>
       <div class="set-sec">Onitry</div>
       <p class="set-help">Open Onitry → ⚙ Configure and copy the <b>browser planner pairing code</b>. Starting a focus block here will then start Onitry monitoring on that task.</p>
       <label class="check"><input type="checkbox" name="onitryEnabled"> Connect to Onitry</label>
@@ -270,6 +271,8 @@
       <label class="check"><input type="checkbox" name="onitryAutoStop"> Stop Onitry when the focus block ends</label>
       <label class="check"><input type="checkbox" name="onitryLaunch"> Launch Onitry if it isn’t running when a focus block starts</label>
       <label class="check"><input type="checkbox" name="onitryEscalate"> When Onitry sees me off task: revoke passes and lock the gate for 10 minutes</label>
+      </div>
+      <div class="set-sec" data-no-onitry>Weekly review</div>
       <div class="row2">
         <label>Weekly review reminder
           <select name="weeklyReviewDay">
@@ -279,7 +282,7 @@
             <option value="-1">Off</option>
           </select>
         </label>
-        <label>&nbsp;<button type="button" class="btn" id="onitryLaunchBtn">Launch Onitry</button></label>
+        <label data-onitry>&nbsp;<button type="button" class="btn" id="onitryLaunchBtn">Launch Onitry</button></label>
       </div>
 
       <div class="set-sec">Inkwell</div>
@@ -287,7 +290,7 @@
       <div class="off-btns" id="inkBtns"></div>
 
       <div class="set-sec">Backup</div>
-      <p class="set-help">Everything (tasks, log, settings, reviews) in one file. The Onitry pairing code is left out. Restoring replaces what’s here.</p>
+      <p class="set-help">Everything (tasks, log, settings, reviews) in one file.<span data-onitry> The Onitry pairing code is left out.</span> Restoring replaces what’s here.</p>
       <div class="backup-row">
         <button type="button" class="btn" id="exportBtn" data-icon="download">Export backup</button>
         <button type="button" class="btn" id="importBtn" data-icon="upload">Restore from file…</button>
@@ -343,6 +346,7 @@
     </form>
   </dialog>
 
+  <script src="lib/edition.js"></script>
   <script src="lib/icons.js"></script>
   <script src="lib/stepper.js"></script>
   <script src="lib/menu.js"></script>

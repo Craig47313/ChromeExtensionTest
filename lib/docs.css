@@ -1,7 +1,8 @@
-/* Timecheck guide. Builds on base.css (tokens, buttons). */
+/* The guide pages (Timecheck docs.html, Inkwell guide.html). Builds on the page's own tokens and buttons (base.css / app.css). */
 
 html { scroll-behavior: smooth; scroll-padding-top: 72px; }
-body.docs-body { overflow-y: auto; background: var(--bg); }
+/* height: auto, so the sticky header can stick for the whole page (with height: 100% it scrolled away after one screen) */
+body.docs-body { overflow-y: auto; background: var(--bg); height: auto; min-height: 100%; }
 
 .d-top {
   position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px;

@@ -63,6 +63,8 @@ It's a separate extension from Inkwell (the notes app in the parent folder). You
 
 ## Onitry integration
 
+**The Chrome Web Store version of Timecheck doesn't include Onitry** (`node scripts/build-store.js` at the repo root builds it: no native messaging, no localhost access, Onitry controls and guide sections hidden, general starter subjects and tasks). Load this folder unpacked to get the Onitry link.
+
 Onitry (repo `monitry/Monitry`) runs a small server on `127.0.0.1:47323`. The extension talks to it with a pairing code. See `BRIDGE.md` in that repo.
 
 1. In Onitry, open ⚙ Configure, then copy the **browser planner pairing code**.
@@ -103,6 +105,8 @@ What you get:
    08:00-08:45 Calc
    ```
 
+   Times can be written on a 12-hour clock: `1:00-2:20` after a 12:20 class is read as 1:00 PM.
+
    `Other` is for school days without a letter (Mondays).
 
 Requires Chrome 116 or later.
@@ -130,14 +134,15 @@ manifest.json      MV3 manifest (the "key" pins the extension ID)
 background.js      service worker entry
 planner-bg.js      focus blocks, gate rules, nudges, Onitry sync/escalation/launch, weekly review
 today.html/.css/.js the planner (side panel, tab or new tab) + class blocks menu
-docs.html/.css/.js the built-in guide (tutorial, overview, how it works, reference)
+docs.html/.js      the built-in guide (tutorial, overview, how it works, reference); styles in lib/docs.css (from ../shared/)
 guard.html/.css/.js the distraction gate
 base.css           theme tokens, buttons, dialogs
 lib/planner.js     data model, queue timing, activities, block days, weekly stats (also runs in Node)
 lib/inkwell.js     the link to the Inkwell extension (messages, after you approve it in ⚙)
 lib/dates.js, icons.js, palettes.js, stepper.js, menu.js, controls.css
                    copies of ../shared/ made by scripts/sync-shared.sh (edit shared/, not these)
-lib/onitry.js      client for Onitry's local bridge + native launcher
+lib/onitry.js      client for Onitry's local bridge + native launcher (a stub when lib/edition.js turns Onitry off)
+lib/edition.js     which edition this is: { onitry: true } here; the store build writes { onitry: false, store: true }
 lib/palettes.js, lib/icons.js
 tests/             node --test tests/planner.test.js
 ```

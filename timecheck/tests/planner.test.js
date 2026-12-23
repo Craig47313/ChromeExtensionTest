@@ -88,6 +88,13 @@ test('schedule text round-trips and finds the current block', () => {
   assert.equal(P.dayInfo('2026-10-12', { ...B, schedule: sched }).blocks[0].label, 'Calc'); // Monday → Other
 });
 
+test('schedule text on a 12-hour clock: afternoon times that go backwards are p.m.', () => {
+  const s = P.parseSchedule('A\n8:00-9:20 Math\n11:00-12:20 Chem\n1:00-2:20 CS\n2:30-3:15 Club\nB\n11:30-1:10 Lunch\n13:15-14:00 Art');
+  assert.deepEqual(s.A.map((b) => [b.start, b.end]), [['08:00', '09:20'], ['11:00', '12:20'], ['13:00', '14:20'], ['14:30', '15:15']]);
+  assert.deepEqual(s.B.map((b) => [b.start, b.end]), [['11:30', '13:10'], ['13:15', '14:00']]);
+  assert.deepEqual(P.parseSchedule(P.formatSchedule(s)), s, 'the 24-hour text it writes reads back the same');
+});
+
 // ---------- escalation & weekly stats ----------
 
 test('Onitry escalation raises the gate during focus, even when off', () => {

@@ -20,8 +20,23 @@
 
   const COLORS = ['#2f9e44', '#1971c2', '#e8590c', '#7048e8', '#c2255c', '#0c8599', '#e67700', '#5c940d', '#9c36b5', '#d6336c', '#1098ad', '#f08c00', '#495057', '#364fc7'];
 
+  // The store build (lib/edition.js: { store: true }) starts everyone with common school subjects and a few general
+  // first-run tasks; the source keeps the ones seeded from the journal this was built from.
+  const STORE = !!(g.TC_EDITION && g.TC_EDITION.store);
+  const STORE_COURSES = [
+    { name: 'Math', aliases: ['math', 'calc', 'calculus', 'algebra', 'geometry', 'precalc', 'stats'] },
+    { name: 'English', aliases: ['english', 'eng', 'lang', 'lit', 'literature'] },
+    { name: 'Science', aliases: ['science', 'sci', 'bio', 'biology', 'earth'] },
+    { name: 'Chemistry', aliases: ['chem', 'chemistry'] },
+    { name: 'Physics', aliases: ['physics', 'phys'] },
+    { name: 'History', aliases: ['history', 'hist', 'apush', 'gov', 'government', 'civics'] },
+    { name: 'Language', aliases: ['spanish', 'french', 'german', 'chinese', 'latin', 'japanese'] },
+    { name: 'Econ', aliases: ['econ', 'economics'] },
+    { name: 'CS', aliases: ['cs', 'coding', 'programming', 'computer'] },
+    { name: 'Art', aliases: ['art', 'music', 'drama', 'band'] },
+  ];
   // Seeded from the subjects and projects in the journal this was built from.
-  const DEFAULT_COURSES = [
+  const JOURNAL_COURSES = [
     { name: 'Calc', aliases: ['calc', 'bc', 'calculus', 'math'] },
     { name: 'Lang', aliases: ['lang', 'eng', 'english'] },
     { name: 'Physics', aliases: ['physics', 'phys', 'apc'] },
@@ -36,7 +51,8 @@
     { name: 'CAD', aliases: ['cad', 'claw', 'elevator'] },
     { name: 'Kaggle', aliases: ['kaggle'] },
     { name: 'ISAK', aliases: ['isak'] },
-  ].map((c, i) => ({ ...c, color: COLORS[i % COLORS.length] }));
+  ];
+  const DEFAULT_COURSES = (STORE ? STORE_COURSES : JOURNAL_COURSES).map((c, i) => ({ ...c, color: COLORS[i % COLORS.length] }));
 
   function courseIndex(courses) {
     const map = new Map();
@@ -144,7 +160,13 @@
         continue;
       }
       const m = line.match(/^(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})\s+(.+)$/);
-      if (m && cur) out[cur].push({ start: normTime(m[1]), end: normTime(m[2]), label: m[3].trim().slice(0, 60) });
+      if (m && cur) {
+        // Schedules are written on a 12-hour clock: a time before the one it follows ("12:20" then "1:00") is p.m.
+        const prev = out[cur].length ? minutesOfDay(out[cur][out[cur].length - 1].end) : 0;
+        const start = laterHalf(normTime(m[1]), prev);
+        const end = laterHalf(normTime(m[2]), minutesOfDay(start));
+        out[cur].push({ start, end, label: m[3].trim().slice(0, 60) });
+      }
     }
     return out;
   }
@@ -167,6 +189,12 @@
       else out.push([d, d]);
     }
     return out;
+  }
+
+  // "1:00" after 12:20 is 13:00: add 12 hours to a morning time that would go backwards.
+  function laterHalf(t, afterMinutes) {
+    const min = minutesOfDay(t);
+    return min < afterMinutes && min < 12 * 60 ? `${pad(Math.floor(min / 60) + 12)}:${pad(min % 60)}` : t;
   }
 
   function normTime(t) {
@@ -868,7 +896,8 @@
       ...DEFAULT_SETTINGS,
       ...s,
       blocks: { ...DEFAULT_BLOCKS, ...(s.blocks || {}) },
-      onitry: { ...DEFAULT_SETTINGS.onitry, ...(s.onitry || {}) },
+      // a build without Onitry (lib/edition.js, the store build) never has it on, whatever was saved
+      onitry: { ...DEFAULT_SETTINGS.onitry, ...(s.onitry || {}), ...(g.TC_ONITRY === false ? { enabled: false } : {}) },
       inkwell: { ...DEFAULT_SETTINGS.inkwell, ...(s.inkwell || {}) },
     };
   }
@@ -957,14 +986,19 @@
   async function ensureSeeded() {
     const meta = await store.get(K.meta, {});
     if (meta.seeded) return false;
-    const seeds = [
+    const seeds = (STORE ? [
+      ['Review today’s class notes', null, 20],
+      ['Read for 20 minutes', 'English', 20],
+      ['Plan next week', null, 15],
+      ['Clear out your bag and desk', null, 10],
+    ] : [
       ['Finish the CV2 screen-grab project', 'CV2', 60],
       ['Work on Onitry', 'Onitry', 60],
       ['CAD the dynamic claw', 'CAD', 45],
       ['Write 2 internship cold emails', null, 30],
       ['Update personal website + CV', null, 45],
       ['Kaggle practice', 'Kaggle', 30],
-    ].map(([title, course, estimate], i) => makeTask({ title, course, estimate, someday: true, order: i }));
+    ]).map(([title, course, estimate], i) => makeTask({ title, course, estimate, someday: true, order: i }));
     await store.update(K.tasks, [], (tasks) => (tasks.length ? tasks : seeds));
     await store.set(K.meta, { ...meta, seeded: Date.now() });
     return true;

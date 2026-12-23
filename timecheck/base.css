@@ -100,3 +100,7 @@ dialog input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 }
 .chip:hover { border-color: var(--accent); }
 .chip.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+
+/* A build without Onitry (lib/edition.js adds .no-onitry): its controls, texts and docs are hidden; [data-no-onitry] shows only there */
+.no-onitry [data-onitry] { display: none !important; }
+html:not(.no-onitry) [data-no-onitry] { display: none !important; }

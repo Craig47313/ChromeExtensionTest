@@ -4,6 +4,10 @@ Inkwell is a Manifest V3 Chrome extension for notes, drawings, stickies and a De
 
 > The planner that briefly lived here is now its own extension, **Timecheck**, in [`timecheck/`](timecheck/).
 
+**The guide is built in:** ⋯ → **Guide** (or the link at the bottom of the calculator's **?** panel) opens a page with every feature and buttons that open its examples in a new calculator note. The source is `guide.html`.
+
+**Chrome Web Store:** `node scripts/build-store.js` makes the upload zips for both extensions in `build/store/`; listing text, permission reasons and the upload order are in [`docs/STORE.md`](docs/STORE.md), the privacy policy in [`PRIVACY.md`](PRIVACY.md).
+
 ## Features
 
 
@@ -174,6 +178,7 @@ Nothing is sent over the network. All data stays in your browser profile.
 manifest.json         MV3 manifest
 background.js         service worker: side panel, context menus, commands, screenshots
 app.html/.css/.js     the notes app (side panel and full tab)
+guide.html/.js        the user guide (opens in a tab from ⋯ → Guide)
 calc.js               calculator editor (expression rows, sliders, graph settings)
 lib/ink-canvas.js     vector drawing engine (free canvas + fixed-size stickies/sketches)
 lib/mathlib.js        safe math parser/evaluator (no eval): derivatives, integrals, limits, element data, LaTeX <-> row text
@@ -183,8 +188,9 @@ lib/ptable.js         the floating periodic table; lib/elements.js is its genera
 lib/graph.js          graph renderer with points of interest
 lib/palettes.js       color palettes (copy of shared/palettes.js)
 timecheck/            separate extension: Timecheck (planner)
-shared/               one source for icons, palettes, stepper, menu and date helpers
+shared/               one source for icons, palettes, stepper, menu, date helpers and the guide styles (docs.css)
 scripts/sync-shared.sh  copies shared/ into lib/ and timecheck/lib/
+scripts/build-store.js  Chrome Web Store zips (Timecheck without Onitry); scripts/store-shots.js their screenshots
 tests/*.test.js       unit tests (math, crop, drawing ops, shared drift, planner)
 tests/e2e/            browser tests: both extensions loaded in Chromium via Playwright
 lib/store.js          chrome.storage wrapper

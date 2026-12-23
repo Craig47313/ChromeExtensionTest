@@ -4,6 +4,9 @@
 // state from chrome.storage and sends it commands.
 (() => {
   'use strict';
+  // A build without Onitry (lib/edition.js): texts leave it out, its review button goes
+  const ONITRY = globalThis.TC_ONITRY !== false;
+  const withOnitry = (a, b) => (ONITRY ? a : b);
 
   const P = InkPlan;
   const K = P.K;
@@ -293,14 +296,14 @@
       timer.id = 'focusTimer';
       const actions = el('div', 'nb-actions');
       if (f.pausedAt) actions.append(actionBtn('Resume', 'play', 'primary', () => send({ type: 'plan:focus', action: 'resume' })));
-      else actions.append(actionBtn('Pause', 'pause', '', () => send({ type: 'plan:focus', action: 'pause' }), 'Pause the timer (and Onitry)'));
+      else actions.append(actionBtn('Pause', 'pause', '', () => send({ type: 'plan:focus', action: 'pause' }), withOnitry('Pause the timer (and Onitry)', 'Pause the timer')));
       if (f.kind !== 'break') actions.append(actionBtn('Done', 'check', f.pausedAt ? '' : 'primary', () => send({ type: 'plan:focus', action: 'done' }), state.settings.autoAdvance ? 'Done — start the next block' : 'Done'));
       else actions.append(actionBtn('End break', 'check', 'primary', () => send({ type: 'plan:focus', action: 'done' })));
       actions.append(actionBtn('+5', null, 'ghost', () => send({ type: 'plan:focus', action: 'extend', minutes: 5 }), 'Add 5 minutes'));
       if (f.kind !== 'break') actions.append(actionBtn('Skip', null, 'ghost', () => send({ type: 'plan:focus', action: 'skip' }), 'Move this to the end of today and start the next block'));
       actions.append(actionBtn('Stop', null, 'ghost', () => send({ type: 'plan:focus', action: 'stop', outcome: 'stopped' }), 'End this block and stop the schedule'));
       if (f.kind !== 'break') {
-        const brk = actionBtn('Break', null, 'ghost', () => breakPanel(brk), 'Take a break: gated sites open and Onitry pauses');
+        const brk = actionBtn('Break', null, 'ghost', () => breakPanel(brk), withOnitry('Take a break: gated sites open and Onitry pauses', 'Take a break: gated sites open'));
         actions.append(brk);
       }
       const progress = el('div', 'nb-progress');
@@ -339,12 +342,12 @@
       const left = events.filter((e) => e.type === 'task').length; // the whole queue runs from one Start
       const actions = el('div', 'nb-actions');
       actions.append(actionBtn(left > 1 ? `Start (${left} blocks)` : 'Start', 'play', 'primary', () => startTask(next.task), state.settings.autoAdvance ? 'Runs your queue back to back' : ''));
-      const brk = actionBtn('Break', null, '', () => breakPanel(brk), 'Take a break: gated sites open and Onitry pauses');
+      const brk = actionBtn('Break', null, '', () => breakPanel(brk), withOnitry('Take a break: gated sites open and Onitry pauses', 'Take a break: gated sites open'));
       actions.append(brk);
       bar.append(info, actions);
     } else {
       bar.append(el('div', 'nb-empty', 'Nothing queued. Add a block below, then press Start.'));
-      const brk = actionBtn('Break', null, '', () => breakPanel(brk), 'Take a break: gated sites open and Onitry pauses');
+      const brk = actionBtn('Break', null, '', () => breakPanel(brk), withOnitry('Take a break: gated sites open and Onitry pauses', 'Take a break: gated sites open'));
       const row = el('div', 'nb-actions');
       row.append(brk);
       bar.append(row);
@@ -423,7 +426,7 @@
         }
         box.append(el('div', needCode ? 'tc-note warn' : 'tc-note', `${bs.used} of ${bs.budget} min used today${bs.over ? ': the budget is spent.' : '.'}`));
         if (!state.settings.offCode && bs.over) box.append(el('div', 'tc-note', 'Set an off-switch code in ⚙ to make the budget a limit.'));
-        box.append(el('div', 'tc-note', 'Gated sites open and Onitry pauses until it ends.'));
+        box.append(el('div', 'tc-note', withOnitry('Gated sites open and Onitry pauses until it ends.', 'Gated sites open until it ends.')));
         if (!task && state.focus && state.focus.kind !== 'break') box.append(el('div', 'tc-note', `“${state.focus.title}” stops and goes back in the queue.`));
         let code = null;
         if (needCode) {
@@ -464,7 +467,7 @@
   function offHint() {
     if (!(state.offUntil > Date.now())) return null;
     const d = el('div', 'nb-hint nb-off');
-    d.append(el('span', null, `🔓 Gate and Onitry are off until ${P.fmtTime(state.offUntil)}.`));
+    d.append(el('span', null, `🔓 ${withOnitry('Gate and Onitry are', 'The gate is')} off until ${P.fmtTime(state.offUntil)}.`));
     const b = el('button', null, 'Turn back on');
     b.type = 'button';
     b.addEventListener('click', () => send({ type: 'plan:offswitch', choice: 'cancel' }));
@@ -1260,7 +1263,7 @@
       const out = el('div', 'rv-text');
       renderMarkdown(out, saved.text);
       det.append(out, el('div', 'rv-meta', `Written by Onitry ${P.relDay(P.dateKey(new Date(saved.at))).toLowerCase()} at ${P.fmtTime(saved.at)}`));
-    } else if (saved && saved.error) det.append(el('div', 'rv-line warn', saved.error));
+    } else if (saved && saved.error && ONITRY) det.append(el('div', 'rv-line warn', saved.error));
 
     const btn = el('button', 'btn primary', reviewBusy ? 'Onitry is writing…' : saved && saved.text ? 'Rewrite review' : 'Write my review with Onitry');
     btn.prepend(icon('sparkle'));
@@ -1276,7 +1279,7 @@
     });
     const actions = el('div', 'rv-actions');
     actions.append(btn);
-    det.append(actions);
+    if (ONITRY) det.append(actions); // the AI review is written by Onitry
     box.append(det);
   }
 
@@ -1786,7 +1789,7 @@
   function renderOffStatus() {
     const on = state.offUntil > Date.now();
     const box = $('#offStatus');
-    box.textContent = on ? `Gate and Onitry are off until ${P.fmtTime(state.offUntil)}. ` : state.settings.offCode ? 'Enter your code, then pick how long.' : 'Set a code first.';
+    box.textContent = on ? `${withOnitry('Gate and Onitry are', 'The gate is')} off until ${P.fmtTime(state.offUntil)}. ` : state.settings.offCode ? 'Enter your code, then pick how long.' : 'Set a code first.';
     if (on) {
       const b = el('button', 'chip', 'Turn back on');
       b.type = 'button';

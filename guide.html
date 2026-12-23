@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inkwell guide</title>
+  <link rel="icon" href="icons/icon-32.png">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="lib/docs.css">
+</head>
+<body class="docs-body">
+  <header class="d-top">
+    <a class="d-brand" href="#start"><img src="icons/icon-32.png" width="24" height="24" alt=""> Inkwell <span>guide</span></a>
+    <div class="d-top-actions">
+      <button class="icon-btn d-menu" id="menuBtn" data-icon="list" title="Contents" aria-expanded="false" aria-controls="nav"></button>
+      <a class="btn primary" href="app.html?tab=1">Open Inkwell</a>
+    </div>
+  </header>
+
+  <div class="d-wrap">
+    <nav class="d-nav" id="nav" aria-label="Contents">
+      <div class="d-nav-group">Start here</div>
+      <a href="#start">What Inkwell is</a>
+      <a href="#around">Getting around</a>
+      <div class="d-nav-group">Notes and drawing</div>
+      <a href="#notes">Text notes</a>
+      <a href="#drawing">Drawings and stickies</a>
+      <a href="#pages">Clips and web pages</a>
+      <div class="d-nav-group">Calculator</div>
+      <a href="#calc">The basics</a>
+      <a href="#graphs">Graphs</a>
+      <a href="#data">Tables, lists and fits</a>
+      <a href="#calculus">Calculus</a>
+      <a href="#solving">Solving and exact values</a>
+      <a href="#de">Differential equations</a>
+      <a href="#complex">Complex numbers</a>
+      <a href="#matrices">Matrices and vectors</a>
+      <a href="#stats">Statistics</a>
+      <a href="#chem">Chemistry</a>
+      <a href="#graph-keys">The graph from the keyboard</a>
+      <div class="d-nav-group">More</div>
+      <a href="#timecheck">Timecheck</a>
+      <a href="#data-safety">Backups and privacy</a>
+      <a href="#shortcuts">Shortcuts</a>
+      <a href="#faq">Questions</a>
+    </nav>
+
+    <main class="d-main">
+
+      <!-- ===================== START HERE ===================== -->
+
+      <section id="start" class="d-sec">
+        <p class="d-kicker">Start here</p>
+        <h1>Inkwell</h1>
+        <p class="d-lead">A notebook in Chrome’s side panel: text notes, drawings, and a graphing calculator, next to whatever you’re reading.</p>
+        <div class="cards">
+          <div class="card"><b>Notes</b><p>Headings, lists, checklists, quotes, code, links, images. Markdown shortcuts as you type.</p></div>
+          <div class="card"><b>Drawings</b><p>An infinite canvas with pen, highlighter, shapes, arrows, text and images. Stickies for quick sketches.</p></div>
+          <div class="card"><b>Calculator</b><p>Math that looks like math, with a live graph: functions, equations, calculus, statistics, matrices.</p></div>
+          <div class="card"><b>On the page</b><p>Clip text and links from any site, and draw right on top of a web page.</p></div>
+        </div>
+        <p class="note">Everything stays in your browser. Inkwell has no account and no server, and sends nothing anywhere.</p>
+      </section>
+
+      <section id="around" class="d-sec">
+        <p class="d-kicker">Start here</p>
+        <h2>Getting around</h2>
+        <ul>
+          <li>Click the Inkwell icon in the toolbar (or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>) to open the side panel. <b>⋯ → Open in a full tab</b> gives you more room; the panel and any tabs stay in sync.</li>
+          <li><b>New ▾</b> makes a Note, Drawing, Sticky or Calculator, or opens Quick calc (a scratch calculator that isn’t saved) or the periodic table.</li>
+          <li>The notes list opens and closes with its toggle (<kbd>Ctrl</kbd>+<kbd>\</kbd>). Search is instant; pin the notes you use most.</li>
+          <li>Right-click almost anything for its menu: a note in the list (open in a tab, pin, duplicate, export, delete), a shape, an image.</li>
+          <li><b>⋯ → Appearance</b>: light, dark or system theme, and a colour palette.</li>
+          <li>Type a sum in the search box (<code>12*4+sqrt(9)</code>) to see the answer; <kbd>Enter</kbd> copies it.</li>
+        </ul>
+      </section>
+
+      <!-- ===================== NOTES AND DRAWING ===================== -->
+
+      <section id="notes" class="d-sec">
+        <p class="d-kicker">Notes and drawing</p>
+        <h2>Text notes</h2>
+        <ul>
+          <li>The toolbar has bold, italic, underline, strikethrough, headings, lists, <b>checklists</b>, quotes, code blocks, links and dividers.</li>
+          <li>At the start of a line, type <code>#</code>, <code>##</code>, <code>-</code>, <code>1.</code>, <code>[]</code>, <code>&gt;</code> or <code>```</code> and a space to start a heading, list, checklist, quote or code block.</li>
+          <li>Paste, drop or insert images; they sit on their own line. Hover one to <b>Crop</b> it (the original is kept, so you can undo the crop later) or right-click for its size.</li>
+          <li><b>Inline sketches</b>: insert a small drawing into a note, or a copy of a sticky. Double-click it to edit.</li>
+          <li>Pasted web content is cleaned of scripts and styles.</li>
+          <li>Export a note to Markdown from its ⋯ menu, or copy it as Markdown.</li>
+        </ul>
+      </section>
+
+      <section id="drawing" class="d-sec">
+        <p class="d-kicker">Notes and drawing</p>
+        <h2>Drawings and stickies</h2>
+        <ul>
+          <li>Tools: select, pen, highlighter, eraser, line, arrow, rectangle, ellipse, text and hand. Each tool remembers its own size. A stylus’s eraser end erases.</li>
+          <li>The canvas has no edges: scroll or hold <kbd>Space</kbd> and drag to pan, <kbd>Ctrl</kbd> + scroll to zoom. Paper can be plain, dotted, grid or lined.</li>
+          <li>With the select tool, click a shape or drag a box around several, then move, resize, recolour, duplicate, lock or delete them. Right-click for layers, opacity, flip, and <b>Align</b> or <b>Distribute</b> for two or more shapes.</li>
+          <li>Images can be pasted or dropped in to draw over, and cropped by double-clicking them.</li>
+          <li>Export a drawing as a PNG or copy it as an image. Drawings are stored as shapes, so they stay sharp at any zoom.</li>
+          <li><b>Stickies</b> are fixed-size sketches (wide, square, tall or banner) on coloured paper, made to be dropped into notes.</li>
+        </ul>
+      </section>
+
+      <section id="pages" class="d-sec">
+        <p class="d-kicker">Notes and drawing</p>
+        <h2>Clips and web pages</h2>
+        <h3>Clipping</h3>
+        <p>Select text on a page, right-click and choose <b>Save selection to Inkwell</b>: it becomes a quote with a link back to the page. <b>Save link to Inkwell</b> and <b>Save this page to Inkwell</b> save links.</p>
+        <h3>Draw on any page</h3>
+        <ul>
+          <li>Press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>, right-click and choose <b>Draw on this page</b>, or use <b>⋯ → Draw on current page</b> in the panel.</li>
+          <li>Drawings stay where you put them as the page scrolls, and are saved for that address: they’re back the next time you draw on it.</li>
+          <li>Click-through mode lets you use the page without closing your drawing. <kbd>Esc</kbd> leaves.</li>
+          <li>The 📷 button keeps a picture of the page with your drawing as a new drawing note.</li>
+        </ul>
+        <h3>Notes for the site you’re on</h3>
+        <p>Turn it on from the side panel (Chrome asks for the “tabs” permission, so Inkwell can see which page you’re on). The panel then shows your clips and drawings from the current site, and the toolbar icon shows how many there are. Link any note to the current page from its ⋯ menu.</p>
+      </section>
+
+      <!-- ===================== CALCULATOR ===================== -->
+
+      <section id="calc" class="d-sec">
+        <p class="d-kicker">Calculator</p>
+        <h2>The basics</h2>
+        <p>A calculator note is a list of rows next to a graph. Each row is worked out as you type; anything with <code>x</code> is drawn. Every example on this page can be opened in a new calculator note with the button under it.</p>
+        <ul>
+          <li>Type math the way it looks. <code>/</code> makes a fraction, <code>^</code> a power, <code>sqrt</code> a root, <code>int</code> an integral, <code>sum</code> a Σ; <kbd>→</kbd> leaves a fraction or power. A number after a letter is a subscript (<code>x1</code> is x₁).</li>
+          <li><code>a = 3</code> gets a slider. Press ▶ to play it, and click the numbers at its ends to set its range and step. A letter you haven’t defined gets an <b>add slider</b> button.</li>
+          <li>Define functions and use them: <code>f(x) = x^2/4</code>, then <code>f(3)</code>. Implicit multiplication (<code>2x</code>, <code>3(x+1)</code>), <code>|x|</code>, <code>5!</code>, degrees (<code>sin(30°)</code>) all work.</li>
+          <li>Click an answer to copy it. The <b>?</b> button lists examples to add; the wrench sets radians or degrees, the grid, axes and the view.</li>
+          <li><b>Quick calc</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>) is a calculator that isn’t saved until you press <b>✓ Save</b>.</li>
+        </ul>
+        <div class="try-actions"><button class="btn primary" type="button" data-calc="Guide: the basics" data-rows="1348 - 4
+a = 3
+f(x) = a x^2/4 - 2
+f(3)
+sin(30°)
+5! + |-2|"></button></div>
+      </section>
+
+      <section id="graphs" class="d-sec">
+        <p class="d-kicker">Calculator</p>
+        <h2>Graphs</h2>
+        <ul>
+          <li><b>Functions</b>: <code>y = sin(x)</code>, <code>x^2 - 3</code>. <code>x = 2</code> is a vertical line, <code>(1, 2)</code> a point.</li>
+          <li><b>Equations and regions</b>: <code>x^2 + y^2 = 9</code>, <code>x y = 1</code>; <code>y &gt; x^2</code> shades where it holds (dashed edge for &lt; and &gt;).</li>
+          <li><b>Polar and parametric</b>: <code>r = 1 + cos(θ)</code> (type <code>theta</code>), <code>(cos(t), sin(t))</code>.</li>
+          <li><b>Restrictions</b>: end a row with <code>{0 &lt; x &lt; 2}</code> to draw only part of it.</li>
+          <li><b>Piecewise</b>: <code>y = {x &lt; 0: -x, x^2}</code>, with open and filled dots where it jumps.</li>
+          <li><b>Points of interest</b>: gray dots mark zeros, intersections, maxima, minima and intercepts. Hover for coordinates; click to pin.</li>
+          <li>Drag to pan, scroll to zoom. Drag a point whose coordinates are sliders, like <code>(a, b)</code>, and the sliders follow.</li>
+        </ul>
+        <div class="try-actions"><button class="btn primary" type="button" data-calc="Guide: graphs" data-rows="y = sin(x)
+x^2 + y^2 = 9
+y > x^2 - 4 {x > 0}
+r = 1 + cos(θ)
+y = {x < 0: -x, 2}
+a = 1
+b = 2
+(a, b)"></button></div>
+      </section>
+
+      <section id="data" class="d-sec">
+        <p class="d-kicker">Calculator</p>
+        <h2>Tables, lists and fits</h2>
+        <ul>
+          <li><b>+ Table</b> under the rows adds a table. Type values or paste from a spreadsheet, or drop a CSV file on the calculator. Each column is a list other rows can use, and a header like <code>y1 = x1^2</code> works the column out.</li>
+          <li><b>Lists</b>: <code>L = [1, 2, 3]</code>, ranges <code>[1...10]</code>, <code>L[2]</code>, filters <code>L[L &gt; 2]</code>, <code>[n^2 for n = [1...5]]</code>, and maths on whole lists. <code>(X, Y)</code> of two lists is a scatter plot.</li>
+          <li><b>Fits</b>: under a table, <code>y1 ~ m x1 + b</code> fits a line and shows m, b, r² and their uncertainties. Any model works: <code>y1 ~ a e^(k x1)</code>, <code>y1 ~ a sin(b x1 + c) + d</code>.</li>
+          <li><code>histogram(L)</code> and <code>boxplot(L)</code> draw a list. A table can be downloaded as CSV from the note menu.</li>
+        </ul>
+        <div class="try-actions"><button class="btn primary" type="button" data-calc="Guide: lists and fits" data-rows="X = [1...8]
+Y = [2.1, 3.9, 6.2, 7.8, 10.1, 12.2, 13.8, 16.1]
+(X, Y)
+Y ~ m X + b
+mean(Y)
+[n^2 for n = [1...5]]"></button></div>
+      </section>
+
+      <section id="calculus" class="d-sec">
+        <p class="d-kicker">Calculator</p>
+        <h2>Calculus</h2>
+        <ul>
+          <li><b>Derivatives</b>, worked out exactly: <code>d/dx x^3</code> shows 3x², and <code>f'(x)</code>, <code>f''(x)</code> or <code>d^2/dx^2</code> for second derivatives. They’re graphed like any curve.</li>
+          <li><b>Integrals</b>: <code>int(x^2, x, 0, 1)</code>, also to ∞ (<code>int(sin(x)/x, x, 0, inf)</code> is π/2). One that doesn’t settle says so. <code>F(x) = int(sin(t), t, 0, x)</code> draws the area function.</li>
+          <li><b>Limits</b>: <code>lim(sin(x)/x, x, 0)</code>, one-sided with a 4th argument; when there is no limit, the row says why.</li>
+          <li><b>Sums and products</b>: <code>sum(1/n^2, n, 1, inf)</code> shows π²/6.</li>
+          <li><b>Taylor polynomials</b>: <code>taylor(sin(x), x, 0, 5)</code> draws it and writes it out.</li>
+          <li><b>Riemann sums</b>: <code>leftsum</code>, <code>rightsum</code>, <code>midsum</code>, <code>trapsum</code>, <code>uppersum</code>, <code>lowersum</code> draw their rectangles; make n a slider and watch them thin out.</li>
+        </ul>
+        <div class="try-actions"><button class="btn primary" type="button" data-calc="Guide: calculus" data-rows="f(x) = sin(x) + x/2
+f'(x)
+int(sin(x)/x, x, 0, inf)
+lim((1 + 1/n)^n, n, inf)
+sum(1/n^2, n, 1, inf)
+taylor(cos(x), x, 0, 6)
+n = 8
+midsum(sin(x) + x/2, 0, 6, n)"></button></div>
+      </section>
+
+      <section id="solving" class="d-sec">
+        <p class="d-kicker">Calculator</p>
+        <h2>Solving and exact values</h2>
+        <ul>
+          <li>An equation in x lists its solutions under the row: <code>x^2 - 3x = 4</code> gives x = −1 and x = 4. A polynomial’s complex solutions are listed too.</li>
+          <li>An inequality shows where it holds: <code>x^2 &lt; 4</code> gives −2 &lt; x &lt; 2.</li>
+          <li><b>Systems</b>: <code>solve(2x + y = 5, x - y = 1)</code>, up to 6 equations; linear ones exactly.</li>
+          <li><b>Exact values</b> appear beside decimals when there is one: <code>sin(60°)</code> = 0.866… = √3/2, <code>2/7 + 1/3</code> = 13/21.</li>
+          <li>Whole numbers: <code>factor(360)</code>, <code>divisors(36)</code>, <code>isprime(97)</code>, <code>gcd</code>, <code>lcm</code>, <code>nCr</code>.</li>
+        </ul>
+        <div class="try-actions"><button class="btn primary" type="button" data-calc="Guide: solving" data-rows="x^2 - 3x = 4
+x^2 >= 2
+solve(2x + y = 5, x - y = 1)
+solve(x^2 + y^2 = 25, y = x + 1)
+sin(60°)
+factor(360)"></button></div>
+      </section>
+
+      <section id="de" class="d-sec">
+        <p class="d-kicker">Calculator</p>
+        <h2>Differential equations</h2>
+        <ul>
+          <li><code>dy/dx = x - y</code> draws a slope field. Under it, <code>y(0) = 1</code> draws the solution through (0, 1); drag its starting dot when it uses sliders.</li>
+          <li>Then <code>y(2)</code> gives the solution’s value at 2, and <code>y'(2)</code> its slope.</li>
+          <li>Second order: <code>y'' = -0.5y' - 4y</code> with <code>y(0) = 2</code> and <code>y'(0) = 0</code> under it (a damped spring).</li>
+          <li><b>Euler’s method</b>: <code>euler(2, 4)</code> under a start goes to x = 2 in 4 steps, showing each step and the true value to compare.</li>
+        </ul>
+        <div class="try-actions"><button class="btn primary" type="button" data-calc="Guide: differential equations" data-rows="dy/dx = x - y
+y(0) = 1
+y(2)
+euler(2, 4)"></button></div>
+      </section>
+
+      <section id="complex" class="d-sec">
+        <p class="d-kicker">Calculator</p>
+        <h2>Complex numbers</h2>
+        <ul>
+          <li><code>i</code> is √−1: <code>(1 + 2i)(3 - i)</code> = 5 + 5i, <code>e^(i pi)</code> = −1.</li>
+          <li><code>|z|</code>, <code>arg(z)</code>, <code>real</code>, <code>imag</code>, <code>conj</code>; the polar form (r, θ) shows under a result, and <code>2 cis(pi/3)</code> writes one.</li>
+          <li>A complex result is a dot on the graph. With sliders, <code>z = a + b i</code> can be dragged around the plane.</li>
+          <li><code>solve(z^3 = -8i)</code> lists all three roots.</li>
+        </ul>
+        <div class="try-actions"><button class="btn primary" type="button" data-calc="Guide: complex numbers" data-rows="(1 + 2i)(3 - i)
+e^(i pi)
+w = 3 + 4i
+|w|
+solve(z^3 = -8i)"></button></div>
+      </section>
+
+      <section id="matrices" class="d-sec">
+        <p class="d-kicker">Calculator</p>
+        <h2>Matrices and vectors</h2>
+        <ul>
+          <li>Type rows in brackets: <code>A = [[4, 7], [2, 6]]</code>. Then <code>A + B</code>, <code>2A</code>, <code>A * B</code>, <code>A^-1</code>, <code>det(A)</code>, <code>inv(A)</code>, <code>rref(A)</code>, <code>transpose(A)</code>.</li>
+          <li><code>eig(A)</code> and <code>eigvec(A)</code> give eigenvalues and eigenvectors, complex ones too.</li>
+          <li>Vectors are lists: <code>dot</code>, <code>cross</code>, <code>norm</code>, <code>unit</code>, <code>angle</code>, <code>proj</code>.</li>
+        </ul>
+        <div class="try-actions"><button class="btn primary" type="button" data-calc="Guide: matrices" data-rows="A = [[4, 7], [2, 6]]
+det(A)
+inv(A)
+rref([[2, 1, 5], [1, -1, 1]])
+eig([[1, 2], [3, 4]])
+cross([1, 0, 0], [0, 1, 0])"></button></div>
+      </section>
+
+      <section id="stats" class="d-sec">
+        <p class="d-kicker">Calculator</p>
+        <h2>Statistics</h2>
+        <ul>
+          <li>The TI-84 names work: <code>normalcdf</code>, <code>invNorm</code>, <code>binompdf</code>, <code>binomcdf</code>, <code>poissoncdf</code>, <code>tcdf</code>, <code>invT</code>, <code>chisqcdf</code>, <code>Fcdf</code>, and more.</li>
+          <li>Tests and intervals: <code>ttest</code>, <code>ztest</code>, <code>proptest</code>, <code>chisqgof</code>, <code>chisqtest</code>, <code>anova</code>, <code>linregttest</code>, <code>tinterval</code>, <code>zinterval</code>, <code>propinterval</code>. The row shows the statistic, df and p-values.</li>
+          <li><code>stats(L)</code> gives the five-number summary, mean and standard deviations. <code>mean</code>, <code>median</code>, <code>mode</code>, <code>stdev</code>, <code>iqr</code>, <code>quantile</code> too.</li>
+          <li>Shade an area with an inequality: <code>y &lt;= normalpdf(x) {y &gt;= 0, -1 &lt;= x &lt;= 1}</code>.</li>
+        </ul>
+        <div class="try-actions"><button class="btn primary" type="button" data-calc="Guide: statistics" data-rows="y = normalpdf(x)
+y <= normalpdf(x) {y >= 0, -1.96 <= x <= 1.96}
+normalcdf(-1.96, 1.96)
+invNorm(0.975)
+L = [5.1, 4.9, 5.6, 5.8, 6.0, 5.2, 5.5]
+stats(L)
+ttest(L, 5)
+binompdf(10, 0.5, 3)"></button></div>
+      </section>
+
+      <section id="chem" class="d-sec">
+        <p class="d-kicker">Calculator</p>
+        <h2>Chemistry</h2>
+        <ul>
+          <li>The <b>periodic table</b> (the atom icon, or New ▾) floats in a corner. Click an element for its data; the chips copy values ready to paste into a row. ▸ shows isotopes and everything else.</li>
+          <li>Element data in rows: <code>mass(Fe)</code>, <code>EN(O)</code>, <code>IE(Na)</code>, <code>density(Au)</code>, <code>halflife(C-14)</code>, and <code>molar(H2SO4)</code> for a formula’s molar mass.</li>
+        </ul>
+        <div class="try-actions"><button class="btn primary" type="button" data-calc="Guide: chemistry" data-rows="mass(Fe)
+molar(H2SO4)
+n = 10 / molar(NaCl)
+halflife(C-14)"></button></div>
+      </section>
+
+      <section id="graph-keys" class="d-sec">
+        <p class="d-kicker">Calculator</p>
+        <h2>The graph from the keyboard</h2>
+        <p><kbd>Tab</kbd> to the graph. <kbd>↑</kbd> <kbd>↓</kbd> choose a curve, <kbd>←</kbd> <kbd>→</kbd> trace along it, <kbd>Page Up</kbd> / <kbd>Page Down</kbd> jump between its points of interest, <kbd>+</kbd> <kbd>−</kbd> zoom, <kbd>0</kbd> goes home, <kbd>Enter</kbd> pins a point (or picks up one you can drag), <kbd>Esc</kbd> stops. A screen reader reads each step. <kbd>T</kbd> turns on tones and <kbd>H</kbd> plays the curve as a rising and falling sound.</p>
+      </section>
+
+      <!-- ===================== MORE ===================== -->
+
+      <section id="timecheck" class="d-sec">
+        <p class="d-kicker">More</p>
+        <h2>Timecheck</h2>
+        <p>Timecheck is a free planner and focus timer from the same place. With both installed, Inkwell introduces itself and Timecheck asks you to approve it. After that, a note’s ⋯ menu has <b>Add to Timecheck queue</b>, a linked note shows the time you’ve spent on it with a button to start a block, and your reflections after each block collect in a <b>Timecheck journal</b> note. Without Timecheck, nothing changes.</p>
+      </section>
+
+      <section id="data-safety" class="d-sec">
+        <p class="d-kicker">More</p>
+        <h2>Backups and privacy</h2>
+        <ul>
+          <li>Notes live in your browser profile (<code>chrome.storage.local</code>). They aren’t synced between computers, and uninstalling Inkwell deletes them.</li>
+          <li><b>⋯ → Back up all notes (.json)</b> saves everything to a file; <b>Restore from backup…</b> brings it back. Do this now and then.</li>
+          <li>Inkwell makes no network requests and has no analytics. It reads a page only when you ask it to (a clip, a drawing, or “notes for the site you’re on”).</li>
+        </ul>
+      </section>
+
+      <section id="shortcuts" class="d-sec">
+        <p class="d-kicker">More</p>
+        <h2>Shortcuts</h2>
+        <table class="tbl">
+          <thead><tr><th>Keys</th><th>Does</th></tr></thead>
+          <tbody>
+            <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd></td><td>Open Inkwell</td></tr>
+            <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></td><td>Draw on the current page</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> / <kbd>D</kbd></td><td>New note / new drawing</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd></td><td>Quick calc</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>\</kbd></td><td>Show or hide the notes list</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>]</kbd> / <kbd>[</kbd></td><td>Move a shape forward / backward (add <kbd>Shift</kbd> for front / back)</td></tr>
+          </tbody>
+        </table>
+        <p>Change the first two at <code>chrome://extensions/shortcuts</code>.</p>
+      </section>
+
+      <section id="faq" class="d-sec">
+        <p class="d-kicker">More</p>
+        <h2>Questions</h2>
+        <dl class="defs">
+          <dt>Where did my notes go after reinstalling?</dt><dd>Uninstalling deletes an extension’s storage. Restore the latest backup file with <b>⋯ → Restore from backup…</b>.</dd>
+          <dt>Drawing on a page doesn’t start.</dt><dd>Chrome doesn’t let extensions draw on its own pages (<code>chrome://</code>, the Web Store) or on the PDF viewer. On other pages, use the shortcut or the right-click menu, or allow access when Inkwell asks.</dd>
+          <dt>Can it replace my graphing calculator in a test?</dt><dd>That’s up to your teacher. Inkwell is a browser extension, so it’s only allowed where a browser is.</dd>
+          <dt>Something is wrong or missing.</dt><dd>Open an issue at <a href="https://github.com/Craig47313/ChromeExtensionTest/issues" target="_blank" rel="noopener">github.com/Craig47313/ChromeExtensionTest</a>.</dd>
+        </dl>
+        <p class="d-foot">Inkwell <span id="version"></span></p>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="lib/icons.js"></script>
+  <script src="lib/palettes.js"></script>
+  <script src="lib/store.js"></script>
+  <script src="guide.js"></script>
+</body>
+</html>

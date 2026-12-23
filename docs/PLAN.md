@@ -3,9 +3,22 @@
 What is being worked on now, what is queued, and why. Update it when a task starts or finishes. History lives in
 `PROGRESS.md`; how things work lives in `ARCHITECTURE.md`. This file is the "what next".
 
-Last updated: 2026-12-21.
+Last updated: 2026-12-23.
 
-## Now
+## Now: launch before Christmas (user's direction, 2026-12-23)
+
+The calculator is frozen: no new calculator features unless the user asks for one. The "compare with a TI-84" item is
+dropped. Phase planes (planned 1.88) are cancelled.
+
+1. Done: store builds (`scripts/build-store.js`), Timecheck without Onitry (edition flag), store screenshots, listing text
+   and permission justifications (`docs/STORE.md`), privacy policy (`PRIVACY.md`), Inkwell guide page (1.88.0),
+   Timecheck 0.9.0.
+2. Next: launch checklist (accounts, fees, domain, what the user must do, in order) and a marketing plan, in the Monitry
+   repo's `docs/LAUNCH.md` and as a report for the user.
+3. After launch: watch the store reviews for rejections (permission wording is the usual cause); turn Onitry back on in a
+   later Timecheck version once the user has tested the bridge (build without the edition overwrite).
+
+## Before (calculator work, now finished)
 
 1. Inkwell 1.87.0: integrals to ∞ redone (exp-sinh, centred; oscillating tails between zeros with Wynn's ε): ∫ x^−1.5
    from 1, ∫ sin x/x, ∫ cos x/(1 + x²), normal curves far from 0 now right; divergent ones say so. Done before it:
@@ -50,7 +63,7 @@ Last updated: 2026-12-21.
    to ∞; a Fourier series to ∞ (conditionally convergent, Σ sin(nx)/n) settles too slowly today — would need averaging
    (Cesàro) or Euler's transform on irregular signs; Σ 1/(n ln² n) likewise.
 6. Need a person or a decision: weighted fits (a notation); a real screen reader (the complex results' labels, "3 + 4i, at
-   (3, 4)", were checked as text, not heard); a slow school laptop; a TI-84 comparison; Timecheck 0.8.4's prompt on a real
+   (3, 4)", were checked as text, not heard); a slow school laptop; Timecheck 0.8.4's prompt on a real
    profile; Onitry token measurements and launch decisions.
 
 ## Previous round (from the session report, Version 6, 2026-12-13; rough priority)
@@ -66,7 +79,7 @@ Last updated: 2026-12-21.
    Follow-ups: ~~complex values drawn as points; complex lists~~ done in 1.73.0 (flat lists; dots not dragged); complex
    solve(…); complex matrices.
 6. Open and filled dots on parametric and implicit piecewise rows.
-7. Weighted fits (waiting on a notation); a real screen reader; a slow school laptop; a TI-84 comparison; Timecheck 0.8.4's
+7. Weighted fits (waiting on a notation); a real screen reader; a slow school laptop; Timecheck 0.8.4's
    prompt on a real profile; Onitry token measurements and launch decisions. **Need a person or a decision.**
 
 ## Earlier round (from the session report, Version 3, 2026-12-12)

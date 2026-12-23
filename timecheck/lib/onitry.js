@@ -31,6 +31,13 @@
     }
   }
 
+  // A build without Onitry (lib/edition.js): every call answers "not here" without touching the network or a native host.
+  if (g.TC_ONITRY === false) {
+    const none = async () => ({ ok: false, reachable: false, error: 'Onitry isn’t part of this version of Timecheck' });
+    g.OnitryBridge = { DEFAULT_PORT, ping: none, status: none, startTask: none, stop: none, pause: none, resume: none, review: none, launch: none, ensureRunning: none };
+    return;
+  }
+
   g.OnitryBridge = {
     DEFAULT_PORT,
     ping: (cfg) => call(cfg, 'GET', '/v1/ping'),

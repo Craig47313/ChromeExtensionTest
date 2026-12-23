@@ -5,6 +5,42 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-23: store builds, Timecheck without Onitry, Inkwell guide, store listings (Inkwell 1.88.0, Timecheck 0.9.0)
+
+- Why: the user wants Inkwell and Timecheck on the Chrome Web Store before Christmas, Timecheck without the Onitry link
+  (not yet tested by them), the calculator frozen ("good enough"; no more TI-84 parity work), the docs to cover the core
+  and new features, and a launch checklist and marketing plan.
+- What:
+  - `timecheck/lib/edition.js` + `TC_ONITRY` checks in `lib/onitry.js` (stub), `lib/planner.js` (forced off, store
+    seeds), `today.html/js`, `guard.html`, `docs.html/js`, `base.css` (`data-onitry` / `data-no-onitry`). See
+    ARCHITECTURE "Timecheck" and DECISIONS.
+  - `scripts/build-store.js` (zips into `build/store/`, now git-ignored), `scripts/store-shots.js` (screenshots and promo
+    tiles), `docs/STORE.md` (listing text, single purpose, permission justifications, upload order), `PRIVACY.md`.
+  - Inkwell `guide.html` / `guide.js`: a user guide in the extension (21 sections: notes, drawing, pages, 11 calculator
+    sections with "Open in a calculator" buttons, Timecheck, backups and privacy, shortcuts, questions). ⋯ → Guide and the
+    calculator's ? panel open it. `timecheck/docs.css` moved to `shared/docs.css` (both guides use it).
+  - Fixes found on the way: store seeds had no titles (a `?:` bound tighter than `.map`; caught by the a11y e2e against the
+    build); both guides' sticky header scrolled away after one screen (`body.docs-body` now `height: auto`);
+    `parseSchedule` read `1:00-2:20` after a 12:20 class as 1 AM (now p.m., `laterHalf`); the Timecheck guide still said
+    "managed edition" in one place.
+  - Tests: `tests/build-store.test.js` (3), `tests/guide.test.js` (12), a 12-hour schedule test in
+    `timecheck/tests/planner.test.js`, `tests/e2e/guide.e2e.js`, the Inkwell guide in `a11y.e2e.js`, `E2E_TIMECHECK` in
+    `tests/e2e/lib.js`.
+- Verified:
+  - `node --test tests/*.test.js timecheck/tests/planner.test.js`: 241 pass.
+  - Full e2e on the source before the guide and schedule changes: 16 files, all passed. After them: `a11y`, `guide`,
+    `queue`, `activities`, `link`, `notes` all pass.
+  - Against the store build (`E2E_TIMECHECK=build/store/timecheck`): `a11y`, `advance`, `allow`, `breaks`, `queue` pass.
+    A smoke script loaded both store builds together (Inkwell built with the Timecheck build's ID): no page errors, no
+    visible "Onitry" text in the planner, settings or guide, Inkwell's hello reaches Timecheck, a focus block gates
+    youtube.com, the calculator works.
+  - Screenshots looked at by eye (all 8 and a promo tile).
+- Not verified: an actual Chrome Web Store upload and review (needs the user's developer account); real Chrome (only
+  Playwright's Chromium); the `--timecheck-id` Inkwell talking to a store-installed Timecheck (only the unpacked build's
+  ID); the side-panel screenshots are composites.
+- Left: the user registers the developer account and uploads (order in `docs/STORE.md`); the privacy policy needs a public
+  URL (`PRIVACY.md` on GitHub after merge to `main`, or the site); launch checklist and marketing plan (next).
+
 ## 2026-12-21: integrals to ∞ redone: slow and oscillating tails, curves far from 0, divergence said (Inkwell 1.87.0)
 
 - What: `int(f, x, a, inf)`, `int(f, x, -inf, b)` and `int(f, x, -inf, inf)` use a new path (`toInfinity`): the

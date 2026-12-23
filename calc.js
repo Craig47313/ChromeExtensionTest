@@ -2344,6 +2344,9 @@
         el('div', { class: 'gs-sec' }, 'The graph from the keyboard'),
         el('p', { class: 'gs-help' }, 'Tab to the graph. ↑ ↓ choose a curve, ← → trace along it, Page Up / Page Down jump between its points, + − zoom, 0 goes home, Shift + arrows move the view, Enter shows a point’s label (on a point you can drag, Enter picks it up: arrows move it, Enter puts it down, Esc puts it back), Esc stops. A screen reader reads each step. T plays a tone at each step (higher is further up); H plays the chosen curve from left to right.')
       );
+      // the full guide (guide.html), when running as the extension
+      if (globalThis.chrome && chrome.tabs && chrome.runtime && chrome.runtime.getURL)
+        panel.append(el('button', { class: 'btn help-guide', type: 'button', onclick: () => chrome.tabs.create({ url: chrome.runtime.getURL('guide.html#calc') }) }, 'The full guide: everything the calculator does'));
       return panel;
     }
 

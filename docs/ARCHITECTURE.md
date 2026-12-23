@@ -8,9 +8,11 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.43.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
-| `timecheck/` (`manifest.json`, version 0.8.4) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
+| repo root (`manifest.json`, version 1.88.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| `timecheck/` (`manifest.json`, version 0.9.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
+| `scripts/build-store.js`, `scripts/store-shots.js` | Chrome Web Store packages and images, into `build/store/` (git-ignored). See "Store builds" |
+| `PRIVACY.md` | The privacy policy both store listings link to (end-user text). `docs/STORE.md` has the listing text |
 | `tests/`, `timecheck/tests/` | Unit tests (`node --test`) and, in `tests/e2e/`, Playwright browser tests |
 | `Test Real App/` | Old standalone periodic-table page from before Inkwell. Not loaded by either extension. Leave alone |
 
@@ -29,6 +31,15 @@ holds an API key.
   drawing overlay, injected on demand.
 - `lib/ptable.js` + `lib/elements.js`: the floating periodic table.
 - `lib/vendor/`: jQuery 3.7.1 and MathQuill 0.10.1 (MPL-2.0), with `LICENSES.md`.
+- `guide.html` / `guide.js` (1.88.0): the user guide, opened from ⋯ → Guide (`app.js` `#appMenuBtn` menu) and from the
+  calculator's ? panel ("The full guide…", `.help-guide` in `CalcEditor._buildHelp`, opens `guide.html#calc`). Styles: `app.css`
+  (tokens, `.btn`, `.toast`) + `lib/docs.css` (shared with Timecheck's `docs.html`). Each calculator section has a
+  `<button data-calc="<note title>" data-rows="<rows, one per line>">`; `guide.js` labels it "Open in a calculator" and on click
+  `Store.put`s a new calc note (no `view`: the default view), `Store.requestOpen(id)`, then focuses an open `app.html` tab found
+  with `chrome.runtime.getContexts({contextTypes: ['TAB']})` (no permission needed) or opens `app.html?tab=1`. Open Inkwell
+  pages pick the note up from the `openRequest` key. `tests/guide.test.js` evaluates every example set with `InkMath` (no
+  error rows) and checks contents links ↔ section ids; `tests/e2e/guide.e2e.js` drives the menu, a button with and without an
+  open Inkwell tab, and the ? link.
 
 ### Storage (`chrome.storage.local`)
 
@@ -1691,7 +1702,18 @@ carry `crop` fractions. Right-click menus use the shared `TCMenu` (`shared/menu.
 
 ## Timecheck (`timecheck/`)
 
-- `background.js` just `importScripts` `lib/dates.js`, `lib/planner.js`, `lib/onitry.js`, `planner-bg.js`.
+- `background.js` just `importScripts` `lib/edition.js`, `lib/dates.js`, `lib/planner.js`, `lib/onitry.js`, `planner-bg.js`.
+- `lib/edition.js` (0.9.0): sets `globalThis.TC_EDITION` (source: `{ onitry: true }`) and `TC_ONITRY`; with Onitry off it adds
+  class `no-onitry` to `<html>`. Loaded first in the service worker and in `today.html`, `guard.html`, `docs.html`. The store
+  build overwrites it with `{ onitry: false, store: true }`. Effects of `onitry: false`: `OnitryBridge` (`lib/onitry.js`) is a
+  stub whose every method resolves `{ ok: false, reachable: false, error }`; `getSettings()` forces `onitry.enabled = false`
+  whatever storage says; CSS `.no-onitry [data-onitry] { display: none }` hides the chip, the Onitry settings, and the Onitry
+  parts of `docs.html` (sections, nav links, inline spans, diagram nodes), while `[data-no-onitry]` shows only there;
+  `today.js` `withOnitry(a, b)` picks texts (Pause/Break titles, gate wording) and leaves out the review's Onitry button;
+  `docs.js` drops `[data-onitry]` tutorial steps, counts the review step from a finished session before this week, and
+  rewrites `#archDesc`. Effects of `store: true` (`STORE` in `lib/planner.js`): `DEFAULT_COURSES` are `STORE_COURSES` (Math,
+  English, Science, Chemistry, Physics, History, Language, Econ, CS, Art) instead of `JOURNAL_COURSES` (the developer's own),
+  and `ensureSeeded()` seeds four general someday tasks instead of the journal's projects. Storage keys are unchanged.
 - `lib/planner.js` (`InkPlan`): pure logic **and** the storage layer. Used by the service worker and the pages.
 - `planner-bg.js` (`PlanBg`): all background behaviour: focus start/stop/advance, alarms, the gate, Onitry bridge calls,
   notifications, external messages.
@@ -1726,6 +1748,12 @@ finished?" prompt belongs to the block `advancedFocus`), `inkwellPending`, `inkw
   it for 5 minutes (`tryCode`). Using it sets `meta.offUntil` and the `plan-off-end` alarm.
 - **Activities** (`pl:activities`): one per task name (`actKey`); stats are derived from sessions; reflections are stored
   on the activity and mirrored to the Log; `allow` lists pages allowed during its blocks.
+
+### Schedule text (`parseSchedule` / `formatSchedule` in `lib/planner.js`)
+Lines `H:MM-H:MM Label` under a letter heading. Since 0.9.0 a time earlier than the one before it in that day (the previous
+block's end for a start, the start for an end) and before noon gets 12 hours added (`laterHalf`): `11:00-12:20`, `1:00-2:20`
+reads as 13:00–14:20, `11:30-1:10` as 11:30–13:10. `formatSchedule` writes 24-hour times, which read back unchanged.
+Found 2026-12-23 when a store screenshot showed a 1:00 class as 01:00 AM.
 
 ### The gate (`syncGuardNow` in `planner-bg.js`)
 
@@ -1771,18 +1799,43 @@ pages come from `parseAllow` (YouTube video/playlist URLs normalised; other page
 
 ## Shared code
 
-`shared/` → `lib/` and `timecheck/lib/` (`icons.js`, `palettes.js`, `stepper.js`, `menu.js`, `controls.css`, `dates.js`).
+`shared/` → `lib/` and `timecheck/lib/` (`icons.js`, `palettes.js`, `stepper.js`, `menu.js`, `controls.css`, `dates.js`,
+`docs.css`). `docs.css` (moved from `timecheck/docs.css` 2026-12-23) styles both guide pages on top of the page's own tokens and
+buttons; `body.docs-body` is `height: auto` so the sticky header stays for the whole page (with `height: 100%` the body's
+overflow went to the viewport and the header scrolled away after one screen, in both guides).
 Chrome can't load files outside an extension's folder, hence the copies. Never edit the copies.
+
+## Store builds (`scripts/build-store.js`, 2026-12-23)
+
+`node scripts/build-store.js [--timecheck-id <id>] [--out <dir>]` writes `build/store/{inkwell,timecheck}/` and
+`inkwell-<version>.zip`, `timecheck-<version>.zip` (`zip -qrX`). The source is never changed.
+- Inkwell: only `INKWELL_FILES` (manifest, app.*, calc.js, background.js, guide.*, LICENSE, content/, icons/, lib/). With
+  `--timecheck-id`, the `'dadagbofodnllhcohbhmjkdolklihcgn'` literal in `app.js` and `background.js` and the manifest's
+  `externally_connectable.ids` become that ID. Fails if the manifest has a `key`.
+- Timecheck: everything in `timecheck/` except `tests/` and `README.md`; `lib/edition.js` replaced (`{ onitry: false, store:
+  true }`); manifest without `key`, without `nativeMessaging`, without `127.0.0.1`/`localhost` host permissions, and with a
+  description without Onitry (checked ≤ 132 characters). Its ID on the store will differ from the development one.
+- `checkRefs` fails the build if a page's `src`/`href`, an `importScripts`, or a manifest path names a missing file.
+- Order of first upload (IDs): Timecheck first, then build Inkwell with `--timecheck-id <its store ID>`. Details and listing text:
+  `docs/STORE.md`.
+- `tests/build-store.test.js` builds into a temp dir and checks the manifests, the stubbed bridge, the forced-off setting and
+  the store seeds. `E2E_TIMECHECK=build/store/timecheck node tests/e2e/run.js …` runs the Timecheck e2e files against the
+  build (`tests/e2e/lib.js` then derives the unpacked ID: first 32 hex digits of sha256(absolute path), 0–f → a–p).
+  `activities.e2e.js` expects the journal's seeded courses and `link.e2e.js` the development Inkwell, so leave those two out.
+- `scripts/store-shots.js` (after a build): 1280×800 screenshots `build/store/shots/{inkwell,timecheck}-1..4.png` and
+  440×280 `promo-*.png`. It sets a 4:05 PM clock with `ctx.clock.install` in pages and by replacing `Date` in Timecheck's
+  service worker (offset), fills a class schedule, adds four tasks and starts a block. Side-panel pictures are a made-up
+  article page and the panel page side by side (headless Chromium can't capture the real side panel).
 
 ## Testing
 
 - Unit: `node --test tests/*.test.js timecheck/tests/planner.test.js` (math engine, contour, crop, drawing ops, shared drift, periodic
-  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 155 tests at last run.
+  table data, planner logic, palette contrast, a seeded fuzz of the calculator in `tests/fuzz.test.js` and of the Timecheck parsers in `tests/fuzz-planner.test.js`). 241 tests at last run (2026-12-23), including `tests/build-store.test.js` and `tests/guide.test.js`.
 - E2E: `node tests/e2e/run.js [filter ...]` (any number of name filters; the summary lists the files it ran. Until 2026-12-06 only the first
   filter was read, so a multi-filter run silently ran just one file). `tests/e2e/lib.js` finds Playwright (`PLAYWRIGHT_PATH`, `playwright`, or
   `/opt/node22/lib/node_modules/playwright`) and Chromium (`CHROME` or `/opt/pw-browsers`), launches with both extensions
   loaded (`--headless=new`). Files: a11y, queue, breaks, activities, allow, advance, link, calc, draw, notes, ptable, resize, table, fit, stats,
-  graphkeys.
+  graphkeys, guide. `E2E_TIMECHECK=<dir>` points the Timecheck side at another copy (see "Store builds").
 - **Time zone of the e2e run** (2026-12-13): unless `TZ` is set, `run.js` sets `process.env.TZ` to the `Etc/GMT±N` zone where it is
   11:00–11:59 now (`lateMorningZone(utcHour)`), before anything launches; Chromium inherits it (Playwright passes `process.env`), and so
   does Node's own `Date`. Reason: the planner tests schedule from "now", and after about 21:30 local their blocks ran past a block pinned

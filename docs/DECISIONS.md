@@ -2,6 +2,52 @@
 
 Rule: see `CLAUDE.md`. Add an entry when you choose between approaches. Format: decision, reason, rejected alternatives.
 
+## Timecheck without Onitry: one source and an edition flag, switched by the store build (2026-12-23)
+
+- Chosen: `timecheck/lib/edition.js` sets `TC_EDITION`; the source says `{ onitry: true }` and `scripts/build-store.js`
+  writes `{ onitry: false, store: true }` into the package. Code and pages read `TC_ONITRY` (stub bridge, forced-off
+  setting, `data-onitry` hidden by CSS, `withOnitry` texts). The manifest edits (no `key`, `nativeMessaging`, localhost) are
+  done by the build too.
+- Why: the user wants to publish Timecheck before the Onitry link is tested, without losing it. One source means every fix
+  lands in both; the unit test and an e2e run against the build keep the store variant honest.
+- Rejected: deleting Onitry code from the source (loses the feature, and it has to come back later); a separate folder or
+  branch (two copies drift); a user setting "hide Onitry" (the manifest would still ask for native messaging and localhost,
+  which the store review asks to justify).
+
+## Store build drops the manifest `key`; Inkwell gets Timecheck's store ID at build time (2026-12-23)
+
+- Chosen: strip `key`, upload Timecheck first, then `build-store.js --timecheck-id <store ID>` for Inkwell.
+- Why: there is no private key (`.pem`) in the repo for the development ID, so the store gives a new ID either way, and the
+  hardcoded ID in Inkwell (`app.js`, `background.js`, `externally_connectable`) must match it. A build-time rewrite keeps the
+  development ID in the source, where the e2e tests and the Onitry native host rely on it.
+- Rejected: uploading with `key` (the store can't keep an ID without the matching private key); making Inkwell discover
+  Timecheck's ID at runtime (needs `management` permission or a hello in the other direction; more surface for review).
+
+## Store build seeds general subjects and tasks (`store: true`) (2026-12-23)
+
+- Chosen: `STORE_COURSES` and four general first-run tasks in the store build; the developer's own courses and projects
+  stay the default in the source.
+- Why: the source seeds came from the developer's journal (ISAK, Kaggle, "Work on Onitry", internship emails), which
+  would be odd and a little personal for strangers. The source keeps them so the existing e2e tests and the developer's
+  profile are unchanged.
+
+## Inkwell guide as a page in the extension, sharing Timecheck's guide styles (1.88.0)
+
+- Chosen: `guide.html` in the package, opened in a tab from ⋯ and the calculator's ?, styled by `shared/docs.css`, with
+  "Open in a calculator" buttons that make real notes.
+- Why: Inkwell had grown far past what the ? panel and the README show, and the store version can't link to the README
+  usefully. A page inside the extension works offline, needs no website and no network call, and matches Timecheck's
+  guide. Every example is checked by a unit test, so the guide can't promise something the calculator refuses.
+- Rejected: a hosted website (needs a domain and deploy first, and a network request to read); growing the ? panel
+  (already long, narrow).
+
+## 12-hour schedule text (0.9.0)
+
+- Chosen: in `parseSchedule`, a morning time that would go backwards within a day becomes p.m.
+- Why: school timetables are written `1:00-2:20`; reading that as 1 AM silently broke the day (found in a screenshot).
+- Rejected: requiring 24-hour times (people paste what their school gives them); an AM/PM marker parser alone (most
+  timetables don't write one).
+
 ## Integrals to ∞ by exp-sinh, centred where the weight is, with zeros + Wynn's ε for oscillating tails (1.87.0)
 
 - Chosen: the double-exponential exp-sinh rule, scaled to the largest |f(a + d)|·d on a 16-per-doubling grid; if it

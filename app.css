@@ -586,6 +586,7 @@ body.calc-resizing .calc-graph canvas { pointer-events: none; }
 }
 .gs-title { font-weight: 700; font-size: 14px; margin-bottom: 10px; }
 .calc-help { width: 330px; }
+.calc-help .help-guide { width: 100%; margin-top: 12px; }
 .help-ex {
   display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; padding: 6px 8px; margin: 0 0 3px; text-align: left;
   border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text); cursor: pointer; font: inherit;

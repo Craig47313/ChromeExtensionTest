@@ -2460,6 +2460,8 @@
       '-',
       { icon: 'download', label: 'Back up all notes (.json)', run: exportAll },
       { icon: 'upload', label: 'Restore from backup…', run: () => $('#importInput').click() },
+      '-',
+      { icon: 'book', label: 'Guide', run: () => chrome.tabs.create({ url: chrome.runtime.getURL('guide.html') }) },
     ]);
   });
 

@@ -40,9 +40,14 @@ function findChrome() {
 }
 
 const ROOT = path.join(__dirname, '..', '..');
-const TC = path.join(ROOT, 'timecheck');
+// E2E_TIMECHECK runs the Timecheck tests against another copy, e.g. the store build (build/store/timecheck)
+const TC = process.env.E2E_TIMECHECK ? path.resolve(process.env.E2E_TIMECHECK) : path.join(ROOT, 'timecheck');
 const INK = ROOT;
-const TC_ID = 'dadagbofodnllhcohbhmjkdolklihcgn'; // fixed by the manifest key
+// Fixed by the manifest key. A copy without a key (the store build) gets the ID Chrome gives an unpacked folder: the
+// first 32 hex digits of sha256(absolute path), 0–f written as a–p.
+const TC_ID = process.env.E2E_TIMECHECK
+  ? require('crypto').createHash('sha256').update(TC).digest('hex').slice(0, 32).replace(/./g, (h) => String.fromCharCode(97 + parseInt(h, 16)))
+  : 'dadagbofodnllhcohbhmjkdolklihcgn';
 
 // Open Chromium with these extensions loaded. Returns { ctx, ids: {dir → id}, sws: {id → service worker} }.
 async function launchMany(dirs, { width = 380, height = 900, scheme = 'light' } = {}) {

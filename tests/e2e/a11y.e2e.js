@@ -1,5 +1,5 @@
 // Accessibility audit with axe-core of the pages of both extensions, light and dark: Timecheck (planner, panel, settings, docs, gate page)
-// and Inkwell (note list, a calculator note, a text note). WCAG 2.0/2.1 A and AA plus axe's best-practice rules; any violation fails.
+// and Inkwell (note list, guide, a calculator note, a text note). WCAG 2.0/2.1 A and AA plus axe's best-practice rules; any violation fails.
 //
 // Needs axe-core: `npm i --no-save axe-core` (found with require.resolve) or AXE_PATH=/path/to/axe.min.js.
 const assert = require('node:assert');
@@ -53,6 +53,7 @@ module.exports = {
       await audit(await open(`chrome-extension://${TC_ID}/guard.html#https://example.com/`), `Timecheck gate page (${scheme})`, found, source);
       const ink = await open(`chrome-extension://${ids.inkwell}/app.html?tab=1`);
       await audit(ink, `Inkwell notes (${scheme})`, found, source);
+      await audit(await open(`chrome-extension://${ids.inkwell}/guide.html`), `Inkwell guide (${scheme})`, found, source);
       for (const [label, note] of [
         ['calculator', { type: 'calc', title: 'Calc a11y', calc: { v: 2, rows: [...['y=x^2', 'x^2+y^2=4', 'a=2'].map((text) => ({ text })), { text: 'table', table: { cols: [{ name: 'x_1', cells: ['1', '2'] }, { name: 'y_1', cells: ['3', '2+'] }] } }, { text: 'table', table: { cols: [{ name: 'x_2', cells: ['1', '2', '3'] }, { name: 'y_2', cells: ['2', '3', '5'] }, { name: 'y_3', cells: [], formula: 'x_2^2' }] } }, { text: 'y_2 ~ m x_2 + b' }, { text: '' }] } }],
         ['text note', { type: 'text', title: 'A note', html: '<p>Hello <strong>there</strong></p>' }],
