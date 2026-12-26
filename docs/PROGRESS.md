@@ -5,6 +5,23 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-26: store screenshots retaken for 1.89.0; website pages made from them (no code change here)
+
+- `node scripts/build-store.js` then `node scripts/store-shots.js` re-made `build/store/shots/*.png` (git-ignored) with
+  Inkwell 1.89.0's graph controls (only the wrench and ?). Upload these, not older ones. The same 8 shots, converted to WebP,
+  are on the new Inkwell and Timecheck pages of the Onitry website (Monitry repo, `website/public/shots/`, commit 6b9a735).
+  Those pages describe both extensions from this repo's `guide.html`, `timecheck/README.md`, `timecheck/docs.html` and
+  `timecheck/lib/planner.js`; if you change a behaviour they mention, the Monitry repo's `docs/WEBSITE_BRIEF.md` lists the
+  facts to update.
+- The pages' "download the ZIP" link is `https://github.com/Craig47313/ChromeExtensionTest/archive/refs/heads/main.zip`.
+  On 2026-12-26 `main` still held an old page (`40a4b32 Update disp.html`), so this branch must be merged to `main`
+  before the site is deployed.
+- Known flake: once, the first `store-shots.js` run after a build failed at `store-shots.js:118` (the `evaluate` that
+  shifts `Date` in Timecheck's service worker), with the error thrown inside the evaluated function; the message was cut
+  off. Rerunning worked. It did not come back in 2 more runs (build, run, run: both exit 0). If it happens, run it again;
+  if it keeps happening, print the full error before guessing at a fix.
+- Verified: both runs above exit 0 and write all 10 files. Unit tests not re-run: no file in this repo changed except docs.
+
 ## 2026-12-26: graph buttons trimmed, Fit to data beside the table (Inkwell 1.89.0); user requests logged
 
 - What (user request with an annotated screenshot): the graph's + and − zoom buttons and its home button are gone from

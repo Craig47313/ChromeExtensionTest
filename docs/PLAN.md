@@ -13,8 +13,10 @@ dropped. Phase planes (planned 1.88) are cancelled.
 1. Done: store builds (`scripts/build-store.js`), Timecheck without Onitry (edition flag), store screenshots, listing text
    and permission justifications (`docs/STORE.md`), privacy policy (`PRIVACY.md`), Inkwell guide page (1.88.0),
    Timecheck 0.9.0.
-2. Next: launch checklist (accounts, fees, domain, what the user must do, in order) and a marketing plan, in the Monitry
-   repo's `docs/LAUNCH.md` and as a report for the user.
+2. Done: launch checklist and marketing plan (Monitry repo, `docs/LAUNCH.md`). Done 2026-12-26: Inkwell and Timecheck
+   pages on the Onitry website (`#/inkwell`, `#/timecheck` in the Monitry repo's `website/`), with screenshots from
+   `scripts/store-shots.js`. Their download link is this repo's `main.zip`, so merge this branch to `main` before that
+   site goes live.
 3. **First thing after launch (user, 2026-12-26): Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z in the calculator.** Today `calc.js`
    has no undo history. The only undo is the toast's Undo after a row is deleted or the sheet is cleared (`_undoable`,
    one step, only if nothing changed since). MathQuill has no undo inside a field either. Plan: an undo stack of row
