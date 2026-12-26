@@ -15,7 +15,19 @@ dropped. Phase planes (planned 1.88) are cancelled.
    Timecheck 0.9.0.
 2. Next: launch checklist (accounts, fees, domain, what the user must do, in order) and a marketing plan, in the Monitry
    repo's `docs/LAUNCH.md` and as a report for the user.
-3. Known bug, fix after launch (user report 2026-12-26): `y = ln(x)` stops at about y = −15 instead of running down to
+3. **First thing after launch (user, 2026-12-26): Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z in the calculator.** Today `calc.js`
+   has no undo history. The only undo is the toast's Undo after a row is deleted or the sheet is cleared (`_undoable`,
+   one step, only if nothing changed since). MathQuill has no undo inside a field either. Plan: an undo stack of row
+   snapshots in `CalcEditor` (texts, tables, slider settings; a typing burst coalesced into one step after about 500 ms,
+   per note, kept in memory only), with Cmd+Z caught on the note when a field doesn't handle it itself. Test: type, add a
+   row, delete one, edit a table cell, then undo and redo each.
+   **Same priority (user, 2026-12-26): move calculator rows.** There is no reordering today. Plan: drag a row by its
+   number/colour tab (`.calc-row` left gutter), with Alt+↑/↓ on a focused row for the keyboard. Reorder `this.rows`, then
+   `update()` and `onChange()`; each move is an undo step. Rows are evaluated by definition, not by order, so moving one
+   changes only its position (check that a slider's dependants don't care). e2e: drag row 3 above row 1, and Alt+↑.
+   Also later (user): move Tones and other less-used settings out of the wrench panel into an "Advanced" panel opened
+   from a button in it.
+3a. Known bug, fix after launch (user report 2026-12-26): `y = ln(x)` stops at about y = −15 instead of running down to
    −∞ near x = 0, and has no intersection dot with `y = -20`. Cause: `_sampleCurve` in `lib/graph.js` samples one x per
    pixel column. The column left of 0 is NaN, so the last point is the first column right of 0 (x ≈ 3e-7 at that zoom,
    ln ≈ −15). Gaps are refined only between two finite samples (`Number.isFinite(ya) && Number.isFinite(yb)`), never

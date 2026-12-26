@@ -5,6 +5,32 @@ Each entry: what, why, files, how verified, not verified, known issues, what's l
 
 ---
 
+## 2026-12-26: graph buttons trimmed, Fit to data beside the table (Inkwell 1.89.0); user requests logged
+
+- What (user request with an annotated screenshot): the graph's + and − zoom buttons and its home button are gone from
+  `.graph-ctl` in `calc.js` `_buildControls`. Only the wrench and ? are left. "Default view" stays as a chip in the
+  settings panel (now with the title "Also: double-click the graph"). Fit to data (the `maximize` icon) moved from the
+  graph controls to a button under each table's + column button (`button.tbl-fit` in `.tbl-side`, `_renderTable`;
+  CSS in `app.css`). `.ctl-gap` CSS removed. README fitting line updated. Version 1.89.0.
+- Logged in `docs/PLAN.md` for after launch, at the user's request:
+  - **Cmd/Ctrl+Z undo and redo in the calculator.** This is the top priority. It doesn't exist today: only the toast
+    Undo after a row is deleted or the sheet is cleared.
+  - **Moving rows** (drag by the tab, Alt+↑/↓).
+  - **An "Advanced" panel** for Tones and other less-used settings.
+  - **Two bugs:**
+    - `ln(x)` stops at about y = −15 near 0 (`_sampleCurve` never refines between a finite sample and a NaN).
+    - `x_1 ~ m y_1 + b` is drawn as y = m·x + b (`getFit` `curve` always puts the model's list on the x-axis). The user
+      had typed that by mistake, and the numbers it showed were right.
+- The user asked how Tones work: ⚙ wrench → "Tones while tracing with the keyboard". Or Tab to the graph and press T.
+  Then ← → trace with a tone per step (pitch follows y), and H plays the chosen curve left to right.
+- Verified:
+  - `node --test tests/*.test.js timecheck/tests/planner.test.js`: 241 pass.
+  - e2e with only the buttons removed: `a11y calc fit graphkeys ptable stats table`, all 7 pass.
+  - After the move to the table: `fit table a11y` (+ptable), 4 pass. `fit.e2e.js` now checks the graph has only
+    settings and help, and clicks `.calc-table .tbl-fit`.
+  - I looked at a screenshot of the table with both buttons.
+- Not verified: a real trackpad pinch (only the wheel is covered by tests); Chrome on a Mac.
+
 ## 2026-12-23: store builds, Timecheck without Onitry, Inkwell guide, store listings (Inkwell 1.88.0, Timecheck 0.9.0)
 
 - Why: the user wants Inkwell and Timecheck on the Chrome Web Store before Christmas, Timecheck without the Onitry link

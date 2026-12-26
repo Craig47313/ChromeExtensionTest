@@ -8,7 +8,7 @@ Two separate Chrome MV3 extensions plus shared code:
 
 | Path | What it is |
 | --- | --- |
-| repo root (`manifest.json`, version 1.88.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
+| repo root (`manifest.json`, version 1.89.0) | **Inkwell**: notes, drawing, stickies, graphing calculator, periodic table |
 | `timecheck/` (`manifest.json`, version 0.9.0) | **Timecheck**: planner with a queue of focus blocks, distraction gate, breaks, activities, journal |
 | `shared/` | Source of files both extensions use. Copied into `lib/` and `timecheck/lib/` by `scripts/sync-shared.sh` |
 | `scripts/build-store.js`, `scripts/store-shots.js` | Chrome Web Store packages and images, into `build/store/` (git-ignored). See "Store builds" |
@@ -1353,8 +1353,12 @@ holds an API key.
   `(L, M)` (a tuple of lists, or a number and a list) is `kind:'points'` with `points: [[x, y], …]`; lengths must match. `lib/graph.js` `_drawPoints` draws plain 4 px dots (5.5 px when selected, off-screen skipped,
   no tags), `_curveAt` selects the nearest dot, `calc.js` `GRAPHABLE` includes `points`. `Graph.revealPoints(items)` is called from `calc.js update()` when the set of scatter plots changes
   and none of their dots is on screen: it calls `fitPoints(items)` (zoom to the dots + 15% margin per axis); otherwise the user's view is left alone.
-  **Fit to data** (1.27.0): graph control `button[data-graph=fit]` (icon `maximize`, `calc.js` `this.fitBtn`) calls `graph.fitPoints()` over all
-  `points` and `point` items; it is `hidden` unless `graph.hasDataPoints()` (set in `update()` after `setItems`). Home still means the default view.
+  **Fit to data** (1.27.0; moved 1.89.0): `button.tbl-fit` (icon `maximize`) under each table's + column button (`.tbl-side` in the
+  header's last cell, `_renderTable`) calls `graph.fitPoints()` over all `points` and `point` items. Until 1.89.0 it was a graph control
+  (`button[data-graph=fit]`, `this.fitBtn`, hidden unless `hasDataPoints()`), and point lists without a table now rely on `revealPoints` alone.
+- **Graph controls (1.89.0):** `.graph-ctl` holds only `data-graph=settings` (wrench) and `data-graph=help` (?). The + / − zoom and home buttons
+  were removed at the user's request (they covered the graph in the side panel). Zoom: wheel, pinch, + / − on the focused graph. Home: double-click,
+  0 on the focused graph, or the "Default view" chip in the settings panel's View section.
 - **A list is not a curve:** `scalar(body, scope)` in `evaluate` probes graph / function / implicit rows once (x = 0.5) and throws "A list can't be drawn as a curve…" if they give a list.
 - **Editor:** `toLatexNode` writes `\left[1,2,3\right]`, `\left[1...5\right]`, `L\left[2\right]`; `fromLatex` now keeps `\left[ \right]` as `[ ]` (they used to become parentheses) and reads `\ldots`/`\dots`/`\cdots` as `...`.
   The `toML` forms are `[ … ]` with `…` for ranges. MathQuill auto-closes `[`.

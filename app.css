@@ -433,6 +433,8 @@ dialog input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 .calc-table .tbl-add-cell { border: 0; background: none; padding-left: 4px; }
 .calc-table .tbl-add { width: 24px; height: 24px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 .calc-table .tbl-add:hover { color: var(--accent); border-color: var(--accent); }
+.calc-table .tbl-add-cell { vertical-align: top; }
+.calc-table .tbl-side { display: flex; flex-direction: column; gap: 6px; }
 .calc-row-table .row-main { overflow-x: auto; }
 .calc-row-table { position: relative; }
 .calc-table th.has-dot { padding-left: 22px; }
@@ -578,7 +580,6 @@ body.calc-resizing .calc-graph canvas { pointer-events: none; }
 
 /* ---------- calculator: graph settings (Desmos-style wrench) ---------- */
 
-.graph-ctl .ctl-gap { height: 4px; }
 .graph-ctl button.on { color: var(--accent); border-color: var(--accent); }
 .graph-settings {
   position: absolute; top: 10px; right: 54px; z-index: 6; width: 290px; max-width: calc(100% - 64px); max-height: calc(100% - 20px); overflow-y: auto;

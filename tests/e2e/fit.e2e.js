@@ -75,7 +75,7 @@ module.exports = {
   async 'the ? panel’s fitting example brings a table of sample data with it'() {
     const { ctx, page, errors } = await openInkwell();
     await openCalc(page, [{ text: '' }]);
-    assert.equal(await page.isVisible('#calcGraph .graph-ctl button[data-graph=fit]'), false, 'no data, no fit-to-data button');
+    assert.equal(await page.$$eval('#calcGraph .graph-ctl button', (b) => b.map((x) => x.dataset.graph).join()), 'settings,help', 'only settings and help on the graph');
     await page.click('#calcGraph .graph-ctl button[data-graph=help]');
     await page.click('.calc-help .help-ex:has-text("y_1 ~ a e^(k x_1)")');
     await page.waitForTimeout(400);
@@ -108,8 +108,7 @@ module.exports = {
     for (const want of [/a = 2\.5\b/, /b = 0\.5\b/, /c = 1\b/, /d = 4\b/, /R² = 1\b/]) assert.match(fit, want, fit);
 
     // the data run to x = 23, y up to 6.5: off the default view until the fit-to-data button frames them
-    assert.equal(await page.isVisible('#calcGraph .graph-ctl button[data-graph=fit]'), true, 'shown: the graph has data points');
-    await page.click('#calcGraph .graph-ctl button[data-graph=fit]');
+    await page.click('.calc-table .tbl-fit');
     await page.click('#calcGraph .graph-ctl button[data-graph=settings]');
     await page.waitForTimeout(300);
     const range = await page.$$eval('.gs-num', (i) => Object.fromEntries(i.map((n) => [n.dataset.key, Number(n.value)])));

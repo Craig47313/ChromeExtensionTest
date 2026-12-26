@@ -1359,7 +1359,11 @@
         this._renderTable(row, { line: 0, col: cols.length - 1 });
         this._tableChanged(row);
       });
-      head.appendChild(el('th', { class: 'tbl-add-cell' }, [addCol]));
+      // Fit the graph's view to the data (every table and point list), under the + (1.89.0; was a button on the graph)
+      const fit = el('button', { class: 'tbl-add tbl-fit', title: 'Fit the graph to the data', html: InkIcons.svg('maximize', 14) });
+      fit.setAttribute('aria-label', 'Fit the graph to the data');
+      fit.addEventListener('click', () => this.graph.fitPoints());
+      head.appendChild(el('th', { class: 'tbl-add-cell' }, [el('div', { class: 'tbl-side' }, [addCol, fit])]));
       e.table.replaceChildren(el('thead', {}, [head]));
       this._renderTableBody(row, focus && focus.line >= 0 ? focus : null);
       if (focus && focus.line < 0) {
@@ -1632,7 +1636,6 @@
       });
       this._postRows();
       this.graph.setItems(items);
-      if (this.fitBtn) this.fitBtn.hidden = !this.graph.hasDataPoints();
       // a scatter plot, histogram or box plot that starts entirely off screen (data like (L, M) with big numbers): bring it into view once
       // (not a solve(…) row's dots: they sit on curves already in view, or far off where following them would lose the curves)
       const data = items.filter((i) => (i.kind === 'points' && !i.system && !i.euler) || i.kind === 'histogram' || i.kind === 'boxplot' || i.kind === 'riemann');
@@ -2220,18 +2223,10 @@
       };
       this.settingsBtn = btn('settings', 'Calc settings', 'wrench', () => this.toggleSettings());
       this.helpBtn = btn('help', 'What can I type? Examples to add', 'help', () => this.toggleHelp());
-      ctl.append(
-        this.settingsBtn,
-        this.helpBtn,
-        el('div', { class: 'ctl-gap' }),
-        btn('in', 'Zoom in', 'plus', () => this.graph.zoom(1.5)),
-        btn('out', 'Zoom out', 'minus', () => this.graph.zoom(1 / 1.5)),
-        btn('home', 'Default view (double-click graph)', 'home', () => this.graph.home())
-      );
-      // shown when the graph has data points (a table, a list of points)
-      this.fitBtn = btn('fit', 'Fit the view to the data', 'maximize', () => this.graph.fitPoints());
-      this.fitBtn.hidden = true;
-      ctl.appendChild(this.fitBtn);
+      // Only settings and help on the graph (1.89.0, the user's call: zoom with the scroll wheel, a pinch or + − on the focused
+      // graph; double-click goes home). Default view is in the settings panel's View section; Fit to data is a button beside each
+      // table, under its + (`_renderTable`).
+      ctl.append(this.settingsBtn, this.helpBtn);
 
       const check = (key, label) => {
         const box = el('input', { type: 'checkbox', onchange: (e) => this._set({ [key]: e.target.checked }) });
@@ -2294,7 +2289,7 @@
         el('div', { class: 'gs-range' }, [numInput('ymin'), el('span', { class: 'gs-var' }, '≤ y ≤'), numInput('ymax')]),
         el('div', { class: 'gs-row' }, [
           el('button', { class: 'chip', onclick: () => this._squareUp(), title: 'Make one unit the same size on both axes' }, 'Square grid'),
-          el('button', { class: 'chip', onclick: () => this.graph.home() }, 'Default view'),
+          el('button', { class: 'chip', onclick: () => this.graph.home(), title: 'Also: double-click the graph' }, 'Default view'),
         ]),
         el('div', { class: 'gs-sec' }, 'Axis labels'),
         el('div', { class: 'gs-row' }, [labelInput('xLabel', 'x-axis, e.g. “time”'), labelInput('yLabel', 'y-axis')]),
