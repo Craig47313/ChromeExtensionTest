@@ -23,7 +23,13 @@ dropped. Phase planes (planned 1.88) are cancelled.
    50 steps) to find the domain edge. If the value there runs off the screen, extend the line to the clamp. The same goes
    for `sqrt`, `log`, `x^0.5`, and `1/ln`-style edges. Points of interest (`lib/poi.js`) need the same edge for the
    crossing with `y = -20`. Add a unit or e2e check that ln(x)'s drawn path reaches the bottom of the view.
-4. After launch: watch the store reviews for rejections (permission wording is the usual cause); turn Onitry back on in a
+4. Known bug (user report 2026-12-26): a fit whose left side is the table's x column, such as `x_1 ~ m y_1 + b`, is drawn
+   as y = m·x + b, not as x = m·y + b. `getFit` in `lib/mathlib.js` (the `curve` block after `r2`) always replaces the
+   model's one list with x and returns a `graph` item. The numbers are right: with x 1, 2, 4, 6 and y 10, 9, 7.4, 6 it gives
+   m = −1.2554 and b = 13.418, which match the formulas by hand. Only the line is wrong. Fix: when the model's list is the
+   one plotted vertically (a table's y column, or a `y…` name while the left side is an `x…` name), return
+   `{ kind: 'implicit', rel: '=', fn: (x, y) => x - f(y) }`, or nothing. Add a test for the drawn line.
+5. After launch: watch the store reviews for rejections (permission wording is the usual cause); turn Onitry back on in a
    later Timecheck version once the user has tested the bridge (build without the edition overwrite).
 
 ## Before (calculator work, now finished)
