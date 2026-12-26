@@ -15,7 +15,15 @@ dropped. Phase planes (planned 1.88) are cancelled.
    Timecheck 0.9.0.
 2. Next: launch checklist (accounts, fees, domain, what the user must do, in order) and a marketing plan, in the Monitry
    repo's `docs/LAUNCH.md` and as a report for the user.
-3. After launch: watch the store reviews for rejections (permission wording is the usual cause); turn Onitry back on in a
+3. Known bug, fix after launch (user report 2026-12-26): `y = ln(x)` stops at about y = −15 instead of running down to
+   −∞ near x = 0, and has no intersection dot with `y = -20`. Cause: `_sampleCurve` in `lib/graph.js` samples one x per
+   pixel column. The column left of 0 is NaN, so the last point is the first column right of 0 (x ≈ 3e-7 at that zoom,
+   ln ≈ −15). Gaps are refined only between two finite samples (`Number.isFinite(ya) && Number.isFinite(yb)`), never
+   between a finite sample and a NaN. Likely fix: when a finite sample borders a NaN, bisect toward the NaN side (about
+   50 steps) to find the domain edge. If the value there runs off the screen, extend the line to the clamp. The same goes
+   for `sqrt`, `log`, `x^0.5`, and `1/ln`-style edges. Points of interest (`lib/poi.js`) need the same edge for the
+   crossing with `y = -20`. Add a unit or e2e check that ln(x)'s drawn path reaches the bottom of the view.
+4. After launch: watch the store reviews for rejections (permission wording is the usual cause); turn Onitry back on in a
    later Timecheck version once the user has tested the bridge (build without the edition overwrite).
 
 ## Before (calculator work, now finished)

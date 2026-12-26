@@ -1859,6 +1859,9 @@ Chrome can't load files outside an extension's folder, hence the copies. Never e
 
 ## Known limitations (accepted)
 
+- A curve that ends at a domain edge going to ±∞ (`ln(x)` at 0) is drawn only to the first pixel column inside the domain
+  (about y = −15 for ln at a normal zoom): `_sampleCurve` doesn't refine between a finite sample and a NaN. Queued in `docs/PLAN.md` (2026-12-26).
+
 YouTube "up next" navigation isn't re-checked by the gate; sketches inside notes have no Crop; flipped images can't be
 cropped; names containing `int`/`diff`/`inf` split specially in the calculator; `d/dx` applies to the following implicit
 product only; the shape clipboard is internal to Inkwell; an unsaved mid-typing edit could overwrite an appended journal
